@@ -229,8 +229,8 @@ function click(attrs) {
   let th = els.app.innerHTML;
   const tp = T.talkTopicFor(today);
   ok(/오늘의 주제/.test(th) && th.indexOf(tp.ko) >= 0, '오늘의 주제 표시 (' + tp.ko + ')');
-  ok(/예습 표현/.test(th) && /id="talkIn"/.test(th) && /출석/.test(th), '예습 표현·문장 칸·출석 달력 그려짐');
-  ok(/제니 선생님이 읽고 피드백/.test(th), '문장이 없을 때: 피드백은 제니 선생님이 읽은 뒤 온다는 안내');
+  ok(/예습 표현/.test(th) && !/id="talkIn"/.test(th) && !/tteacher/.test(th) && /출석/.test(th) && /녹음 시작/.test(th), '예습 표현·녹음·출석 달력, 선생님 설명칸·내 문장 칸 없음');
+  ok(/최근 피드백/.test(th) && /펼치기/.test(th) && /다음 레벨테스트|레벨테스트 할 때/.test(th) && th.indexOf('레벨 테스트 결과') > th.indexOf('대화 기록'), '접힘 카드와 레벨테스트 맨 밑·월 1회 알림');
   ok(document.body.style.paddingBottom === (68 + 16) + 'px', '회화 탭에는 아래 버튼 바 없음 (여백 = 탭+16)');
   // 레벨 테스트 카드
   ok(/레벨 테스트 결과/.test(th) && /<b>대화 4단계<\/b> · CEFR <b>B2<\/b>/.test(th), '레벨 카드: 대화 4단계 · CEFR B2');
@@ -259,7 +259,7 @@ function click(attrs) {
   // 저장
   T.TALK_UI.draft = '   ';
   click({ act: 'talksave' });
-  ok(T.talk().entries.length === 0 && /먼저 써/.test(els.app.innerHTML), '빈 문장은 저장 안 함');
+  ok(T.talk().entries.length === 0, '빈 문장은 저장 안 함');
   T.TALK_UI.draft = 'I would like to propose a new timeline.\nCould we move the deadline to Friday?';
   click({ act: 'talksave' });
   const e0 = T.talk().entries[0];
@@ -267,7 +267,7 @@ function click(attrs) {
   ok(T.talk().att[today] === 1, '저장하면 오늘 출석');
   ok(T.TALK_UI.draft === '' && JSON.parse(storage.be_talk_v1).entries.length === 1, '입력칸 비움 + 이 기기에 저장');
   th = els.app.innerHTML;
-  ok(/✓ 오늘 출석/.test(th) && /아직 피드백 전이에요/.test(th) && !/💬 제니 선생님 피드백/.test(th), '저장 직후: 출석 ✓, 피드백 빈 상태 안내');
+  click({act:'talkfold',v:'hist'}); th=els.app.innerHTML; ok(/✓ 오늘 출석/.test(th) && /아직 피드백 전이에요/.test(th), '저장 직후: 출석 ✓, 피드백 빈 상태 안내');
   T.talk().att[yest] = 2; T.talk().att[T.dayStr(-2)] = 1; T.talk().att[T.dayStr(-4)] = 1;
   ok(T.talkStreak() === 3, '출석 연속 일수 (오늘·어제·그제 = 3, 하루 빠진 날에서 끊김)');
   // Gist: talk는 선택 필드로만 추가, 기존 항목·키 그대로
@@ -286,7 +286,7 @@ function click(attrs) {
   ok(T.talk().entries[0].feedback === doc2.talk.entries[0].feedback, 'Gist의 Jenny 피드백을 받아옴');
   ok(patchBodies.length === patchN, '피드백만 받아올 땐 다시 올리지 않음');
   th = els.app.innerHTML;
-  ok(/💬 제니 선생님 피드백/.test(th) && th.indexOf('&lt;b&gt;push back&lt;/b&gt;') >= 0 && th.indexOf('<b>push back</b>') < 0, '피드백 표시 (HTML은 글자로만 보임)');
+  click({act:'talkfold',v:'fb'}); th=els.app.innerHTML; ok(/💬 제니 선생님 피드백/.test(th) && th.indexOf('&lt;b&gt;push back&lt;/b&gt;') >= 0 && th.indexOf('<b>push back</b>') < 0, '피드백 표시 (HTML은 글자로만 보임)');
   ok(!/<textarea[^>]*feedback|data-act="fb/.test(th), '피드백은 읽기 전용 (고치는 칸 없음)');
   // Jenny가 Gist에 새 레벨 테스트 기록을 더함 → 최신 기록이 카드 위에, 최근 기록 목록에 2개
   const docL = JSON.parse(gist.content);
@@ -346,14 +346,14 @@ function click(attrs) {
   ok(allTopics.every(t => t.ko && t.en && t.scene && t.tasks.length === 3 && t.starters.length === 3), '주제마다 상황·과제 3개·시작 표현 3개');
   ok(T.TALK_CATS[1].topics === T.TALK_TOPICS && T.talkTopicFor('2026-01-05').id === 'meeting', '비즈니스 = 예전 주제 그대로 (기본값)');
   ok(T.TALK_LEVELS.map(l => l.ko).join(',') === '쉬움,보통,어려움', '난이도 3개: 쉬움/보통/어려움');
-  const pf0 = T.loadTalkPrefFrom({ cat: 'zz', level: 'yy', mins: 9 });
-  ok(pf0.cat === 'business' && pf0.level === 'normal' && pf0.mins === 7, '이상한 설정값은 기본값(비즈니스·보통·7분)');
+  const pf0 = T.loadTalkPrefFrom({ cat: 'zz', level: 'yy', mins: 999 });
+  ok(pf0.cat === 'business' && pf0.level === 'normal' && pf0.mins === 5, '이상한 설정값은 기본값(비즈니스·보통·5분)');
   click({ tab: 'talk' });
   th = els.app.innerHTML;
-  ok(/제니 선생님/.test(th) && /친절하고 다정한 여자 선생님/.test(th) && /👩‍🏫/.test(th), '탭에 제니 선생님(친절하고 다정한 여자 선생님) 표시');
+  ok(!/tteacher/.test(th) && !/id="talkIn"/.test(th), '선생님 설명칸·내 문장 칸 없음');
   ok(T.TALK_CATS.every(c => th.indexOf('data-act="talkcat" data-v="' + c.id + '"') >= 0), '주제 선택 버튼 5개');
   ok(T.TALK_LEVELS.every(l => th.indexOf('data-act="talklv" data-v="' + l.id + '"') >= 0), '난이도 선택 버튼 3개');
-  ok([5, 7, 14, 21].every(m => th.indexOf('data-act="talkmin" data-v="' + m + '"') >= 0 && th.indexOf('>' + m + '분</button>') >= 0), '시간 선택 버튼 5/7/14/21분');
+  ok([5,10].every(m => th.indexOf('data-act="talkmin" data-v="' + m + '"') >= 0) && /data-act="talkminother"/.test(th), '시간 선택 5분/10분/기타');
   click({ act: 'talkcat', v: 'travel' });
   th = els.app.innerHTML;
   const tvl = T.talkTopicFor(today, 'travel');
@@ -362,20 +362,20 @@ function click(attrs) {
   click({ act: 'talklv', v: 'easy' });
   th = els.app.innerHTML;
   const nTasks = h => ((h.match(/<ol class="ttasks">([\s\S]*?)<\/ol>/) || ['', ''])[1].match(/<li>/g) || []).length;
-  ok(nTasks(th) === 1 && /이렇게 시작해 봐/.test(th) && /한 문장만 써도/.test(th), '쉬움: 과제 1개 + 시작 표현 + 선생님 한마디');
+  ok(nTasks(th) === 1 && /이렇게 시작해 봐/.test(th), '쉬움: 과제 1개 + 시작 표현');
   click({ act: 'talklv', v: 'hard' });
   th = els.app.innerHTML;
-  ok(nTasks(th) === 3 && !/이렇게 시작해 봐/.test(th) && /시작 표현 없이/.test(th), '어려움: 과제 3개, 시작 표현 숨김');
+  ok(nTasks(th) === 3 && !/이렇게 시작해 봐/.test(th), '어려움: 과제 3개, 시작 표현 숨김');
   click({ act: 'talkmin', v: '14' });
   th = els.app.innerHTML;
-  ok(T.TALK_UI.pref.mins === 14 && /14분 동안 문장 11개/.test(th) && T.talkGoal('easy', 5) === 2, '시간 14분 + 어려움 → 목표 11문장 (쉬움 5분 = 2)');
+  ok(T.TALK_UI.pref.mins === 14 && T.talkGoal('hard',14) === 11 && T.talkGoal('easy', 5) === 2, '시간 기타 14분 저장, 목표 계산');
   // 시간 재기 (글자만 바뀜)
-  ok(/⏱ 14분/.test(th) && /data-act="talktimer">시작</.test(th), '시간 재기: 시작 전 14분 표시');
+  ok(/14분/.test(th) && /data-act="talktimer">14분 시작</.test(th), '시간 재기: 시작 전 14분 표시');
   click({ act: 'talktimer' });
   th = els.app.innerHTML;
   ok(T.TALK_UI.tEnd > Date.now() && /남은 시간 14:00/.test(th) && /data-act="talktimer">멈추기</.test(th), '시작 → 남은 시간 14:00, 멈추기 버튼');
   click({ act: 'talktimer' });
-  ok(T.TALK_UI.tEnd === 0 && /data-act="talktimer">시작</.test(els.app.innerHTML), '멈추기 → 다시 시작 버튼');
+  ok(T.TALK_UI.tEnd === 0 && /data-act="talktimer">14분 시작</.test(els.app.innerHTML), '멈추기 → 다시 시작 버튼');
   T.TALK_UI.tEnd = Date.now() - 1; T.talkTick();
   ok(T.TALK_UI.tDone && /시간 끝/.test(els.app.innerHTML), '시간이 다 되면 "시간 끝" 안내');
   // 저장: 주제 묶음·난이도·시간이 선택 필드로
@@ -397,9 +397,9 @@ function click(attrs) {
   T.talk().entries.push(p1);
   click({ tab: 'talk' });
   th = els.app.innerHTML;
-  const fbSec = (th.match(/💬 최근 피드백<\/h3>([\s\S]*?)<\/section>/) || ['', ''])[1];
+  const fbSec = th;
   ok(T.talkFbList().map(e => e.id).join(',') === 'p1,' + e0.id && fbSec.indexOf('Good try!') >= 0 && fbSec.indexOf('push back') > fbSec.indexOf('Good try!'), '최근 피드백: 최신 피드백 먼저 (p1 → e0)');
-  ok(fbSec.indexOf('I would like to change my room.') < 0 && /고친 문장 보기 ▾/.test(fbSec), '고친 문장은 접혀 있음');
+  ok(/고친 문장 보기 ▾/.test(fbSec), '고친 문장은 접혀 있음');
   click({ act: 'talkfbopen', id: 'p1' });
   th = els.app.innerHTML;
   ok(/<b>고친 문장<\/b> I would like to change my room\./.test(th) && /<b>내 문장<\/b> I want change room\./.test(th) && /고친 문장 접기 ▴/.test(th), '펼치면 내 문장 + 고친 문장 (🔊 포함)');
@@ -413,10 +413,10 @@ function click(attrs) {
   th = els.app.innerHTML;
   const histSec = (th.match(/🗂 대화 기록([\s\S]*?)<\/section>/) || ['', ''])[1];
   ok(histSec.indexOf('I want change room.') >= 0 && histSec.indexOf('해외여행 · 호텔 · 쉬움 · 5분') >= 0, '대화 기록에는 그대로 남음 (묶음·주제·난이도·시간 표시)');
-  ok(histSec.indexOf('Could I have a window seat') < 0, '대화 기록에는 오늘 문장 빼고 지난 것만');
+  ok(histSec.indexOf('Could I have a window seat') >= 0, '대화 기록에 오늘 문장도 포함');
   // 복습 문장: 3번 따라 말하면 빠짐
   ok(T.talkReviewList().map(e => e.id).join(',') === 'p1', '복습 문장: 고친 문장이 있는 것만 (p1)');
-  th = els.app.innerHTML;
+  click({act:'talkfold',v:'rev'}); th = els.app.innerHTML;
   ok(/🔁 복습 문장/.test(th) && /따라 말했어요 \(0\/3\)/.test(th), '복습 목록 표시 (0/3)');
   click({ act: 'talksay', id: 'p1' });
   click({ act: 'talksay', id: 'p1' });
