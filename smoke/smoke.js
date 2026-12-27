@@ -15,7 +15,9 @@ code = code.replace(hook, 'window.__t = { S: S, SY: SY, isDue: isDue, isWeak: is
   'talk: function () { return TALK; }, setTalk: function (t) { TALK = t; }, TALK_UI: TALK_UI, TALK_TOPICS: TALK_TOPICS, talkTopicFor: talkTopicFor, talkPrep: talkPrep, ' +
   'mergeTalk: mergeTalk, talkSig: talkSig, talkStreak: talkStreak, exportData: exportData, dayStr: dayStr, ' +
   'TALK_CATS: TALK_CATS, TALK_LEVELS: TALK_LEVELS, talkGoal: talkGoal, talkBest: talkBest, talkFbList: talkFbList, talkReviewList: talkReviewList, ' +
-  'loadTalkPrefFrom: loadTalkPrefFrom, talkTick: talkTick };\n  ' + hook);
+  'loadTalkPrefFrom: loadTalkPrefFrom, talkTick: talkTick, ' +
+  'diary: function () { return DIARY; }, DIARY_UI: DIARY_UI, DIARY_QS: DIARY_QS, diaryQFor: diaryQFor, mergeDiary: mergeDiary, diarySig: diarySig, ' +
+  'dyChanges: dyChanges, dyWrongs: dyWrongs, diaryStreak: diaryStreak, diaryRwList: diaryRwList, diaryWrongAll: diaryWrongAll, phPut: phPut, PH: PH };\n  ' + hook);
 
 let fails = 0, passes = 0;
 function ok(cond, msg) { if (cond) { passes++; console.log('  PASS ' + msg); } else { fails++; console.log('  FAIL ' + msg); } }
@@ -446,6 +448,153 @@ function click(attrs) {
   const oldSec = (th.match(/🗂 대화 기록([\s\S]*?)<\/section>/) || ['', ''])[1];
   const oldLi = (oldSec.match(/<li class="tentry"><p class="meta">2026-11-30[^<]*<\/p>[\s\S]*?<\/li>/) || [''])[0];
   ok(!('cat' in oldE) && !('level' in oldE) && !('mins' in oldE) && oldLi.indexOf('We need to discuss the budget.') >= 0 && !/undefined|NaN/.test(oldLi), '예전 문장(선택 필드 없음)도 그대로 보임');
+
+  console.log('9) 일기 탭: 한 줄 일기·사진(이 기기만)·빨간 펜 첨삭·복습 체크·다시 쓰기·도장');
+  const docBefore9 = JSON.parse(gist.content);
+  const items9 = JSON.stringify(docBefore9.items.map(x => [x.id, x.en, x.ko]));
+  const talk9 = T.talkSig(T.talk()); // (8절 끝에 넣은 예전 문장은 아직 안 올라가서 이 기기 쪽과 비교)
+  ok(/data-tab="diary">일기</.test(html), '아래 탭에 "일기" 버튼');
+  ok(!/@keyframes|animation\s*:/.test(html) && !/\.(redpen|rpdel|rpins|rpfb|dyw|dyq|dyphoto|dythumb)[^{]*\{[^}]*(animation|transition)/.test(html), '일기 탭에 움직이는 효과 없음');
+  ok(!/AIza[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,}|sk-[0-9A-Za-z]{20,}/.test(html), '사이트에 API 키·토큰 글자 없음');
+  // 오늘의 질문 로테이션
+  ok(new Set(T.DIARY_QS.map(q => q.id)).size === T.DIARY_QS.length && T.DIARY_QS.every(q => q.en && q.ko), '질문 id가 서로 다르고 영어·한국어 있음 (' + T.DIARY_QS.length + '개)');
+  ok(T.diaryQFor('2026-01-05').id === 'q01' && T.diaryQFor('2026-01-06').id === 'q02' && T.diaryQFor('2026-01-04').id === T.DIARY_QS[T.DIARY_QS.length - 1].id, '질문이 날마다 돌아감 (기준일 q01, 전날은 마지막)');
+  // 첫 화면
+  click({ tab: 'diary' });
+  let dh = els.app.innerHTML;
+  const q9 = T.diaryQFor(today);
+  ok(T.S.tab === 'diary' && /Daniel의 영어 일기/.test(dh) && /오늘의 질문/.test(dh) && dh.indexOf(q9.en) >= 0, '일기 화면: 오늘의 질문 (' + q9.id + ')');
+  ok(/id="dyIn"/.test(dh) && dh.indexOf('id="dyDate" type="date" max="' + today + '" value="' + today + '"') >= 0, '입력칸 + 날짜(기본 오늘, 오늘 이후 막음)');
+  ok(/📷 사진 붙이기/.test(dh) && /사진은 이 기기에만 저장돼요/.test(dh), '사진 붙이기 + 이 기기에만 안내');
+  ok(/🗓 일기 도장/.test(dh) && /class="tflame"><span class="tfi" aria-hidden="true">🔥<\/span><span><b class="tfn">0일 연속<\/b>/.test(dh), '불꽃(고정 아이콘) 0일 연속, 아직 회색');
+  ok(/다시 쓰기 미션/.test(dh) && /틀린 표현 복습/.test(dh) && /약점 리포트/.test(dh) && /준비 중/.test(dh) && /일기 기록/.test(dh), '미션·복습·약점 리포트(준비 중)·기록 카드');
+  ok(document.body.style.paddingBottom === (68 + 16) + 'px', '일기 탭에는 아래 버튼 바 없음');
+  // 저장
+  T.DIARY_UI.draft = '   ';
+  click({ act: 'diarysave' });
+  ok(T.diary().entries.length === 0 && /한 줄을 먼저 써 주세요/.test(els.app.innerHTML), '빈 일기는 저장 안 함');
+  listeners.keydown.forEach(f => f({ key: 'Enter', target: { id: 'dyIn', value: 'I go to office  early\nand drinked coffee.', tagName: 'TEXTAREA' }, preventDefault() {} }));
+  const d0 = T.diary().entries[0];
+  ok(T.diary().entries.length === 1 && d0.id === 'dy-' + today && d0.date === today && d0.text === 'I go to office early and drinked coffee.' && d0.qid === q9.id, 'Enter로 저장: 날짜 id·질문 id, 줄바꿈·겹친 칸은 한 칸으로');
+  ok(JSON.parse(storage.be_diary_v1).entries.length === 1 && storage.be_diary_draft === 'null', '이 기기(be_diary_v1)에 저장, 쓰던 글 비움');
+  dh = els.app.innerHTML;
+  ok(T.diaryStreak() === 1 && /class="tflame on"><span class="tfi" aria-hidden="true">🔥<\/span><span><b class="tfn">1일 연속<\/b>/.test(dh) && /✓ 오늘 일기/.test(dh), '저장하면 1일 연속, 불꽃 켜짐');
+  ok((dh.match(/<span class="stamp" aria-hidden="true">일기<\/span>/g) || []).length === 1, '달력에 "일기" 도장 1개');
+  ok(/아직 첨삭 전이에요/.test(dh) && /고쳐서 저장/.test(dh), '첨삭 전 안내 + 고쳐서 저장 버튼');
+  // 같은 날 고치기 (같은 id, updatedAt만 늘어남)
+  const u0 = d0.updatedAt;
+  await new Promise(r => setTimeout(r, 5));
+  T.DIARY_UI.draft = 'I go to office early and drinked coffee.';
+  click({ act: 'diarysave' });
+  ok(/바뀐 내용이 없어요/.test(els.app.innerHTML) && T.diary().entries[0].updatedAt === u0, '같은 글이면 그대로');
+  // 다른 날짜
+  listeners.change.forEach(f => f({ target: { id: 'dyDate', value: T.dayStr(1), dataset: {} } }));
+  ok(T.DIARY_UI.date === today && /오늘이나 그 전 날짜/.test(els.app.innerHTML), '미래 날짜는 고를 수 없음');
+  listeners.change.forEach(f => f({ target: { id: 'dyDate', value: yest, dataset: {} } }));
+  ok(T.DIARY_UI.date === yest && T.DIARY_UI.draft === '' && /data-act="dytoday"/.test(els.app.innerHTML) && els.app.innerHTML.indexOf(T.diaryQFor(yest).en) >= 0, '어제로 바꾸면 빈 칸 + 어제 질문 + "오늘로" 버튼');
+  T.DIARY_UI.draft = 'Yesterday I make a mistake in the report.';
+  click({ act: 'diarysave' });
+  ok(T.diary().entries.length === 2 && T.diary().entries[0].date === today && T.diary().entries[1].id === 'dy-' + yest && T.diaryStreak() === 2, '어제 일기 저장 → 2일 연속, 최신 날짜 순');
+  click({ act: 'dytoday' });
+  ok(T.DIARY_UI.date === today && T.DIARY_UI.draft === d0.text, '"오늘로" 누르면 오늘 일기 글을 다시 보여 줌');
+  // 사진: 이 기기에만 (테스트 환경엔 IndexedDB가 없어 localStorage로)
+  await T.phPut(today, 'data:image/jpeg;base64,AAAA');
+  click({ tab: 'diary' });
+  ok(JSON.parse(storage.be_diary_photo_v1)[today] === 'data:image/jpeg;base64,AAAA' && /<img src="data:image\/jpeg;base64,AAAA"/.test(els.app.innerHTML) && /사진 빼기/.test(els.app.innerHTML), '사진 저장(이 기기) + 화면에 보임');
+  // Gist
+  const patch9 = patchBodies.length;
+  await T.syncNow();
+  const g9 = JSON.parse(gist.content);
+  ok(T.SY.state === 'ok' && patchBodies.length === patch9 + 1 && g9.version === 5 && g9.app === 'biz-english', '동기화: version 5 그대로, 일기 올림');
+  ok(Object.keys(g9).sort().join(',') === 'app,days,deleted,diary,items,talk,updatedAt,version' && Object.keys(g9.diary).join(',') === 'entries', 'Gist 최상위 키: 기존 + diary(선택)만');
+  ok(g9.diary.entries.length === 2 && g9.diary.entries.some(e => e.id === 'dy-' + today && e.text === d0.text), 'Gist diary에 일기 2개');
+  ok(gist.content.indexOf('data:image') < 0 && gist.content.indexOf('be_diary') < 0, '사진·쓰던 글은 Gist에 안 올라감');
+  ok(JSON.stringify(g9.items.map(x => [x.id, x.en, x.ko])) === items9 && T.talkSig(g9.talk) === talk9, '단어장·회화 데이터는 그대로');
+  // Jenny가 Gist에 첨삭을 적음 (오늘: 고친 문장만 → 자동 비교, 어제: wrong 목록 직접)
+  const gj = JSON.parse(gist.content);
+  const jt = gj.diary.entries.find(e => e.id === 'dy-' + today), jy = gj.diary.entries.find(e => e.id === 'dy-' + yest);
+  jt.correction = 'I went to the office early and drank coffee.'; jt.feedback = 'Past tense! <b>went</b>'; jt.feedbackAt = '2027-01-02T00:00:00Z';
+  jy.correction = 'Yesterday I made a mistake in the report.'; jy.feedbackAt = '2027-01-01T00:00:00Z';
+  jy.wrong = [{ from: 'make a mistake', to: 'made a mistake', note: '과거 시제' }];
+  gist.content = JSON.stringify(gj);
+  const patchJ = patchBodies.length;
+  await T.syncNow();
+  ok(T.diary().entries.find(e => e.id === 'dy-' + today).correction === jt.correction && patchBodies.length === patchJ, 'Gist의 첨삭을 받아옴 (받기만 할 땐 다시 안 올림)');
+  dh = els.app.innerHTML;
+  ok(/✍ 제니 선생님 첨삭/.test(dh) && /<del class="rpdel">go<\/del>/.test(dh) && /<ins class="rpins">went<\/ins>/.test(dh) && /<ins class="rpins">the<\/ins>/.test(dh) && /<del class="rpdel">drinked<\/del>/.test(dh), '빨간 펜: 지운 낱말 줄 긋기, 더한 낱말 빨간 글씨');
+  ok(dh.indexOf('&lt;b&gt;went&lt;/b&gt;') >= 0 && dh.indexOf('<b>went</b>') < 0 && /<b>고친 문장<\/b> I went to the office early and drank coffee\./.test(dh), '고친 문장 + 한마디 (HTML은 글자로만)');
+  ok(!/id="dyIn"/.test(dh) && /첨삭을 받은 일기라 글은 고정돼요/.test(dh), '첨삭 받은 일기는 글 고정 (첨삭 칸 고치는 입력 없음)');
+  ok(!/data-act="(dycorr|dyfb)/.test(dh) && !/<textarea[^>]*correction/.test(dh), '첨삭(correction·feedback)은 읽기 전용');
+  T.DIARY_UI.draft = 'changed'; click({ act: 'diarysave' });
+  ok(T.diary().entries.find(e => e.id === 'dy-' + today).text === d0.text, '첨삭 받은 일기는 저장으로도 안 바뀜');
+  ok(JSON.stringify(T.dyChanges(d0.text, jt.correction)) === JSON.stringify([{ from: 'go', to: 'went' }, { from: '', to: 'the' }, { from: 'drinked', to: 'drank' }]), '자동 비교: go→went, (빠짐)→the, drinked→drank');
+  // 복습 체크리스트
+  let wl9 = T.diaryWrongAll();
+  ok(wl9.length === 4 && wl9.filter(x => !x.done).length === 4 && wl9[0].e.id === 'dy-' + today && wl9[3].w.from === 'make a mistake' && wl9[3].w.note === '과거 시제', '틀린 표현 4개 (Jenny wrong 목록이 있으면 그것을 씀, 최신 첨삭 먼저)');
+  ok(/틀린 표현 복습 <span class="tbadge">4<\/span>/.test(dh) && (dh.match(/type="checkbox" data-act="dyrev"/g) || []).length === 4 && /\(빠짐\)/.test(dh), '체크리스트 4칸, 빠진 낱말은 (빠짐)');
+  click({ act: 'dyrev', id: 'dy-' + today, k: wl9[0].k });
+  wl9 = T.diaryWrongAll();
+  ok(wl9.filter(x => x.done).length === 1 && /틀린 표현 복습 <span class="tbadge">3<\/span>/.test(els.app.innerHTML) && /복습한 표현 1개 보기/.test(els.app.innerHTML), '체크하면 복습 완료로 빠짐 (남은 3)');
+  click({ act: 'dyrevdone' });
+  ok(/복습한 표현 숨기기/.test(els.app.innerHTML) && / checked>/.test(els.app.innerHTML), '복습한 표현 펼쳐 보기 (체크됨)');
+  click({ act: 'dyrev', id: 'dy-' + today, k: wl9.find(x => x.done).k });
+  ok(T.diaryWrongAll().every(x => !x.done) && T.diary().entries[0].reviewed[wl9.find(x => x.e.id === 'dy-' + today).k] !== undefined, '체크 풀기도 됨 (기록은 on:false로 남음)');
+  click({ act: 'dyrev', id: 'dy-' + today, k: wl9[0].k });
+  // 다시 쓰기 미션
+  ok(T.diaryRwList().map(e => e.id).join(',') === 'dy-' + today + ',dy-' + yest, '미션: 첨삭 받은 일기 2개 (최신 첨삭 먼저)');
+  dh = els.app.innerHTML;
+  ok(/다시 쓰기 미션 <span class="tbadge">2<\/span>/.test(dh) && /id="dyRw"/.test(dh) && /고친 문장 보기 ▾/.test(dh), '미션 카드: 입력칸, 고친 문장은 숨김');
+  T.DIARY_UI.rw = 'I went to office early and drank coffee.';
+  click({ act: 'dyrw', id: 'dy-' + today });
+  dh = els.app.innerHTML;
+  const rwCard = (dh.match(/✏ 다시 쓰기 미션([\s\S]*?)<\/section>/) || ['', ''])[1];
+  ok(!T.diary().entries[0].rewriteOk && T.DIARY_UI.rwFail === 'I went to office early and drank coffee.' && /조금 달라요/.test(rwCard) && /<ins class="rpins">the<\/ins>/.test(rwCard), '틀리면 미션 카드에 빨간 펜으로 다른 곳 표시');
+  click({ act: 'dyrwshow' });
+  ok(/고친 문장 숨기기/.test(els.app.innerHTML), '고친 문장 보기 펼침');
+  T.DIARY_UI.rw = 'i went to the office early and drank coffee';
+  click({ act: 'dyrw', id: 'dy-' + today });
+  const dt9 = T.diary().entries.find(e => e.id === 'dy-' + today);
+  ok(dt9.rewriteOk === true && dt9.rewrite === 'i went to the office early and drank coffee' && dt9.rewriteAt > 0 && /미션 완료/.test(els.app.innerHTML), '맞게 쓰면 미션 완료 (대소문자·문장부호는 봐줌)');
+  ok(T.diaryRwList().length === 1 && T.diaryRwList()[0].id === 'dy-' + yest, '완료한 미션은 빠짐 (남은 1)');
+  // 약점 리포트 자리 + 기록
+  dh = els.app.innerHTML;
+  ok(/약점 리포트 <span class="duetag new">준비 중<\/span>/.test(dh) && /지금까지 모인 틀린 표현: 4개/.test(dh), '약점 리포트: 준비 중 + 모인 표현 수');
+  click({ act: 'dyfold', v: 'hist' });
+  const hs9 = (els.app.innerHTML.match(/🗂 일기 기록([\s\S]*?)<\/section>/) || ['', ''])[1];
+  ok(hs9.indexOf(yest) >= 0 && hs9.indexOf('<del class="rpdel">') >= 0 && /✏ 미션 완료/.test(hs9) && /class="dythumb"/.test(hs9), '일기 기록: 날짜·사진·빨간 펜·미션 완료 표시');
+  // Gist: 앱이 쓴 선택 필드(reviewed·rewrite)만 올라감, 첨삭은 그대로
+  await T.syncNow();
+  const g9b = JSON.parse(gist.content), gt = g9b.diary.entries.find(e => e.id === 'dy-' + today);
+  ok(gt.rewriteOk === true && gt.reviewed && Object.keys(gt.reviewed).length === 1 && gt.correction === jt.correction && gt.feedback === jt.feedback && g9b.version === 5, 'Gist: 복습 체크·다시 쓰기 올라감, 첨삭 그대로, version 5');
+  ok(gist.content.indexOf('data:image') < 0, '사진은 여전히 Gist에 없음');
+  // 합치기 규칙
+  const A = { entries: [{ id: 'x', date: '2026-12-01', text: 'new text', updatedAt: 9, reviewed: { k1: { on: true, at: 5 } } }] };
+  const B = { entries: [{ id: 'x', date: '2026-12-01', text: 'old', updatedAt: 1, correction: 'c', feedback: 'f', feedbackAt: 3, wrong: [], reviewed: { k1: { on: false, at: 7 }, k2: { on: true, at: 1 } }, rewriteOk: true, rewrite: 'c', rewriteAt: 4 },
+    { id: 'y', date: '2026-12-02', text: 'other', updatedAt: 1 }] };
+  const MD = T.mergeDiary(A, B), mx = MD.entries.find(e => e.id === 'x');
+  ok(mx.text === 'new text' && mx.correction === 'c' && mx.feedback === 'f' && Array.isArray(mx.wrong), '합치기: 글은 최근 것, 첨삭은 Gist 쪽 그대로');
+  ok(mx.reviewed.k1.on === false && mx.reviewed.k2.on === true && mx.rewriteOk === true && mx.rewrite === 'c', '합치기: 복습 체크는 나중에 누른 쪽, 다시 쓰기 성공 유지');
+  ok(MD.entries.length === 2 && MD.entries[0].id === 'y', '합치기: 다른 기기 일기 추가, 최신 날짜 먼저');
+  const MD2 = T.mergeDiary({ entries: [{ id: 'x', date: '2026-12-01', text: 't', updatedAt: 1, feedback: 'new', feedbackAt: 20 }] }, { entries: [{ id: 'x', date: '2026-12-01', text: 't', updatedAt: 1, feedback: 'old', feedbackAt: 10 }] });
+  ok(MD2.entries[0].feedback === 'new', '합치기: 더 늦은 첨삭이 이김');
+  const MD3 = T.mergeDiary({ entries: [{ id: 'x', date: '2026-12-01', text: 't', updatedAt: 1 }] }, { entries: [{ id: 'x', date: '2026-12-01', text: 't', updatedAt: 1 }] }).entries[0];
+  ok(!('reviewed' in MD3) && !('rewriteOk' in MD3) && !('correction' in MD3) && !('rewrite' in MD3), '합치기: 없던 선택 필드를 새로 만들지 않음');
+  ok(T.mergeDiary(null, { entries: [{ id: 'bad' }, { id: 'z', date: 'x' }, 5] }).entries.length === 0, '모양이 이상한 일기는 무시');
+  ok(T.diarySig({ entries: [{ id: 'a', b: 1 }, { id: 'b' }].map(e => Object.assign({ date: '2026-12-01' }, e)) }) === T.diarySig({ entries: [{ id: 'b', date: '2026-12-01' }, { b: 1, date: '2026-12-01', id: 'a' }] }), '지문은 순서와 상관없음');
+  // 예전 기기가 diary 없이 덮어써도 다시 올림
+  const oldD = JSON.parse(gist.content); delete oldD.diary; gist.content = JSON.stringify(oldD);
+  await T.syncNow();
+  const g9c = JSON.parse(gist.content);
+  ok(g9c.diary && g9c.diary.entries.length === 2 && g9c.diary.entries.find(e => e.id === 'dy-' + today).correction === jt.correction && g9c.version === 5, '예전 기기가 diary를 빼고 올려도 다음 동기화에서 복구');
+  // 백업
+  let exp9 = null; ctx.Blob = function (p) { exp9 = JSON.parse(p[0]); };
+  T.exportData();
+  ok(exp9 && exp9.diary && exp9.diary.entries.length === 2 && JSON.stringify(exp9).indexOf('data:image') < 0 && exp9.talk && exp9.items.length === 86, '내보내기: diary 포함, 사진은 빠짐, 단어장·회화 그대로');
+  const ip9 = T.importPlan({ items: [], diary: { entries: [{ id: 'dy-' + today, date: today, text: 'dup' }, { id: 'dy-2026-10-01', date: '2026-10-01', text: 'Old diary.' }, { id: 'dy-bad', date: 'nope', text: 'x' }] } });
+  ok(ip9 && ip9.diaryAdd.length === 1 && ip9.diaryAdd[0].id === 'dy-2026-10-01', '가져오기: 없는 날짜 일기만 더할 예정 (있는 일기는 그대로)');
+  // 사진 빼기
+  await T.phPut(today, '');
+  ok(!JSON.parse(storage.be_diary_photo_v1)[today] && !T.PH.map[today], '사진 빼기');
 
   console.log('\n결과: PASS ' + passes + ' / FAIL ' + fails);
   process.exit(fails ? 1 : 0);

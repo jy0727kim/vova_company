@@ -364,6 +364,35 @@ a.btn{text-decoration:none}
 .lvhist li.cur{color:var(--text);font-weight:700}
 .tday.today{outline:2px solid var(--red);outline-offset:-2px}
 .tday.future{background:#fafbfc;color:#c5cbd3}
+/* 일기 탭 */
+.dyq{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#fff8e6;border:2px dashed #f5b942}
+.dydate{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.dydate>*{flex:0 0 auto;text-align:left}
+.dydate input{width:auto;padding:6px 10px}
+.dytext{padding:8px 12px;border-radius:10px;background:#f3f6f9}
+.dyphoto{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.dyphoto img,.dythumb{display:block;max-width:160px;max-height:160px;border-radius:10px;border:2px solid var(--line);object-fit:cover}
+.dythumb{margin-top:6px}
+/* 빨간 펜 첨삭 (고정, 움직이지 않음) */
+.redpen{margin-top:10px;padding:10px 12px;border-radius:10px;background:#fffdf7;border-left:4px solid #dc2626;
+  background-image:repeating-linear-gradient(transparent,transparent 27px,#f1e7d0 28px);font-size:15px}
+.rphead{margin:0 0 4px;color:#991b1b}
+.rpline{margin:4px 0;line-height:28px;overflow-wrap:anywhere}
+del.rpdel{color:#dc2626;text-decoration:line-through;text-decoration-color:#dc2626;text-decoration-thickness:2px}
+ins.rpins,.rpfb{color:#dc2626;font-family:"Segoe Print","Bradley Hand","Comic Sans MS","Nanum Pen Script",cursive}
+ins.rpins{text-decoration:none;font-weight:700;border-bottom:2px solid #dc2626}
+.rpok{color:#dc2626;font-weight:700}
+.rpcor{margin:4px 0 0;color:#14532d;white-space:pre-wrap;overflow-wrap:anywhere}
+.rpfb{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.rpgood{color:#14532d}
+.dywl{list-style:none;margin:0 0 8px;padding:0}
+.dyw{padding:6px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.dyw label{display:flex;align-items:flex-start;gap:8px;cursor:pointer}
+.dyw input{width:auto;flex:none;margin-top:4px;transform:scale(1.2)}
+.dyw.done span{opacity:.6}
+.dyweak{border-style:dashed}
+.dyrwrow input{flex:3;text-align:left}
+.dyrwrow button{flex:0 0 auto}
 /* 긴 영어 문장·URL이 화면 밖으로 나가지 않게 */
 main{overflow-wrap:break-word}
 .answer,.wrongrow,.topex,.ex2,.tip,.memo,.msg,.hint,.sumbox,.mcard,.vtext,.prq,.prlive,.prshow,.en,.ko,.ttext,.tfb,.tscene,.tcor,.tfbline,.tmine,.tsum{overflow-wrap:anywhere}
@@ -378,8 +407,10 @@ main{overflow-wrap:break-word}
 /* 폰 화면 (맨 뒤에 둬야 위 규칙보다 우선 적용됨) */
 @media (max-width:420px){
   .card{padding:14px}
-  .tabs{gap:5px;padding-left:6px;padding-right:6px}
-  .tabs button{padding:10px 0;font-size:14px;white-space:nowrap}
+  .tabs{gap:4px;padding-left:4px;padding-right:4px}
+  .tabs button{padding:10px 0;font-size:13px;white-space:nowrap}
+  .dyphoto img,.dythumb{max-width:120px;max-height:120px}
+  .redpen{font-size:14px}
   .tday{min-height:30px;font-size:12px}
   .stamp{width:24px;height:24px;font-size:9px}
   .tday .tdn{font-size:9px;left:2px}
@@ -405,13 +436,14 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>업무 영어</h1><span class="ver">v24</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>업무 영어</h1><span class="ver">v25</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
   <button data-tab="practice">연습</button>
   <button data-tab="list">단어장</button>
   <button data-tab="talk">회화</button>
+  <button data-tab="diary">일기</button>
   <button data-tab="add">추가</button>
   <button data-tab="settings">설정</button>
 </nav>
@@ -1576,10 +1608,12 @@ main{overflow-wrap:break-word}
     return data;
   }
   // talk(회화)는 선택 필드: 내용이 있을 때만 넣음 (version은 5 그대로. 예전 기기는 talk를 모르고 지나감)
-  function remoteDoc(items, del, days, talk) {
+  // diary(일기)도 같은 방식의 선택 필드 (일기가 하나라도 있을 때만)
+  function remoteDoc(items, del, days, talk, diary) {
     var doc = { app: 'biz-english', version: 5, updatedAt: new Date().toISOString(), items: items, deleted: del, days: days || ACT };
-    var t = talk || TALK;
+    var t = talk || TALK, y = diary || DIARY;
     if (talkHasData(t)) doc.talk = t;
+    if (diaryHasData(y)) doc.diary = y;
     return JSON.stringify(doc);
   }
   // 내 계정의 Gist 중에서 이 앱 파일이 든 것을 찾고, 없으면 새로 만듦 (두 번째 기기부터는 자동으로 찾아짐)
@@ -1609,7 +1643,8 @@ main{overflow-wrap:break-word}
     }
     var d;
     try { d = JSON.parse(text || '{}'); } catch (e) { throw { sync: 'parse' }; }
-    return { items: Array.isArray(d.items) ? d.items : [], deleted: d.deleted && typeof d.deleted === 'object' ? d.deleted : {}, days: d.days && typeof d.days === 'object' ? d.days : {}, talk: d.talk && typeof d.talk === 'object' ? d.talk : null };
+    return { items: Array.isArray(d.items) ? d.items : [], deleted: d.deleted && typeof d.deleted === 'object' ? d.deleted : {}, days: d.days && typeof d.days === 'object' ? d.days : {}, talk: d.talk && typeof d.talk === 'object' ? d.talk : null,
+      diary: d.diary && typeof d.diary === 'object' ? d.diary : null };
   }
   // 두 기기의 데이터를 항목별로 합치기
   function mergeData(li, ld, ri, rd) {
@@ -1660,14 +1695,15 @@ main{overflow-wrap:break-word}
       var mSig = sig(m.items, m.deleted);
       var mDays = mergeDays(ACT, remote.days), dSig = canonDays(mDays); // 연속 학습일 기록도 합침
       var mTalk = mergeTalk(TALK, remote.talk), tSig = talkSig(mTalk); // 회화 문장·Jenny 피드백·출석도 합침
-      if (mSig !== sig(S.items, deleted) || dSig !== canonDays(ACT) || tSig !== talkSig(TALK)) { // 다른 기기에서 바뀐 게 들어옴
-        S.items = m.items; deleted = m.deleted; ACT = mDays; TALK = mTalk;
-        store(LS_ITEMS, S.items); store(LS_DELETED, deleted); store(LS_DAYS, ACT); store(LS_TALK, TALK);
+      var mDiary = mergeDiary(DIARY, remote.diary), ySig = diarySig(mDiary); // 일기·Jenny 첨삭·복습 체크도 합침
+      if (mSig !== sig(S.items, deleted) || dSig !== canonDays(ACT) || tSig !== talkSig(TALK) || ySig !== diarySig(DIARY)) { // 다른 기기에서 바뀐 게 들어옴
+        S.items = m.items; deleted = m.deleted; ACT = mDays; TALK = mTalk; DIARY = mDiary;
+        store(LS_ITEMS, S.items); store(LS_DELETED, deleted); store(LS_DAYS, ACT); store(LS_TALK, TALK); store(LS_DIARY, DIARY);
         refreshAfterSync();
       }
-      if (mSig !== sig(remote.items, remote.deleted) || dSig !== canonDays(remote.days) || tSig !== talkSig(remote.talk)) { // 이 기기에서 바뀐 게 있으면 올림
+      if (mSig !== sig(remote.items, remote.deleted) || dSig !== canonDays(remote.days) || tSig !== talkSig(remote.talk) || ySig !== diarySig(remote.diary)) { // 이 기기에서 바뀐 게 있으면 올림
         var files = {};
-        files[GIST_FILE] = { content: remoteDoc(m.items, m.deleted, mDays, mTalk) };
+        files[GIST_FILE] = { content: remoteDoc(m.items, m.deleted, mDays, mTalk, mDiary) };
         await gh('PATCH', '/gists/' + SY.gistId, { files: files }, leaving);
       }
       SY.last = Date.now();
@@ -1692,6 +1728,10 @@ main{overflow-wrap:break-word}
     if (S.tab === 'list' && !S.edit && !S.editId) renderListBody();
     else if (S.tab === 'practice' && S.pr && !S.pr.input && !S.pr.checked) render(); // 치는 중이면 건드리지 않음
     else if (S.tab === 'talk' && !(document.activeElement && document.activeElement.id === 'talkIn')) render(); // 새 피드백 보이기 (쓰는 중이면 그대로)
+    else if (S.tab === 'diary' && !diaryBusy()) { // 새 첨삭 보이기 (일기·다시 쓰기 입력 중이면 그대로)
+      if (!DIARY_UI.draft) DIARY_UI.draft = dyText(diaryEntry(DIARY_UI.date)); // 다른 기기에서 쓴 같은 날 일기
+      render();
+    }
   }
   // 앱을 닫거나 다른 앱으로 갈 때 남은 걸 올리고, 돌아오면 새로 받음
   if (typeof document.addEventListener === 'function') {
@@ -1714,6 +1754,7 @@ main{overflow-wrap:break-word}
     else if (S.tab === 'list') html = viewList();
     else if (S.tab === 'settings') html = viewSettings();
     else if (S.tab === 'talk') html = viewTalk();
+    else if (S.tab === 'diary') html = viewDiary();
     else html = viewPractice();
     $app.innerHTML = html;
     var tabs = document.querySelectorAll('.tabs button');
@@ -3154,6 +3195,418 @@ main{overflow-wrap:break-word}
   }
 
   // =====================================================================
+  // ===== 일기 탭: 하루 한 줄 영어 일기 =====
+  // Gist에는 선택 필드 diary로 올라감 (version은 5 그대로. 예전 기기는 diary를 모르고 지나감)
+  //   diary = { entries: [entry] }
+  //   entry = { id: 'dy-YYYY-MM-DD', date, text, qid?, createdAt, updatedAt,          ← 앱이 씀
+  //             correction?, feedback?, feedbackAt?, wrong?: [{ from, to, note? }],   ← Jenny가 Gist에 씀 (앱은 읽기만)
+  //             reviewed?: { 키: { on, at } }, rewrite?, rewriteOk?, rewriteAt? }     ← 앱이 씀 (복습 체크·다시 쓰기)
+  //   id가 날짜로 정해져서 하루에 일기 하나. 두 기기에서 같은 날 쓰면 updatedAt이 늦은 쪽이 이김
+  //   사진은 이 기기에만 (IndexedDB, 못 쓰면 localStorage). Gist·백업 파일에는 넣지 않음
+  // =====================================================================
+  var LS_DIARY = 'be_diary_v1', LS_DIARYDRAFT = 'be_diary_draft', LS_DIARYPHOTO = 'be_diary_photo_v1';
+  var DIARY_QS = [
+    { id: 'q01', en: 'What made you smile today?', ko: '오늘 웃게 만든 일은?' },
+    { id: 'q02', en: 'What did you eat for lunch, and how was it?', ko: '점심으로 뭘 먹었고 어땠어?' },
+    { id: 'q03', en: 'What was the hardest part of your day?', ko: '오늘 가장 힘들었던 일은?' },
+    { id: 'q04', en: 'Who did you talk to the most today?', ko: '오늘 가장 많이 이야기한 사람은?' },
+    { id: 'q05', en: 'What is one thing you learned today?', ko: '오늘 새로 알게 된 것 하나는?' },
+    { id: 'q06', en: 'What are you looking forward to this week?', ko: '이번 주에 기대되는 일은?' },
+    { id: 'q07', en: 'How was the weather, and how did it make you feel?', ko: '날씨는 어땠고 기분은 어땠어?' },
+    { id: 'q08', en: 'What did you do after work?', ko: '퇴근하고 뭐 했어?' },
+    { id: 'q09', en: 'What is something you are grateful for today?', ko: '오늘 고마웠던 일은?' },
+    { id: 'q10', en: 'Did anything surprise you today?', ko: '오늘 놀란 일이 있었어?' },
+    { id: 'q11', en: 'What would you like to do better tomorrow?', ko: '내일 더 잘하고 싶은 것은?' },
+    { id: 'q12', en: 'What was the most useful meeting or email today?', ko: '오늘 가장 쓸모 있었던 회의나 메일은?' },
+    { id: 'q13', en: 'If you had a free hour right now, what would you do?', ko: '지금 한 시간이 생기면 뭘 할래?' },
+    { id: 'q14', en: 'What song or video did you enjoy recently?', ko: '최근에 즐긴 노래나 영상은?' },
+    { id: 'q15', en: 'What is a small goal you finished today?', ko: '오늘 끝낸 작은 목표는?' },
+    { id: 'q16', en: 'Describe your desk or room in one sentence.', ko: '책상이나 방을 한 문장으로 묘사해 봐.' },
+    { id: 'q17', en: 'What did you spend money on today?', ko: '오늘 돈을 어디에 썼어?' },
+    { id: 'q18', en: 'Which English word or phrase did you use today?', ko: '오늘 써 본 영어 단어나 표현은?' },
+    { id: 'q19', en: 'How did you feel when you woke up this morning?', ko: '아침에 일어났을 때 기분은?' },
+    { id: 'q20', en: 'What plan do you have for the weekend?', ko: '주말 계획은?' },
+    { id: 'q21', en: 'What advice would you give your younger self today?', ko: '오늘 어린 나에게 해 주고 싶은 말은?' }
+  ];
+  var DIARY_EPOCH = '2026-01-05', DIARY_MAX = 300;
+  function diaryQFor(d) { var k = DIARY_QS.length, n = daysBetween(DIARY_EPOCH, d); return DIARY_QS[((n % k) + k) % k]; }
+  function diaryQById(id) { return DIARY_QS.find(function (q) { return q.id === id; }) || null; }
+  function diaryId(d) { return 'dy-' + d; }
+  // 다른 기기·Gist·백업에서 온 diary도 같은 모양으로 (모르는 키는 그대로 둠)
+  function cleanDiary(y) {
+    y = y && typeof y === 'object' ? y : {};
+    var entries = Array.isArray(y.entries) ? y.entries.filter(function (e) { return e && typeof e === 'object' && typeof e.id === 'string' && e.id && isDay(e.date); }) : [];
+    return { entries: entries };
+  }
+  var DIARY = cleanDiary(load(LS_DIARY, null));
+  function diaryHasData(y) { return !!(y && y.entries && y.entries.length); }
+  function saveDiary() {
+    if (!store(LS_DIARY, DIARY)) alert('저장 공간이 부족해서 일기를 저장하지 못했어. 백업을 먼저 해 줘.');
+    scheduleSync();
+  }
+  function diaryEntry(d) {
+    // id로 먼저, 없으면 같은 날짜 중 가장 최근 것 (Jenny가 다른 id로 넣은 경우)
+    var e = DIARY.entries.find(function (x) { return x.id === diaryId(d); });
+    if (e) return e;
+    return DIARY.entries.filter(function (x) { return x.date === d; }).sort(function (a, b) { return num(b.updatedAt, 0) - num(a.updatedAt, 0); })[0] || null;
+  }
+  function dyText(e) { return e && typeof e.text === 'string' ? e.text.trim() : ''; }
+  function dyCorr(e) { return e && typeof e.correction === 'string' ? e.correction.trim() : ''; }
+  function dyFb(e) { return e && typeof e.feedback === 'string' ? e.feedback.trim() : ''; }
+  function dyHasJ(e) { return !!e && (typeof e.correction === 'string' || typeof e.feedback === 'string' || Array.isArray(e.wrong)); }
+  // 두 기기(또는 이 기기와 Gist)의 diary 합치기
+  //  - 일기 글(text 등): updatedAt이 늦은 쪽
+  //  - 첨삭(correction·feedback·feedbackAt·wrong): feedbackAt이 늦은 쪽. 같으면 Gist 쪽 → 이 기기 쪽 (talk와 같은 규칙)
+  //  - 복습 체크(reviewed): 표현마다 at이 늦은 쪽
+  //  - 다시 쓰기: 한쪽이라도 성공했으면 성공, 글은 rewriteAt이 늦은 쪽
+  function mergeDiary(l, r) {
+    l = cleanDiary(l); r = cleanDiary(r);
+    var map = {};
+    l.entries.forEach(function (e) { map[e.id] = e; });
+    r.entries.forEach(function (re) {
+      var le = map[re.id];
+      if (!le) { map[re.id] = re; return; }
+      var base = num(re.updatedAt, 0) > num(le.updatedAt, 0) ? re : le;
+      var lt = fbTime(le), rt = fbTime(re);
+      var src = lt !== rt ? (lt > rt ? le : re) : dyHasJ(re) ? re : dyHasJ(le) ? le : null;
+      var out = base;
+      var copy = function () { if (out === base) out = Object.assign({}, base); };
+      if (src && src !== base) {
+        copy();
+        ['correction', 'feedback', 'feedbackAt', 'wrong'].forEach(function (k) { if (src[k] != null) out[k] = src[k]; else delete out[k]; });
+      }
+      // 복습 체크: 표현별로 나중에 누른 쪽
+      var lr = le.reviewed && typeof le.reviewed === 'object' ? le.reviewed : null, rr = re.reviewed && typeof re.reviewed === 'object' ? re.reviewed : null;
+      if (lr || rr) {
+        var rv = {};
+        [lr, rr].forEach(function (m) {
+          Object.keys(m || {}).forEach(function (k) { var v = m[k]; if (v && typeof v === 'object' && (!rv[k] || num(v.at, 0) > num(rv[k].at, 0))) rv[k] = v; });
+        });
+        if (canonJSON(rv) !== canonJSON(out.reviewed || null)) { copy(); out.reviewed = rv; }
+      }
+      // 다시 쓰기
+      var rwSrc = num(le.rewriteAt, 0) >= num(re.rewriteAt, 0) ? le : re;
+      if (rwSrc.rewriteAt != null && num(out.rewriteAt, 0) !== num(rwSrc.rewriteAt, 0)) { copy(); out.rewrite = rwSrc.rewrite; out.rewriteAt = rwSrc.rewriteAt; }
+      if ((le.rewriteOk || re.rewriteOk) && !out.rewriteOk) { copy(); out.rewriteOk = true; }
+      map[re.id] = out;
+    });
+    var entries = Object.keys(map).map(function (id) { return map[id]; })
+      .sort(function (a, b) { return a.date !== b.date ? (a.date < b.date ? 1 : -1) : num(b.createdAt, 0) - num(a.createdAt, 0); });
+    return { entries: entries };
+  }
+  function diarySig(y) {
+    y = cleanDiary(y);
+    return canonJSON(y.entries.slice().sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; }));
+  }
+  // ----- 빨간 펜: 낱말 단위 비교 (내 문장 → 고친 문장) -----
+  function dyTokens(s) { return String(s || '').trim().split(/\s+/).filter(Boolean); }
+  function dyDiff(a, b) {
+    var x = dyTokens(a), y = dyTokens(b), n = x.length, m = y.length, i, j;
+    if (n * m > 40000) return x.map(function (w) { return { t: 'del', w: w }; }).concat(y.map(function (w) { return { t: 'ins', w: w }; }));
+    var L = [];
+    for (i = 0; i <= n; i++) { L.push(new Array(m + 1).fill(0)); }
+    for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    var ops = []; i = 0; j = 0;
+    while (i < n && j < m) {
+      if (x[i] === y[j]) { ops.push({ t: 'eq', w: x[i] }); i++; j++; }
+      else if (L[i + 1][j] >= L[i][j + 1]) { ops.push({ t: 'del', w: x[i] }); i++; }
+      else { ops.push({ t: 'ins', w: y[j] }); j++; }
+    }
+    for (; i < n; i++) ops.push({ t: 'del', w: x[i] });
+    for (; j < m; j++) ops.push({ t: 'ins', w: y[j] });
+    return ops;
+  }
+  // 바뀐 곳 묶음: [{ from, to }]
+  function dyChanges(a, b) {
+    var out = [], cur = null;
+    dyDiff(a, b).forEach(function (o) {
+      if (o.t === 'eq') { if (cur) { out.push(cur); cur = null; } return; }
+      cur = cur || { from: [], to: [] };
+      (o.t === 'del' ? cur.from : cur.to).push(o.w);
+    });
+    if (cur) out.push(cur);
+    return out.map(function (c) { return { from: c.from.join(' '), to: c.to.join(' ') }; });
+  }
+  function redPenHTML(a, b) {
+    return dyDiff(a, b).map(function (o) {
+      return o.t === 'eq' ? esc(o.w) : o.t === 'del' ? '<del class="rpdel">' + esc(o.w) + '</del>' : '<ins class="rpins">' + esc(o.w) + '</ins>';
+    }).join(' ');
+  }
+  // 틀린 표현 목록: Jenny가 wrong을 적었으면 그것, 없으면 내 문장과 고친 문장을 비교해서
+  function dyWrongKey(w) { return norm(w.from) + '→' + norm(w.to); }
+  function dyWrongs(e) {
+    var list;
+    if (Array.isArray(e.wrong)) {
+      list = e.wrong.filter(function (w) { return w && typeof w === 'object' && (typeof w.from === 'string' || typeof w.to === 'string'); })
+        .map(function (w) { return { from: str(w.from), to: str(w.to), note: str(w.note) }; });
+    } else if (dyCorr(e) && dyText(e)) list = dyChanges(dyText(e), dyCorr(e)).map(function (c) { return { from: c.from, to: c.to, note: '' }; });
+    else list = [];
+    var seen = {};
+    return list.filter(function (w) { var k = dyWrongKey(w); if ((!w.from && !w.to) || seen[k]) return false; seen[k] = 1; return true; });
+  }
+  function dyReviewed(e, k) { var v = e.reviewed && e.reviewed[k]; return !!(v && typeof v === 'object' && v.on); }
+  // 연속 일기 (오늘 아직 안 썼으면 어제까지)
+  function diaryDays() { var o = {}; DIARY.entries.forEach(function (e) { if (dyText(e)) o[e.date] = 1; }); return o; }
+  function diaryStreak() {
+    var on = diaryDays(), n = 0, i = on[dayStr()] ? 0 : 1;
+    for (; i < 800; i++) { if (on[dayStr(-i)]) n++; else break; }
+    return n;
+  }
+  function diaryBest() {
+    var days = Object.keys(diaryDays()).sort(), best = 0, run = 0, prev = '';
+    days.forEach(function (d) { run = prev && daysBetween(prev, d) === 1 ? run + 1 : 1; prev = d; if (run > best) best = run; });
+    return best;
+  }
+
+  // ----- 사진: 이 기기에만 (IndexedDB 'be_diary_photo', 못 쓰면 localStorage에 작은 것만) -----
+  var PH_DB = 'be_diary_photo', PH_STORE = 'photos', PH_LS_MAX = 300000;
+  var PH = { map: {}, loaded: false, loading: false, db: null, ls: false }, PH_NODB = { nodb: true };
+  function phDB() {
+    return new Promise(function (res) {
+      if (PH.db) return res(PH.db);
+      if (PH.ls || typeof indexedDB === 'undefined' || !indexedDB) { PH.ls = true; return res(null); }
+      var rq;
+      try { rq = indexedDB.open(PH_DB, 1); } catch (e) { PH.ls = true; return res(null); }
+      rq.onupgradeneeded = function () { var db = rq.result; if (!db.objectStoreNames.contains(PH_STORE)) db.createObjectStore(PH_STORE, { keyPath: 'date' }); };
+      rq.onsuccess = function () { PH.db = rq.result; res(PH.db); };
+      rq.onerror = function () { PH.ls = true; res(null); };
+    });
+  }
+  function phTx(mode, fn) {
+    return phDB().then(function (db) {
+      if (!db) return PH_NODB;
+      return new Promise(function (res, rej) {
+        var tx = db.transaction(PH_STORE, mode), rq = fn(tx.objectStore(PH_STORE));
+        tx.oncomplete = function () { res(rq ? rq.result : null); };
+        tx.onerror = tx.onabort = function () { rej(tx.error || new Error('IndexedDB')); };
+      });
+    });
+  }
+  function phLoad() {
+    if (PH.loaded || PH.loading) return;
+    PH.loading = true;
+    phTx('readonly', function (s) { return s.getAll(); }).then(function (list) {
+      if (list === PH_NODB) { var m = load(LS_DIARYPHOTO, {}); PH.map = m && typeof m === 'object' ? m : {}; }
+      else (list || []).forEach(function (p) { if (p && isDay(p.date) && typeof p.dataUrl === 'string') PH.map[p.date] = p.dataUrl; });
+    }, function () { PH.ls = true; var m = load(LS_DIARYPHOTO, {}); PH.map = m && typeof m === 'object' ? m : {}; }).then(function () {
+      PH.loaded = true; PH.loading = false;
+      if (S.tab === 'diary') diaryRerender();
+    });
+  }
+  // dataUrl이 ''이면 지움
+  function phPut(d, dataUrl) {
+    return phTx('readwrite', function (s) { return dataUrl ? s.put({ date: d, dataUrl: dataUrl, at: Date.now() }) : s.delete(d); }).then(function (r) {
+      if (r === PH_NODB) { // IndexedDB 없음 → localStorage (작은 사진만)
+        if (dataUrl && dataUrl.length > PH_LS_MAX) throw { photo: 'big' };
+        var m = load(LS_DIARYPHOTO, {}) || {};
+        if (dataUrl) m[d] = dataUrl; else delete m[d];
+        if (!store(LS_DIARYPHOTO, m)) throw { photo: 'quota' };
+      }
+      if (dataUrl) PH.map[d] = dataUrl; else delete PH.map[d];
+    });
+  }
+  async function diaryPhoto(file) {
+    var d = DIARY_UI.date;
+    try {
+      if (!/^image\//.test(file.type || '')) throw { photo: 'format' };
+      var r = await photoToJpeg(file, 720);
+      if (r.dataUrl.length > PH_LS_MAX) r = await photoToJpeg(file, 480);
+      await phPut(d, r.dataUrl);
+      dyMsg('사진을 붙였어요. 사진은 이 기기에만 저장돼요.', 'ok');
+    } catch (e) {
+      dyMsg(e && e.photo === 'format' ? '사진 파일을 읽지 못했어요. JPG·PNG 사진을 골라 주세요.'
+        : e && e.photo === 'big' ? '사진이 너무 커서 이 브라우저에 저장하지 못했어요.'
+        : '저장 공간이 부족해서 사진을 저장하지 못했어요.', 'err');
+    }
+  }
+
+  // ----- 화면 -----
+  var DIARY_UI = { date: dayStr(), draft: '', msg: '', msgType: 'ok', msgAt: 'write', month: 0, rw: '', rwShow: false, rwFail: '', showDone: false, more: false, fold: { hist: false } };
+  (function () {
+    var dr = load(LS_DIARYDRAFT, null), e = diaryEntry(DIARY_UI.date);
+    DIARY_UI.draft = dr && dr.date === DIARY_UI.date && typeof dr.text === 'string' && dr.text ? dr.text : dyText(e);
+  })();
+  function dyMsg(m, type, at) { DIARY_UI.msg = m; DIARY_UI.msgType = type || 'ok'; DIARY_UI.msgAt = at || 'write'; diaryRerender(); }
+  function dyMsgHTML(at) { return DIARY_UI.msg && DIARY_UI.msgAt === at ? '<p class="msg ' + DIARY_UI.msgType + '" role="status">' + esc(DIARY_UI.msg) + '</p>' : ''; }
+  function diaryBusy() { var a = document.activeElement; return !!(a && (a.id === 'dyIn' || a.id === 'dyRw')); }
+  function diaryRerender() { if (S.tab === 'diary' && !diaryBusy()) render(); }
+  function diarySetDate(d) {
+    if (!isDay(d) || d > dayStr()) { dyMsg('날짜는 오늘이나 그 전 날짜로 골라 주세요.', 'err'); return; }
+    DIARY_UI.date = d; DIARY_UI.draft = dyText(diaryEntry(d)); DIARY_UI.msg = '';
+    render();
+  }
+  function diarySave() {
+    var el = document.getElementById('dyIn');
+    if (el) DIARY_UI.draft = el.value;
+    var text = str(DIARY_UI.draft).replace(/\s+/g, ' '), d = DIARY_UI.date, now = Date.now();
+    if (!text) { dyMsg('한 줄을 먼저 써 주세요.', 'err'); render(); return; }
+    if (text.length > DIARY_MAX) text = text.slice(0, DIARY_MAX);
+    var e = diaryEntry(d);
+    if (e && dyCorr(e)) { dyMsg('첨삭을 받은 일기는 고칠 수 없어요. 아래 "다시 쓰기 미션"에서 연습해 봐요.', 'err'); render(); return; }
+    if (e) { if (dyText(e) === text) { dyMsg('바뀐 내용이 없어요.', 'ok'); render(); return; } e.text = text; e.updatedAt = now; }
+    else DIARY.entries.unshift({ id: diaryId(d), date: d, text: text, qid: diaryQFor(d).id, createdAt: now, updatedAt: now });
+    DIARY.entries = mergeDiary(DIARY, { entries: [] }).entries; // 날짜 순서로 정리
+    DIARY_UI.draft = text; lsSet(LS_DIARYDRAFT, null);
+    DIARY_UI.msg = (e ? '고쳐서 저장했어요.' : '저장했어요.') + (d === dayStr() ? ' 오늘 일기 도장 ✓' : ' ' + d + ' 일기 도장 ✓') + ' 제니 선생님이 첨삭하면 빨간 펜으로 보여요.';
+    DIARY_UI.msgType = 'ok'; DIARY_UI.msgAt = 'write';
+    saveDiary(); render();
+  }
+  // 첨삭 상자 (빨간 펜): 내 문장 위에 지운 낱말·더한 낱말 + 고친 문장 + 한마디
+  function dyCorrHTML(e) {
+    var cor = dyCorr(e), fb = dyFb(e), ft = fbTime(e);
+    if (!cor && !fb) return '<div class="tfb empty-fb">✍ 아직 첨삭 전이에요. 제니 선생님이 읽고 나면 여기에 빨간 펜으로 보여요.</div>';
+    return '<div class="redpen"><p class="rphead"><b>✍ 제니 선생님 첨삭</b>' + (ft ? ' <span class="hint">' + esc(dayOf(ft)) + '</span>' : '') + '</p>' +
+      (cor ? '<p class="rpline">' + (cor === dyText(e) ? esc(cor) + ' <span class="rpok">✓ 고칠 곳 없어요!</span>' : redPenHTML(dyText(e), cor)) + '</p>' +
+        '<div class="tcorrow"><p class="rpcor"><b>고친 문장</b> ' + esc(cor) + '</p>' + spkBtn(cor) + '</div>' : '') +
+      (fb ? '<p class="rpfb">' + esc(fb) + '</p>' : '') + '</div>';
+  }
+  function diaryWriteHTML() {
+    var d = DIARY_UI.date, today = dayStr(), e = diaryEntry(d), q = (e && diaryQById(e.qid)) || diaryQFor(d), locked = !!(e && dyCorr(e)), ph = PH.map[d];
+    var h = '<section class="card"><h2 class="ttl">Daniel의 영어 일기</h2>' +
+      '<div class="dyq"><span class="duetag">오늘의 질문</span> <b>' + esc(q.en) + '</b><br><span class="hint">' + esc(q.ko) + '</span></div>' +
+      '<div class="row dydate"><label for="dyDate" class="tlabel" style="margin:0">날짜</label>' +
+      '<input id="dyDate" type="date" max="' + today + '" value="' + d + '">' +
+      (d !== today ? '<button class="small" data-act="dytoday">오늘로</button>' : '') + '</div>';
+    if (locked) {
+      h += '<p class="ttext dytext">' + esc(dyText(e)) + '</p><p class="hint" style="margin:4px 0 0">첨삭을 받은 일기라 글은 고정돼요.</p>';
+    } else {
+      h += '<textarea id="dyIn" rows="2" maxlength="' + DIARY_MAX + '" placeholder="Write one line in English…" aria-label="영어 일기 한 줄" autocapitalize="sentences" spellcheck="false">' + esc(DIARY_UI.draft) + '</textarea>' +
+        '<div class="btnrow"><button data-act="diarysave">' + (e ? '고쳐서 저장' : '저장') + '</button></div>';
+    }
+    h += '<div class="dyphoto">' + (ph ? '<img src="' + esc(ph) + '" alt="' + esc(d) + ' 일기 사진"><button class="small" data-act="dyphotodel">사진 빼기</button>'
+      : '<label class="btn small" for="dyPhoto">📷 사진 붙이기</label><input id="dyPhoto" type="file" accept="image/*" hidden>') +
+      '<span class="hint">사진은 이 기기에만 저장돼요 (Gist·백업 파일에는 안 들어가요).</span></div>' + dyMsgHTML('write');
+    if (e) h += dyCorrHTML(e);
+    return h + '</section>';
+  }
+  function diaryCalHTML() {
+    var now = new Date(), base = new Date(now.getFullYear(), now.getMonth() + DIARY_UI.month, 1);
+    var y = base.getFullYear(), m = base.getMonth(), days = new Date(y, m + 1, 0).getDate(), lead = (base.getDay() + 6) % 7;
+    var today = dayStr(), on = diaryDays(), cnt = 0, cells = '';
+    for (var i = 0; i < lead; i++) cells += '<span class="tday blank"></span>';
+    for (var d = 1; d <= days; d++) {
+      var ds = y + '-' + pad(m + 1) + '-' + pad(d), hit = !!on[ds];
+      if (hit) cnt++;
+      cells += '<span class="tday' + (hit ? ' on' : '') + (ds === today ? ' today' : '') + (ds > today ? ' future' : '') + '"' +
+        (hit ? ' aria-label="' + (m + 1) + '월 ' + d + '일 일기"' : '') + '>' +
+        (hit ? '<small class="tdn">' + d + '</small><span class="stamp" aria-hidden="true">일기</span>' : d) + '</span>';
+    }
+    var sn = diaryStreak(), best = diaryBest(), done = !!on[today];
+    return '<section class="card"><h3>🗓 일기 도장</h3>' +
+      '<div class="tflame' + (done ? ' on' : '') + '"><span class="tfi" aria-hidden="true">🔥</span>' +
+        '<span><b class="tfn">' + sn + '일 연속</b><br><span class="hint">' + (done ? '오늘 일기 완료! ' : sn ? '오늘 한 줄 쓰면 ' + (sn + 1) + '일째예요. ' : '오늘부터 시작해요. ') + '최고 ' + best + '일</span></span></div>' +
+      '<p class="tstreak"><b>' + (done ? '✓ 오늘 일기' : '오늘 아직') + '</b> · ' + (m + 1) + '월 도장 ' + cnt + '개</p>' +
+      '<div class="tcalhead"><button class="small" data-act="dymon" data-v="-1" aria-label="이전 달">◀</button>' +
+      '<span>' + y + '년 ' + (m + 1) + '월</span>' +
+      '<button class="small" data-act="dymon" data-v="1" aria-label="다음 달"' + (DIARY_UI.month >= 0 ? ' disabled' : '') + '>▶</button></div>' +
+      '<div class="tcal">' + ['월', '화', '수', '목', '금', '토', '일'].map(function (n) { return '<span class="tday dow">' + n + '</span>'; }).join('') + cells + '</div></section>';
+  }
+  // ----- 다시 쓰기 미션: 고친 문장을 보지 않고 다시 써 보기 -----
+  function diaryRwList() {
+    return DIARY.entries.filter(function (e) { return dyCorr(e) && dyCorr(e) !== dyText(e) && !e.rewriteOk; })
+      .sort(function (a, b) { return (fbTime(b) - fbTime(a)) || (a.date < b.date ? 1 : -1); });
+  }
+  function diaryRwHTML() {
+    var list = diaryRwList(), e = list[0];
+    var h = '<section class="card"><h3>✏ 다시 쓰기 미션 <span class="tbadge">' + list.length + '</span></h3>';
+    if (!e) return h + '<p class="hint" style="margin:0">지금 미션이 없어요. 첨삭을 받으면 고친 문장을 다시 써 보는 미션이 생겨요.</p>' + dyMsgHTML('rw') + '</section>';
+    h += '<p class="meta">' + esc(e.date) + '</p><p class="tmine"><b>내 문장</b> ' + esc(dyText(e)) + '</p>' +
+      '<p class="hint" style="margin:6px 0">고친 문장을 떠올려 다시 써 봐요. 대소문자·문장부호는 봐줘요.</p>' +
+      '<div class="row dyrwrow"><input id="dyRw" type="text" autocomplete="off" spellcheck="false" placeholder="Rewrite the corrected sentence" value="' + esc(DIARY_UI.rw) + '" aria-label="고친 문장 다시 쓰기">' +
+      '<button data-act="dyrw" data-id="' + esc(e.id) + '">확인</button></div>' +
+      '<div class="btnrow"><button class="small" data-act="dyrwshow">' + (DIARY_UI.rwShow ? '고친 문장 숨기기 ▴' : '고친 문장 보기 ▾') + '</button></div>' +
+      (DIARY_UI.rwShow ? '<div class="tcorrow"><p class="tcor">' + esc(dyCorr(e)) + '</p>' + spkBtn(dyCorr(e)) + '</div>' : '') +
+      (DIARY_UI.rwFail ? '<p class="rpline">' + redPenHTML(DIARY_UI.rwFail, dyCorr(e)) + '</p>' : '');
+    return h + dyMsgHTML('rw') + '</section>';
+  }
+  function diaryRewrite(id) {
+    var e = DIARY.entries.find(function (x) { return x.id === id; }), el = document.getElementById('dyRw');
+    if (el) DIARY_UI.rw = el.value;
+    var v = str(DIARY_UI.rw);
+    if (!e || !dyCorr(e)) return;
+    if (!v) { dyMsg('다시 쓴 문장을 넣어 주세요.', 'err', 'rw'); render(); return; }
+    if (norm(v) === norm(dyCorr(e))) {
+      var now = Date.now();
+      e.rewrite = v; e.rewriteOk = true; e.rewriteAt = now; e.updatedAt = now;
+      DIARY_UI.rw = ''; DIARY_UI.rwShow = false; DIARY_UI.rwFail = '';
+      DIARY_UI.msg = '정확해요! 미션 완료 ✓'; DIARY_UI.msgType = 'ok'; DIARY_UI.msgAt = 'rw';
+      saveDiary();
+    } else {
+      DIARY_UI.rwFail = v;
+      DIARY_UI.msg = '조금 달라요. 빨간 펜으로 표시한 곳을 보고 다시 써 봐요.'; DIARY_UI.msgType = 'err'; DIARY_UI.msgAt = 'rw';
+    }
+    render();
+  }
+  // ----- 복습: 첨삭에서 나온 틀린 표현 체크리스트 -----
+  function diaryWrongAll() {
+    var out = [];
+    DIARY.entries.forEach(function (e) {
+      if (!dyHasJ(e)) return;
+      dyWrongs(e).forEach(function (w) { var k = dyWrongKey(w); out.push({ e: e, w: w, k: k, done: dyReviewed(e, k) }); });
+    });
+    return out.sort(function (a, b) { return (fbTime(b.e) - fbTime(a.e)) || (a.e.date < b.e.date ? 1 : a.e.date > b.e.date ? -1 : 0); });
+  }
+  function diaryWrongLi(x) {
+    var w = x.w;
+    return '<li class="dyw' + (x.done ? ' done' : '') + '"><label><input type="checkbox" data-act="dyrev" data-id="' + esc(x.e.id) + '" data-k="' + esc(x.k) + '"' + (x.done ? ' checked' : '') + '>' +
+      '<span><del class="rpdel">' + (w.from ? esc(w.from) : '(빠짐)') + '</del> → <b class="rpgood">' + (w.to ? esc(w.to) : '(빼기)') + '</b>' +
+      (w.note ? ' <span class="hint">' + esc(w.note) + '</span>' : '') + ' <span class="hint">· ' + esc(x.e.date) + '</span></span></label></li>';
+  }
+  function diaryReviewHTML() {
+    var all = diaryWrongAll(), todo = all.filter(function (x) { return !x.done; }), done = all.filter(function (x) { return x.done; });
+    var h = '<section class="card"><h3>🔁 틀린 표현 복습 <span class="tbadge">' + todo.length + '</span></h3>';
+    if (!all.length) return h + '<p class="hint" style="margin:0">첨삭을 받으면 틀린 표현이 여기에 모여요. 다 외웠으면 체크해요.</p></section>';
+    h += todo.length ? '<ul class="dywl">' + todo.map(diaryWrongLi).join('') + '</ul>' : '<p class="hint" style="margin:0">모두 복습했어요! 👏</p>';
+    if (done.length) {
+      h += '<button class="small" data-act="dyrevdone">' + (DIARY_UI.showDone ? '복습한 표현 숨기기 ▴' : '복습한 표현 ' + done.length + '개 보기 ▾') + '</button>';
+      if (DIARY_UI.showDone) h += '<ul class="dywl">' + done.map(diaryWrongLi).join('') + '</ul>';
+    }
+    return h + '</section>';
+  }
+  function diaryReview(id, k) {
+    var e = DIARY.entries.find(function (x) { return x.id === id; });
+    if (!e || !k) return;
+    var on = !dyReviewed(e, k), now = Date.now();
+    e.reviewed = Object.assign({}, e.reviewed && typeof e.reviewed === 'object' ? e.reviewed : {});
+    e.reviewed[k] = { on: on, at: now }; e.updatedAt = now;
+    saveDiary(); render();
+  }
+  // ----- 약점 리포트 (준비 중) -----
+  function diaryWeakHTML() {
+    var all = diaryWrongAll();
+    return '<section class="card dyweak"><h3>📊 약점 리포트 <span class="duetag new">준비 중</span></h3>' +
+      '<p class="hint" style="margin:0">첨삭이 쌓이면 자주 틀리는 유형(시제·관사·전치사 등)을 모아 여기에 보여 줄게요.' +
+      (all.length ? ' 지금까지 모인 틀린 표현: ' + all.length + '개.' : '') + '</p></section>';
+  }
+  // ----- 일기 기록 -----
+  function diaryHistHTML() {
+    var all = DIARY.entries.filter(function (e) { return dyText(e); });
+    var shown = DIARY_UI.more ? all : all.slice(0, 10);
+    var h = foldHeadD('hist', '🗂 일기 기록', all.length, all.length ? '최근: ' + esc(all[0].date) + ' · ' + esc(clip(dyText(all[0]), 50)) : '아직 일기가 없어요.');
+    if (!DIARY_UI.fold.hist) return h + '</section>';
+    h += '<div class="tfoldbody">';
+    if (!all.length) return h + '<p class="hint" style="margin:0">아직 일기가 없어요.</p></div></section>';
+    h += '<ul class="tlist">' + shown.map(function (e) {
+      var q = diaryQById(e.qid), ph = PH.map[e.date];
+      return '<li class="tentry"><p class="meta">' + esc(e.date) + (q ? ' · ' + esc(q.en) : '') + (e.rewriteOk ? ' · ✏ 미션 완료' : '') + '</p>' +
+        (ph ? '<img class="dythumb" src="' + esc(ph) + '" alt="' + esc(e.date) + ' 일기 사진">' : '') +
+        '<p class="ttext">' + esc(dyText(e)) + '</p>' + dyCorrHTML(e) + '</li>';
+    }).join('') + '</ul>';
+    if (all.length > shown.length) h += '<button class="small" data-act="dymore">더 보기 (' + (all.length - shown.length) + ')</button>';
+    return h + '</div></section>';
+  }
+  function foldHeadD(key, title, count, summary) {
+    var open = !!DIARY_UI.fold[key];
+    return '<section class="card tfoldcard"><h3 class="tfoldh"><button class="tfoldbtn" data-act="dyfold" data-v="' + key + '" aria-expanded="' + open + '">' +
+      '<span>' + title + ' <span class="tbadge">' + count + '</span></span><span class="tfoldi">' + (open ? '접기 ▴' : '펼치기 ▾') + '</span></button></h3>' +
+      (!open && summary ? '<p class="tsum">' + summary + '</p>' : '');
+  }
+  function viewDiary() {
+    phLoad();
+    return diaryWriteHTML() + diaryCalHTML() + diaryRwHTML() + diaryReviewHTML() + diaryWeakHTML() + diaryHistHTML();
+  }
+
+  // =====================================================================
   // ===== 짝 맞추기 게임 (Quizlet Match 방식) =====
   // 영어 카드와 뜻 카드 6쌍을 빨리 짝지어. 틀리면 1초 벌칙
   // =====================================================================
@@ -3860,6 +4313,7 @@ main{overflow-wrap:break-word}
   function exportData() {
     var data = { app: 'biz-english', version: 7, exportedAt: new Date().toISOString(), count: S.items.length, items: S.items, days: ACT };
     if (talkHasData(TALK)) data.talk = TALK; // 회화 문장·피드백·출석 (선택 필드)
+    if (diaryHasData(DIARY)) data.diary = DIARY; // 일기·첨삭·복습 체크 (선택 필드, 사진은 안 넣음)
     var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -3916,8 +4370,12 @@ main{overflow-wrap:break-word}
     var haveLv = {}, levelAdd = [];
     TALK.levels.forEach(function (l) { haveLv[l.id] = 1; });
     if (tk) tk.levels.forEach(function (l) { if (!haveLv[l.id]) { haveLv[l.id] = 1; levelAdd.push(l); } });
+    // 일기: 지금 없는 날짜 일기(id 기준)만 더함. 있는 일기는 고치지 않음
+    var haveDy = {}, diaryAdd = [], dy = d && !Array.isArray(d) && d.diary ? cleanDiary(d.diary) : null;
+    DIARY.entries.forEach(function (e) { haveDy[e.id] = 1; });
+    if (dy) dy.entries.forEach(function (e) { if (!haveDy[e.id] && typeof e.text === 'string' && str(e.text)) { haveDy[e.id] = 1; diaryAdd.push(e); } });
     return { add: add, skipped: skipped, total: arr.length, days: d && !Array.isArray(d) && d.days && typeof d.days === 'object' ? d.days : null,
-      talkAdd: talkAdd, talkAtt: tk ? tk.att : null, levelAdd: levelAdd };
+      talkAdd: talkAdd, talkAtt: tk ? tk.att : null, levelAdd: levelAdd, diaryAdd: diaryAdd };
   }
   function importFile(file) {
     var rd = new FileReader();
@@ -3925,19 +4383,20 @@ main{overflow-wrap:break-word}
       var plan;
       try { plan = importPlan(JSON.parse(rd.result)); } catch (e) { plan = null; }
       if (!plan) { alert('백업 파일을 읽지 못했어. 내보내기로 만든 파일인지 확인해 줘. (아무것도 바꾸지 않았어)'); return; }
-      var tn = plan.talkAdd.length, ln = plan.levelAdd.length;
-      if (!plan.add.length && !tn && !ln) { alert('가져올 새 항목이 없어. 파일의 ' + plan.total + '개는 이미 있거나 쓸 수 없어서 건너뛰었어.'); return; }
+      var tn = plan.talkAdd.length, ln = plan.levelAdd.length, yn = plan.diaryAdd.length;
+      if (!plan.add.length && !tn && !ln && !yn) { alert('가져올 새 항목이 없어. 파일의 ' + plan.total + '개는 이미 있거나 쓸 수 없어서 건너뛰었어.'); return; }
       // 실제로 넣기 전에 확인 (기존 항목은 고치거나 지우지 않고 새 항목만 더함)
       if (!confirm('파일에서 ' + plan.total + '개를 읽었어.\n새로 더할 항목: ' + plan.add.length + '개\n이미 있거나 쓸 수 없어서 건너뛸 항목: ' + plan.skipped + '개' +
-        (tn ? '\n새로 더할 회화 문장: ' + tn + '개' : '') + (ln ? '\n새로 더할 레벨 테스트 기록: ' + ln + '개' : '') + '\n\n지금 단어장 ' + S.items.length + '개는 그대로 두고 더할게. 가져올까?')) return;
+        (tn ? '\n새로 더할 회화 문장: ' + tn + '개' : '') + (ln ? '\n새로 더할 레벨 테스트 기록: ' + ln + '개' : '') + (yn ? '\n새로 더할 일기: ' + yn + '개' : '') + '\n\n지금 단어장 ' + S.items.length + '개는 그대로 두고 더할게. 가져올까?')) return;
       plan.add.forEach(function (a) { S.items.push(newItem(a.type, a.fields)); });
       if (plan.days) { ACT = mergeDays(ACT, plan.days); store(LS_DAYS, ACT); }
       if (tn || ln || plan.talkAtt) {
         TALK = mergeTalk(TALK, { entries: plan.talkAdd, att: plan.talkAtt || {}, levels: plan.levelAdd });
         store(LS_TALK, TALK);
       }
+      if (yn) { DIARY = mergeDiary(DIARY, { entries: plan.diaryAdd }); store(LS_DIARY, DIARY); }
       persist();
-      alert(plan.add.length + '개를 가져왔어.' + (tn ? ' 회화 문장 ' + tn + '개도 더했어.' : '') + (ln ? ' 레벨 테스트 기록 ' + ln + '개도 더했어.' : '') + (plan.skipped ? ' ' + plan.skipped + '개는 건너뛰었어.' : ''));
+      alert(plan.add.length + '개를 가져왔어.' + (tn ? ' 회화 문장 ' + tn + '개도 더했어.' : '') + (ln ? ' 레벨 테스트 기록 ' + ln + '개도 더했어.' : '') + (yn ? ' 일기 ' + yn + '개도 더했어.' : '') + (plan.skipped ? ' ' + plan.skipped + '개는 건너뛰었어.' : ''));
       render();
     };
     rd.readAsText(file);
@@ -3949,7 +4408,7 @@ main{overflow-wrap:break-word}
     if (!t || t.disabled) return;
     if (t.dataset.tab) {
       stopLoop();
-      S.tab = t.dataset.tab; S.msg = ''; S.editId = null; S.edit = null; S.delArm = null; TALK_UI.msg = '';
+      S.tab = t.dataset.tab; S.msg = ''; S.editId = null; S.edit = null; S.delArm = null; TALK_UI.msg = ''; DIARY_UI.msg = '';
       render(); window.scrollTo(0, 0);
       return;
     }
@@ -4026,6 +4485,17 @@ main{overflow-wrap:break-word}
       case 'talkfold': TALK_UI.fold[v] = !TALK_UI.fold[v]; render(); break;
       case 'talkminother': TALK_UI.minOther = true; render(); break;
       case 'talkminapply': var mi = document.getElementById('talkMinIn'); talkMinApply(mi ? mi.value : ''); break;
+      // 일기
+      case 'diarysave': diarySave(); break;
+      case 'dytoday': diarySetDate(dayStr()); break;
+      case 'dymon': DIARY_UI.month = Math.min(0, DIARY_UI.month + Number(v)); render(); break;
+      case 'dymore': DIARY_UI.more = true; render(); break;
+      case 'dyfold': DIARY_UI.fold[v] = !DIARY_UI.fold[v]; render(); break;
+      case 'dyrw': diaryRewrite(id); break;
+      case 'dyrwshow': var rwi = document.getElementById('dyRw'); if (rwi) DIARY_UI.rw = rwi.value; DIARY_UI.rwShow = !DIARY_UI.rwShow; render(); break;
+      case 'dyrev': diaryReview(id, t.dataset.k); break;
+      case 'dyrevdone': DIARY_UI.showDone = !DIARY_UI.showDone; render(); break;
+      case 'dyphotodel': phPut(DIARY_UI.date, '').then(function () { dyMsg('사진을 뺐어요.', 'ok'); render(); }, function () { dyMsg('사진을 빼지 못했어요. 다시 눌러 주세요.', 'err'); render(); }); break;
       case 'recstart': recStart(); break;
       case 'recstop': recStop(); break;
       case 'recdel': recDel(id); break;
@@ -4130,6 +4600,8 @@ main{overflow-wrap:break-word}
     else if (t.dataset && t.dataset.f) { S.form[t.dataset.f] = t.value; hideOkMsg(); }
     else if (t.dataset && t.dataset.list === 'q') { S.search = t.value; S.page = 1; renderListBody(); }
     else if (id === 'talkIn') { TALK_UI.draft = t.value; lsSet(LS_TALKDRAFT, t.value); } // 쓰던 문장은 앱을 닫아도 남게 (이 기기에만)
+    else if (id === 'dyIn') { DIARY_UI.draft = t.value; lsSet(LS_DIARYDRAFT, { date: DIARY_UI.date, text: t.value }); } // 쓰던 일기도 이 기기에만
+    else if (id === 'dyRw') DIARY_UI.rw = t.value;
   });
 
   document.addEventListener('change', function (e) {
@@ -4152,6 +4624,8 @@ main{overflow-wrap:break-word}
     }
     if (t.id === 'photo-mode') S.photoMode = t.value;
     if (t.id === 'tbl-pick' && t.files && t.files[0]) { handleTableImage(t.files[0]); try { t.value = ''; } catch (err) {} }
+    if (t.id === 'dyDate') diarySetDate(t.value);
+    if (t.id === 'dyPhoto' && t.files && t.files[0]) { diaryPhoto(t.files[0]); try { t.value = ''; } catch (err) {} }
   });
 
   // 표 붙여넣기 칸에 붙여 넣을 때
@@ -4220,6 +4694,8 @@ main{overflow-wrap:break-word}
     if (e.key !== 'Enter' || e.isComposing) return;
     // Ctrl(맥은 ⌘) + Enter: 추가 화면에서 바로 저장
     if ((e.ctrlKey || e.metaKey) && S.tab === 'talk' && t && t.id === 'talkIn') { e.preventDefault(); TALK_UI.draft = t.value; talkSave(); return; }
+    if (S.tab === 'diary' && t && t.id === 'dyIn') { e.preventDefault(); DIARY_UI.draft = t.value; diarySave(); return; } // 한 줄 일기: Enter로 저장
+    if (S.tab === 'diary' && t && t.id === 'dyRw') { e.preventDefault(); DIARY_UI.rw = t.value; var rwb = document.querySelector('[data-act="dyrw"]'); if (rwb) diaryRewrite(rwb.dataset.id); return; }
     if ((e.ctrlKey || e.metaKey) && S.tab === 'add') {
       if (t && t.dataset && t.dataset.f) { e.preventDefault(); S.form[t.dataset.f] = t.value; saveSentence(); return; }
       if (t && (t.id === 'foundKo' || t.id === 'foundMemo') && S.found) {
