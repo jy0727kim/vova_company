@@ -267,11 +267,35 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .prcard .lvrow{margin-top:8px}
 .prcard .banner{padding:8px 12px;margin-bottom:6px}
 .morebox{border-left:3px solid var(--sky);padding-left:12px;margin-top:2px}
+/* 단어장 통계 칸 (누르면 그 항목만 보기) */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px}
+.stat{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;padding:6px 4px;border-radius:12px;line-height:1.2;text-align:center}
+.stat b{font-size:20px;font-weight:800}
+.stat span{font-size:12px;font-weight:600;margin-top:2px}
+div.stat{background:#ffedd5;color:#c2410c;border:2px solid #fdba74}
+/* 긴 영어 문장·URL이 화면 밖으로 나가지 않게 */
+main{overflow-wrap:break-word}
+.answer,.wrongrow,.topex,.ex2,.tip,.memo,.msg,.hint,.sumbox,.mcard,.vtext,.prq,.prlive,.prshow,.en,.ko{overflow-wrap:anywhere}
+/* 손가락으로 누르는 화면: 버튼을 누르기 쉽게 (최소 높이 약 40px) */
+@media (pointer:coarse){
+  .seg button,.seg.mini button{min-height:40px}
+  .ibtn{height:44px}
+  .pbtn{height:44px}
+  .link{padding:6px 2px}
+  .exadd,.small{min-height:36px}
+}
 /* 폰 화면 (맨 뒤에 둬야 위 규칙보다 우선 적용됨) */
 @media (max-width:420px){
   .card{padding:14px}
   .btnrow{gap:8px}
-  .btnrow button{flex:1 1 auto;padding:8px 5px;font-size:13px;white-space:nowrap}
+  .btnrow button{flex:1 1 auto;padding:8px 5px;font-size:13px;white-space:normal}
+  .goal{white-space:normal;font-size:13px}
+  .stats{gap:6px}
+  .stat b{font-size:18px}
+  .seg button{padding:7px 6px}
+  .actbar>button{padding:10px 4px;font-size:14px}
+  .actbar kbd{display:none}
+  .keyhelp{display:none}
   .tblrow{grid-template-columns:1fr 1fr auto}
   .mgrid{grid-template-columns:repeat(2,1fr)}
   .weekdots{margin-left:0}
@@ -282,7 +306,7 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
-<header><h1>업무 영어</h1><span class="ver">v22</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>업무 영어</h1><span class="ver">v23</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -357,7 +381,7 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     tbl: { rows: [], text: '', busy: false }, maskRun: false,                                   // 표 붙여넣기
     form: emptyForm(),                                                         // 문장
     // 단어장 화면
-    search: '', filter: 'all', page: 1, open: {}, edit: null, editId: null, delArm: null,
+    search: '', filter: 'all', lstate: '', page: 1, open: {}, edit: null, editId: null, delArm: null,
     // 연습
     pr: null,
     // Gemini
@@ -1594,10 +1618,9 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
       var bh = actionBarHTML();
       bar.innerHTML = bh;
       bar.style.display = bh ? '' : 'none';
-      var tb = document.querySelector('.tabs');
-      if (tb && tb.offsetHeight) bar.style.bottom = tb.offsetHeight + 'px'; // 탭 바로 위에 붙게
       if (document.body && document.body.classList) document.body.classList.toggle('hasbar', !!bh);
     }
+    layoutBars();
     if (S.pr && !S.pr.editKo) S.pr.editShown = false;
     var f = (S.tab === 'practice' && S.pr && S.pr.editKo && document.getElementById('prEditKo')) || document.querySelector('[data-autofocus]'); // 뜻 수정 칸이 열려 있으면 그쪽 먼저
     if (f) {
@@ -1608,6 +1631,16 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
       if (f.id === 'prEditKo' && S.pr && !S.pr.editShown) { S.pr.editShown = true; try { var ed = f.closest('.predit'); if (ed && ed.scrollIntoView) ed.scrollIntoView({ block: 'center' }); } catch (e) {} }
     }
   }
+
+  // 아래 고정 탭·버튼 바의 실제 높이만큼 본문 아래 여백을 줌 (버튼이 두 줄로 늘어나도 내용이 가려지지 않게)
+  function layoutBars() {
+    var bar = document.getElementById('actbar'), tb = document.querySelector('.tabs'), body = document.body;
+    if (!tb || !tb.offsetHeight || !body || !body.style) return; // 높이를 못 재면 CSS 기본값 사용
+    var shown = bar && bar.style && bar.style.display !== 'none';
+    if (bar && bar.style) bar.style.bottom = tb.offsetHeight + 'px'; // 탭 바로 위에 붙게
+    body.style.paddingBottom = (tb.offsetHeight + (shown && bar.offsetHeight ? bar.offsetHeight : 0) + 16) + 'px';
+  }
+  if (typeof window.addEventListener === 'function') window.addEventListener('resize', layoutBars);
 
   function field(label, inner, hint) {
     return '<label class="f"><span>' + label + '</span>' + inner +
@@ -1807,33 +1840,61 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 
   // ----- 단어장 화면 (목록) -----
   var PAGE = 10; // 한 페이지에 10개씩
+  // 종류: 단어(한 단어) / 숙어(띄어쓰기가 있는 단어·숙어 항목) / 문장
+  function kindOf(it) { return it.type === 'sentence' ? 'sentence' : /\s/.test(String(it.en || '').trim()) ? 'idiom' : 'word'; }
+  // 학습 상태 거르기: 오늘 복습 / 약점 / 미연습 (한 번에 하나, 다시 누르면 해제)
+  var LIST_STATE = {
+    due: { f: isDue, label: '오늘 복습', hint: '오늘 복습할 차례인 항목이야. 연습 탭 "오늘 공부"에 나오는 순서(곧 잊을 것·약점·최근 오답 먼저)로 보여.' },
+    weak: { f: isWeak, label: '약점', hint: '자주 틀리거나 잊었거나 최근에 또 틀린 항목이야. 약한 순서로 보여. 연습 탭의 "약점만"으로 모아서 연습할 수 있어.' },
+    fresh: { f: isNewItem, label: '미연습', hint: '아직 한 번도 연습하지 않은 항목이야. 연습 탭에서 하루 새 항목 수만큼씩 나와.' }
+  };
+  // 통계 칸 (숫자는 단어장 전체 기준. 누르면 그 항목만 보기)
+  function listStatsHTML() {
+    var si = streakInfo();
+    var tile = function (k) {
+      var n = S.items.filter(LIST_STATE[k].f).length, on = S.lstate === k;
+      return '<button class="stat' + (on ? ' on' : '') + '" data-act="lstate" data-v="' + k + '" aria-pressed="' + on + '"><b>' + n + '</b><span>' + LIST_STATE[k].label + '</span></button>';
+    };
+    return '<div class="stat flame-st"><b>🔥' + si.n + '</b><span>연속 일수</span></div>' + tile('due') + tile('weak') + tile('fresh');
+  }
   function viewList() {
+    var hint = S.lstate && LIST_STATE[S.lstate] ? '<p class="hint" style="margin:8px 0 0">' + LIST_STATE[S.lstate].hint + ' <button class="link" data-act="lstate" data-v="' + S.lstate + '">거르기 해제</button></p>' : '';
     return '<section class="card"><h2 class="ttl">업무 영어 단어장</h2>' +
-      '<div class="searchbox"><span aria-hidden="true">🔍</span><input type="search" data-list="q" placeholder="단어장에서 검색하기" value="' + esc(S.search) + '"></div>' +
-      '<div class="seg sub">' + segBtn('filter', 'all', S.filter, '전체') + segBtn('filter', 'word', S.filter, '단어·숙어') +
-      segBtn('filter', 'sentence', S.filter, '문장') + segBtn('filter', 'weak', S.filter, '약점 ' + S.items.filter(isWeak).length) + '</div>' +
-      (S.filter === 'weak' ? '<p class="hint" style="margin:8px 0 0">자주 틀리거나 잊는 항목이야. 많이 틀린 순서로 보여. 연습 탭의 "약점만"으로 모아서 연습할 수 있어.</p>' : '') +
-      '<div id="listBody"></div></section>';
+      '<div class="stats" id="listStats">' + listStatsHTML() + '</div>' +
+      '<div class="searchbox"><span aria-hidden="true">🔍</span><input type="search" data-list="q" placeholder="단어·뜻·예문 검색" aria-label="단어장 검색" value="' + esc(S.search) + '"></div>' +
+      '<div class="seg sub">' + segBtn('filter', 'all', S.filter, '전체') + segBtn('filter', 'word', S.filter, '단어') +
+      segBtn('filter', 'idiom', S.filter, '숙어') + segBtn('filter', 'sentence', S.filter, '문장') + '</div>' +
+      hint + '<div id="listBody"></div></section>';
+  }
+  // 검색 대상: 영어, 뜻, 메모, 팁, 핵심 표현, 품사별 뜻·영영 뜻, 예문(영어·해석), 관련 형태
+  function searchText(it) {
+    var t = [it.en, it.ko, it.memo, it.tip, it.key, it.keyKo];
+    (it.senses || []).forEach(function (s) { if (s) t.push(s.koDef, s.en, s.ex, s.exKo); });
+    (it.forms || []).forEach(function (f) { if (f) t.push(f.word, f.ko, f.ex, f.exKo); });
+    return norm(t.filter(Boolean).join(' '));
   }
   function listFiltered() {
-    var q = norm(S.search);
+    var q = norm(S.search), st = S.lstate && LIST_STATE[S.lstate];
     var out = S.items.filter(function (it) {
-      if (S.filter === 'weak') { if (!isWeak(it)) return false; }
-      else if (S.filter !== 'all' && it.type !== S.filter) return false;
-      if (!q) return true;
-      var hay = it.en + ' ' + it.ko + ' ' + (it.memo || '') + ' ' + (it.senses || []).map(function (s) { return s.koDef + ' ' + s.en; }).join(' ');
-      return norm(hay).indexOf(q) >= 0;
+      if (S.filter !== 'all' && kindOf(it) !== S.filter) return false;
+      if (st && !st.f(it)) return false;
+      return !q || searchText(it).indexOf(q) >= 0;
     });
-    if (S.filter === 'weak') out.sort(function (a, b) { return weakScore(b) - weakScore(a); });
+    if (S.lstate === 'weak') out.sort(function (a, b) { return weakScore(b) - weakScore(a); });
+    else if (S.lstate === 'due') out.sort(function (a, b) { return queueRank(a) - queueRank(b); });
     return out;
   }
   // 검색할 때 입력칸이 깜빡이지 않게, 목록 부분만 다시 그림
   function renderListBody() {
     var el = document.getElementById('listBody');
     if (!el) return;
+    var stEl = document.getElementById('listStats');
+    if (stEl) stEl.innerHTML = listStatsHTML(); // 삭제·동기화 뒤에도 숫자가 맞게
     var list = listFiltered();
     if (!list.length) {
-      el.innerHTML = '<p class="empty">' + (S.items.length ? '찾는 항목이 없어.' : '아직 저장한 게 없어. 추가 탭에서 넣어 봐.') + '</p>';
+      el.innerHTML = '<p class="empty">' + (!S.items.length ? '아직 저장한 게 없어. 추가 탭에서 넣어 봐.'
+        : S.lstate === 'due' && !S.search && S.filter === 'all' ? '오늘 복습할 항목이 없어. 👍'
+        : '찾는 항목이 없어.') + '</p>';
       return;
     }
     var pages = Math.max(1, Math.ceil(list.length / PAGE));
@@ -1849,7 +1910,7 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
   function rowHTML(it) {
     var open = !!S.open[it.id];
     var h = '<li class="vrow' + (open ? ' open' : '') + '" data-id="' + it.id + '"><div class="vline">' +
-      '<div class="vtext"><b class="vw">' + esc(it.en) + '</b> — ' + esc(meaning(it)) + (isWeak(it) ? ' <span class="duetag weak">약점</span>' : '') + '</div>' +
+      '<div class="vtext"><b class="vw">' + esc(it.en) + '</b> — ' + esc(meaning(it)) + (isDue(it) ? ' <span class="duetag">복습</span>' : '') + (isWeak(it) ? ' <span class="duetag weak">약점</span>' : '') + '</div>' +
       '<div class="vbtns">' + (canSpeak ? '<button class="ibtn" data-act="say" data-t="' + esc(it.en) + '" aria-label="발음 듣기">🔊</button>' : '') +
       '<button class="ibtn' + (open ? ' on' : '') + '" data-act="toggle" data-id="' + it.id + '" aria-label="자세히 보기">📄</button></div></div>';
     if (open) h += '<div class="vdetail">' + detailOpenHTML(it) + '</div>';
@@ -1896,8 +1957,10 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
       '<label class="f chk"><input type="checkbox" data-set="freezeOn"' + (S.settings.freezeOn === false ? '' : ' checked') + '> 쉬는 날 허용 (주 1회 하루 빠져도 연속 기록 유지)</label>' +
       '</section>' + viewMaskSettings() + viewSyncSettings() + viewGemSettings() +
       '<section class="card"><h3>백업</h3>' +
-      '<p class="hint" style="margin-top:0">기기 연동을 안 쓸 때는 내보내기로 만든 파일을 다른 기기에서 가져오면 옮겨져. 원래 회사 단어장 백업 파일도 가져올 수 있어.</p>' +
-      '<div class="row"><button data-act="export">내보내기</button>' +
+      '<p class="hint" style="margin-top:0">내보내기를 누르면 단어장 전체(' + S.items.length + '개)와 연습 기록이 JSON 파일로 내려받아져. 기기 연동을 안 쓸 때는 이 파일을 다른 기기에서 가져오면 옮겨져. 원래 회사 단어장 백업 파일도 가져올 수 있어.</p>' +
+      '<p class="hint">가져오기는 파일 모양을 먼저 확인하고, 몇 개를 더할지 물어본 뒤에만 넣어. 지금 있는 항목은 고치거나 지우지 않아. GitHub 토큰·Gemini 키는 파일에 들어가지 않아.</p>' +
+      '<p class="hint">마지막 내보내기: ' + (S.settings.lastExport ? esc(S.settings.lastExport) : '아직 없음') + '</p>' +
+      '<div class="row"><button data-act="export">⬇ 내보내기 (JSON)</button>' +
       '<label class="btn">가져오기<input type="file" accept=".json,application/json" data-file="import" hidden></label></div>' +
       '</section>';
   }
@@ -2082,11 +2145,20 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
   }
   function daysBetween(a, b) { return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5); }
   function isNewItem(it) { return !it.seen; }
-  // 약점: 2번 이상 잊었거나, 맞힌 것보다 틀린 게 많거나, 난이도가 높은 것
+  // 오늘 복습할 차례인지 (복습 날짜가 없는 예전 기록도 오늘 복습으로 봄)
+  function isDue(it) { return !!it.seen && (!it.due || it.due <= dayStr()); }
+  // 마지막으로 틀린 뒤 며칠 지났는지 (lastWrongAt은 v23부터 남기는 선택 필드. 없으면 null)
+  function daysSinceWrong(it) { return it.lastWrongAt ? Math.max(0, (Date.now() - it.lastWrongAt) / 864e5) : null; }
+  // 최근에 틀렸을수록 큰 값 (오늘 틀림 = 1, 일주일 전 ≈ 0.37, 기록 없음 = 0)
+  function recentWrong(it) { var d = daysSinceWrong(it); return d == null ? 0 : Math.exp(-d / 7); }
+  // 약점: 2번 이상 잊었거나, 맞힌 것보다 틀린 게 많거나, 난이도가 높거나, 최근 7일 안에 또 틀린 것
   function isWeak(it) {
-    return (it.lapses || 0) >= 2 || ((it.wrong || 0) >= 3 && it.wrong > (it.right || 0)) || (!!it.seen && (it.diff || 0) >= 8);
+    var dw = daysSinceWrong(it);
+    return (it.lapses || 0) >= 2 || ((it.wrong || 0) >= 3 && it.wrong > (it.right || 0)) || (!!it.seen && (it.diff || 0) >= 8) ||
+      (dw != null && dw <= 7 && ((it.wrong || 0) >= 2 || (it.lapses || 0) >= 1));
   }
-  function weakScore(it) { return (it.lapses || 0) * 3 + (it.wrong || 0) - (it.right || 0) * 0.5 + ((it.diff || 5) - 5); }
+  // 약점 순서: 틀린 횟수 + 잊은 횟수 + 난이도 + 최근 오답 가중
+  function weakScore(it) { return (it.lapses || 0) * 3 + (it.wrong || 0) - (it.right || 0) * 0.5 + ((it.diff || 5) - 5) + recentWrong(it) * 4; }
   // 지금 기억하고 있을 확률 (0~1)
   function recallNow(it) {
     if (!it.seen || !it.stab) return 0;
@@ -2130,7 +2202,7 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     if (it.learn) return '배우는 중';
     return '지금 기억할 확률 ' + Math.round(recallNow(it) * 100) + '% · 안정도 ' + (Math.round((it.stab || 0) * 10) / 10) + '일';
   }
-  var SRS_KEYS = ['stab', 'diff', 'lastRev', 'ivl', 'learn', 'lapses', 'reps', 'due', 'seen', 'lastSeen', 'right', 'wrong', 'updatedAt'];
+  var SRS_KEYS = ['stab', 'diff', 'lastRev', 'ivl', 'learn', 'lapses', 'reps', 'due', 'seen', 'lastSeen', 'right', 'wrong', 'lastWrongAt', 'updatedAt'];
   function srsSnap(it) { var o = {}; SRS_KEYS.forEach(function (k) { o[k] = it[k]; }); return o; }
   function applyGrade(it, g, repeated) {
     var wasNew = !it.seen, days = gradeDays(it, repeated)[g], s = nextState(it, g, repeated);
@@ -2139,7 +2211,7 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     if (s.days) it.ivl = days;
     it.due = dayStr(days);
     it.seen = true; it.lastSeen = Date.now();
-    if (g === 1) it.wrong = (it.wrong || 0) + 1; else it.right = (it.right || 0) + 1;
+    if (g === 1) { it.wrong = (it.wrong || 0) + 1; it.lastWrongAt = Date.now(); } else it.right = (it.right || 0) + 1;
     touch(it);
     return { again: s.again, wasNew: wasNew };
   }
@@ -2307,9 +2379,10 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
   function newLimit() { return (S.settings.newPerDay || 20) + (S.settings.newExtra || 0); }
   // 오늘 복습할 것 (다시 배우는 중 + 복습 날짜가 된 것)
   function dueItems() {
-    var today = dayStr();
-    return S.items.filter(function (it) { return it.seen && it.due <= today; });
+    return S.items.filter(isDue);
   }
+  // 연습 순서를 정하는 점수 (작을수록 먼저): 기억할 확률이 낮을수록, 약점일수록, 최근에 틀렸을수록 앞으로
+  function queueRank(it) { return recallNow(it) - (isWeak(it) ? 0.2 : 0) - recentWrong(it) * 0.15; }
 
   // =====================================================================
   // ===== 연습 =====
@@ -2343,14 +2416,14 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     resetDaily();
     var list = prList(), today = dayStr(), id = function (it) { return it.id; };
     var jitter = {}; list.forEach(function (it) { jitter[it.id] = Math.random() * 0.06; }); // 같은 순서로 고정되지 않게 살짝 섞음
-    // 기억할 확률이 낮은 것 먼저. 약점은 더 앞으로
-    var rank = function (it) { return recallNow(it) + jitter[it.id] - (isWeak(it) ? 0.2 : 0); };
+    // 기억할 확률이 낮은 것 먼저. 약점·최근 오답은 더 앞으로
+    var rank = function (it) { return queueRank(it) + jitter[it.id]; };
     var byRecall = function (a, b) { return rank(a) - rank(b); };
     if (S.settings.prMode === 'weak') {
       return { order: list.filter(isWeak).sort(function (a, b) { return weakScore(b) - weakScore(a); }).map(id), planned: 0 };
     }
-    var due = list.filter(function (it) { return it.seen && it.due <= today; }).sort(byRecall);
-    var learned = list.filter(function (it) { return it.seen && it.due > today && it.lastRev !== today; }).sort(byRecall);
+    var due = list.filter(isDue).sort(byRecall);
+    var learned = list.filter(function (it) { return it.seen && !isDue(it) && it.lastRev !== today; }).sort(byRecall);
     var left = Math.max(0, newLimit() - (S.settings.newDone || 0));
     // 새 항목: 오늘 넣은 것 먼저(최근 것부터) → 그다음 예전 것은 넣은 순서대로
     var todayStart = new Date(); todayStart.setHours(0, 0, 0, 0); todayStart = todayStart.getTime();
@@ -2602,7 +2675,7 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     var t;
     if (!it.seen && !p.snap) t = '<span class="duetag new">새 항목</span>';
     else if ((p.snap ? p.snap.it.learn : it.learn)) t = '<span class="duetag again">다시 보기</span>';
-    else if ((p.snap ? p.snap.it.due : it.due) <= dayStr()) t = '<span class="duetag">복습</span>';
+    else if (isDue(p.snap ? p.snap.it : it)) t = '<span class="duetag">복습</span>';
     else t = '<span class="duetag extra">추가 연습</span>';
     return t + (isWeak(it) ? '<span class="duetag weak">약점</span>' : '');
   }
@@ -2710,7 +2783,7 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
   function nextDueInfo() {
     var today = dayStr(), min = null, n = 0;
     S.items.forEach(function (it) {
-      if (!it.seen || it.learn || it.due <= today) return;
+      if (!it.seen || it.learn || isDue(it)) return;
       if (min == null || it.due < min) { min = it.due; n = 1; } else if (it.due === min) n++;
     });
     if (!min) return '';
@@ -2769,7 +2842,7 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     var dueLeft = dueItems().filter(function (x) { return f === 'all' || x.type === f; }).length;
     var newLeft = Math.min(Math.max(0, lim - nd), S.items.filter(function (x) { return isNewItem(x) && (f === 'all' || x.type === f); }).length);
     var total = nd + rd + dueLeft + newLeft, pct = total ? Math.round((nd + rd) / total * 100) : 100;
-    var weakN = S.items.filter(isWeak).length;
+    var weakN = S.items.filter(function (x) { return isWeak(x) && (f === 'all' || x.type === f); }).length; // 약점만 연습에 실제로 나오는 수와 맞춤
     var h = '<section class="card prcard"><div class="ttlrow"><h2 class="ttl">오늘의 업무 영어 타자연습</h2>' +
       '<span class="goal' + (!dueLeft && !newLeft ? ' done' : '') + '">' + (!dueLeft && !newLeft ? '🎉 오늘 끝! · ' : '') + '복습 남음 ' + dueLeft + ' · 새 항목 ' + nd + '/' + lim + '</span></div>' +
       '<div class="bar"><i style="width:' + pct + '%"></i></div>' + streakHTML() +
@@ -2912,8 +2985,9 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
   }
 
   // ===== 백업 =====
+  // 내보내기: 항목 전체 + 연속 학습일 기록(days)을 JSON 파일로 내려받음 (토큰·API 키는 넣지 않음)
   function exportData() {
-    var data = { app: 'biz-english', version: 7, exportedAt: new Date().toISOString(), items: S.items };
+    var data = { app: 'biz-english', version: 7, exportedAt: new Date().toISOString(), count: S.items.length, items: S.items, days: ACT };
     var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -2921,45 +2995,63 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     document.body.appendChild(a);
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    S.settings.lastExport = dayStr(); saveSettings();
+    if (S.tab === 'settings') render(); // "마지막 내보내기" 날짜 갱신
   }
 
-  // 가져오기: 이 앱 백업, 그리고 원래 회사 단어장 백업(word, senses 모양)도 읽음
+  // 가져오기 전 검사: 이 앱 백업·Gist 데이터({items:[…]}), 원래 회사 단어장 백업(배열 또는 items, word·senses)만 받음
+  // 항목 중 하나라도 en 또는 word 글자가 있어야 함. 숫자·날짜가 이상하면 안전한 값으로 바꿈
+  function num(v, d) { v = +v; return isFinite(v) ? v : d; }
+  function okDate(v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; }
+  function importPlan(d) {
+    var arr = Array.isArray(d) ? d : d && typeof d === 'object' ? d.items : null;
+    if (!Array.isArray(arr)) return null;
+    var looks = arr.filter(function (x) { return x && typeof x === 'object' && (typeof x.en === 'string' || typeof x.word === 'string'); }).length;
+    if (arr.length && !looks) return null; // 항목 모양이 하나도 맞지 않으면 다른 파일
+    var add = [], skipped = 0, seenEn = {}, ids = {};
+    S.items.forEach(function (it) { ids[it.id] = 1; });
+    arr.forEach(function (x) {
+      if (!x || typeof x !== 'object') { skipped++; return; }
+      var fromOld = !x.en && x.word; // 원래 회사 단어장 백업
+      if (fromOld && x.lang === 'ko') { skipped++; return; } // 국어 단어는 이 앱에서 안 씀
+      var en = str(x.en || x.word);
+      var senses = Array.isArray(x.senses) ? x.senses.filter(function (s) { return s && typeof s === 'object'; }).map(function (s) {
+        return { pos: str(s.pos), koDef: str(s.koDef), en: str(s.en), ex: str(s.ex), exKo: str(s.exKo) };
+      }) : [];
+      var ko = str(x.ko) || senses.map(function (s) { return s.koDef; }).filter(Boolean).slice(0, 3).join(', ');
+      if (!en || !ko || findSame(en) || seenEn[norm(en)]) { skipped++; return; }
+      seenEn[norm(en)] = 1;
+      var type = x.type === 'sentence' ? 'sentence' : 'word';
+      var id = x.id && !fromOld && typeof x.id === 'string' && !ids[x.id] ? x.id : uid(); // 이미 쓰는 id면 새로 (다른 항목을 덮지 않게)
+      ids[id] = 1;
+      var fields = {
+        id: id, en: en, ko: ko, key: type === 'sentence' ? str(x.key) : '', keyKo: type === 'sentence' ? str(x.keyKo) : '',
+        tip: str(x.tip), memo: str(x.memo), ipa: str(x.ipa), senses: type === 'word' ? senses : [], forms: type === 'word' ? cleanForms(x.forms, en) : [],
+        createdAt: num(x.createdAt, 0) || Date.now(), level: fromOld ? 0 : (x.level | 0), due: fromOld ? dayStr() : (okDate(x.due) || dayStr()),
+        right: x.right | 0, wrong: fromOld ? (x.miss | 0) : (x.wrong | 0),
+        seen: !fromOld && x.seen != null ? !!x.seen : (x.right | 0) + (x.wrong | 0) > 0, learn: !!x.learn,
+        ease: num(x.ease, 2.5) || 2.5, ivl: x.ivl | 0, reps: x.reps | 0, lapses: x.lapses | 0, lastSeen: num(x.lastSeen, 0),
+        stab: x.stab != null ? Math.max(0, num(x.stab, 0)) : undefined, diff: x.diff != null ? Math.min(10, Math.max(0, num(x.diff, 0))) : undefined, lastRev: okDate(x.lastRev)
+      };
+      if (x.lastWrongAt && num(x.lastWrongAt, 0) > 0) fields.lastWrongAt = num(x.lastWrongAt, 0);
+      add.push({ type: type, fields: fields });
+    });
+    return { add: add, skipped: skipped, total: arr.length, days: d && !Array.isArray(d) && d.days && typeof d.days === 'object' ? d.days : null };
+  }
   function importFile(file) {
     var rd = new FileReader();
     rd.onload = function () {
-      try {
-        var d = JSON.parse(rd.result);
-        var arr = Array.isArray(d) ? d : d.items;
-        if (!Array.isArray(arr)) throw new Error('형식');
-        var added = 0, skipped = 0;
-        arr.forEach(function (x) {
-          if (!x) return;
-          var fromOld = !x.en && x.word; // 원래 회사 단어장 백업
-          if (fromOld && x.lang === 'ko') { skipped++; return; } // 국어 단어는 이 앱에서 안 씀
-          var en = str(x.en || x.word);
-          var senses = Array.isArray(x.senses) ? x.senses.map(function (s) {
-            return { pos: str(s.pos), koDef: str(s.koDef), en: str(s.en), ex: str(s.ex), exKo: str(s.exKo) };
-          }) : [];
-          var ko = str(x.ko) || senses.map(function (s) { return s.koDef; }).filter(Boolean).slice(0, 3).join(', ');
-          if (!en || !ko || findSame(en)) { skipped++; return; }
-          var type = x.type === 'sentence' ? 'sentence' : 'word';
-          S.items.push(newItem(type, {
-            id: x.id && !fromOld ? x.id : uid(), en: en, ko: ko, key: type === 'sentence' ? str(x.key) : '', keyKo: type === 'sentence' ? str(x.keyKo) : '',
-            tip: str(x.tip), memo: str(x.memo), ipa: str(x.ipa), senses: type === 'word' ? senses : [], forms: type === 'word' ? cleanForms(x.forms, en) : [],
-            createdAt: x.createdAt || Date.now(), level: fromOld ? 0 : (x.level | 0), due: fromOld ? dayStr() : (x.due || dayStr()),
-            right: x.right | 0, wrong: fromOld ? (x.miss | 0) : (x.wrong | 0),
-            seen: !fromOld && x.seen != null ? !!x.seen : (x.right | 0) + (x.wrong | 0) > 0, learn: !!x.learn,
-            ease: x.ease || 2.5, ivl: x.ivl | 0, reps: x.reps | 0, lapses: x.lapses | 0, lastSeen: x.lastSeen || 0,
-            stab: x.stab != null ? +x.stab : undefined, diff: x.diff != null ? +x.diff : undefined, lastRev: x.lastRev || ''
-          }));
-          added++;
-        });
-        persist();
-        alert(added + '개를 가져왔어.' + (skipped ? ' 이미 있거나 쓸 수 없는 ' + skipped + '개는 건너뛰었어.' : ''));
-        render();
-      } catch (e) {
-        alert('백업 파일을 읽지 못했어. 내보내기로 만든 파일인지 확인해 줘.');
-      }
+      var plan;
+      try { plan = importPlan(JSON.parse(rd.result)); } catch (e) { plan = null; }
+      if (!plan) { alert('백업 파일을 읽지 못했어. 내보내기로 만든 파일인지 확인해 줘. (아무것도 바꾸지 않았어)'); return; }
+      if (!plan.add.length) { alert('가져올 새 항목이 없어. 파일의 ' + plan.total + '개는 이미 있거나 쓸 수 없어서 건너뛰었어.'); return; }
+      // 실제로 넣기 전에 확인 (기존 항목은 고치거나 지우지 않고 새 항목만 더함)
+      if (!confirm('파일에서 ' + plan.total + '개를 읽었어.\n새로 더할 항목: ' + plan.add.length + '개\n이미 있거나 쓸 수 없어서 건너뛸 항목: ' + plan.skipped + '개\n\n지금 단어장 ' + S.items.length + '개는 그대로 두고 더할게. 가져올까?')) return;
+      plan.add.forEach(function (a) { S.items.push(newItem(a.type, a.fields)); });
+      if (plan.days) { ACT = mergeDays(ACT, plan.days); store(LS_DAYS, ACT); }
+      persist();
+      alert(plan.add.length + '개를 가져왔어.' + (plan.skipped ? ' ' + plan.skipped + '개는 건너뛰었어.' : ''));
+      render();
     };
     rd.readAsText(file);
   }
@@ -3008,6 +3100,7 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
       case 'loop': toggleLoop(t.dataset.t, t); break;
       // 단어장 화면
       case 'filter': S.filter = v; S.page = 1; render(); break;
+      case 'lstate': S.lstate = S.lstate === v ? '' : v; S.page = 1; S.open = {}; render(); break;
       case 'page': S.page += Number(v); S.open = {}; S.edit = null; S.editId = null; renderListBody(); break;
       case 'toggle': S.open[id] = !S.open[id]; if (!S.open[id]) { if (S.edit && S.edit.id === id) S.edit = null; if (S.editId === id) S.editId = null; } renderListBody(); break;
       case 'edit': startEdit(id); break;
@@ -3074,7 +3167,7 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
       case 'mgpick': mgPick(Number(t.dataset.i)); break;
       case 'mgnew': mgNew(); render(); break;
       case 'mgreview':
-        S.mg.pairs.forEach(function (pp) { if (S.mg.miss[pp.id]) { var x = getItem(pp.id); if (x && x.seen && x.due > dayStr()) { x.due = dayStr(); touch(x); } } });
+        S.mg.pairs.forEach(function (pp) { if (S.mg.miss[pp.id]) { var x = getItem(pp.id); if (x && x.seen && !isDue(x)) { x.due = dayStr(); touch(x); } } });
         persist(); S.mg.missQueued = true; setMsg('헷갈린 것을 오늘 복습에 넣었어. "오늘 공부"에서 나와.', 'ok');
         break;
       case 'prshuffle': prNew(true); render(); break;
