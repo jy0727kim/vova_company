@@ -387,7 +387,14 @@ label.dyup small{display:block;margin-top:2px;font-size:13px;font-weight:400}
 button.dyarcbtn{display:block;width:100%;text-align:left;background:none;border:0;box-shadow:none;border-radius:8px;padding:8px 4px;font-weight:400;color:var(--text)}
 button.dyarcbtn:hover:not(:disabled){background:#f3f6f9}
 .dyarct,.dysum,.dybadges{display:block;overflow-wrap:anywhere}
-.dysum{margin-top:2px;font-size:13px;color:var(--sub)}
+.dysum{font-weight:700;color:var(--text)}
+.dyarct{margin-top:2px;font-size:13px;color:var(--sub)}
+.dymood{display:inline-block;padding:0 6px;border-radius:999px;background:#fff8e6;border:1px solid #f5d48a;color:#5b3a06}
+.dymoods{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}
+.dymoods .dywritel{flex:0 0 100%;margin:0}
+button.dymoodb{flex:0 0 auto;font-weight:400}
+button.dymoodb small{color:var(--sub)}
+button.dymoodb.on{background:#ffe9b0;border-color:#b7791f;font-weight:700}
 .dysum i{font-style:normal;opacity:.7}
 .dybadges{margin-top:4px;font-size:12px;color:var(--sub)}
 .dybadge{display:inline-block;margin-right:6px;padding:0 6px;border-radius:999px;border:1px solid var(--line)}
@@ -1750,6 +1757,7 @@ main{overflow-wrap:break-word}
     else if (S.tab === 'talk' && !(document.activeElement && document.activeElement.id === 'talkIn')) render(); // 새 피드백 보이기 (쓰는 중이면 그대로)
     else if (S.tab === 'diary' && !diaryBusy()) { // 새 첨삭 보이기 (일기·다시 쓰기 입력 중이면 그대로)
       if (!DIARY_UI.draft) DIARY_UI.draft = dyText(diaryEntry(DIARY_UI.date)); // 다른 기기에서 쓴 같은 날 일기
+      var sye = diaryEntry(DIARY_UI.date); if (dyMood(sye)) DIARY_UI.mood = sye.mood; // 다른 기기에서 고른 기분
       render();
     }
   }
@@ -3222,6 +3230,7 @@ main{overflow-wrap:break-word}
   //             correction?, feedback?, feedbackAt?, wrong?: [{ from, to, note? }],   ← Jenny가 Gist에 씀 (앱은 읽기만)
   //             reviewed?: { 키: { on, at } }, rewrite?, rewriteOk?, rewriteAt? }     ← 앱이 씀 (복습 체크·다시 쓰기)
   //             summary?, title?                                                    ← Jenny가 Gist에 씀 (1줄 요약·제목. 없으면 첫 문장·오늘의 질문)
+  //             mood?                                                               ← 앱이 씀 (그날 기분 id, DIARY_MOODS. 없거나 모르는 값이면 표시 안 함)
   //   text는 3~4줄 (줄바꿈 유지). 예전 한 줄 일기도 그대로 보임
   //   id가 날짜로 정해져서 하루에 일기 하나. 두 기기에서 같은 날 쓰면 updatedAt이 늦은 쪽이 이김
   //   사진은 이 기기에만 (IndexedDB, 못 쓰면 localStorage). Gist·백업 파일에는 넣지 않음
@@ -3250,6 +3259,17 @@ main{overflow-wrap:break-word}
     { id: 'q20', en: 'What plan do you have for the weekend?', ko: '주말 계획은?' },
     { id: 'q21', en: 'What advice would you give your younger self today?', ko: '오늘 어린 나에게 해 주고 싶은 말은?' }
   ];
+  // 그날 기분: id만 저장 (이름·이모지는 화면에서). 예전 일기는 mood가 없어도 그대로
+  var DIARY_MOODS = [
+    { id: 'great', em: '😄', en: 'Great', ko: '최고' },
+    { id: 'good', em: '🙂', en: 'Good', ko: '좋음' },
+    { id: 'calm', em: '😌', en: 'Calm', ko: '평온' },
+    { id: 'tired', em: '😩', en: 'Tired', ko: '피곤' },
+    { id: 'sad', em: '😢', en: 'Sad', ko: '슬픔' },
+    { id: 'angry', em: '😠', en: 'Angry', ko: '화남' }
+  ];
+  function dyMood(e) { var id = e && typeof e.mood === 'string' ? e.mood : ''; return DIARY_MOODS.find(function (m) { return m.id === id; }) || null; }
+  function dyMoodLabel(m) { return m ? m.em + ' ' + m.ko + ' (' + m.en + ')' : ''; }
   var DIARY_EPOCH = '2026-01-05', DIARY_MAX = 1200; // 3~4줄 일기 (예전 한 줄 300자보다 넉넉히)
   function diaryQFor(d) { var k = DIARY_QS.length, n = daysBetween(DIARY_EPOCH, d); return DIARY_QS[((n % k) + k) % k]; }
   function diaryQById(id) { return DIARY_QS.find(function (q) { return q.id === id; }) || null; }
@@ -3469,10 +3489,11 @@ main{overflow-wrap:break-word}
   }
 
   // ----- 화면 -----
-  var DIARY_UI = { date: dayStr(), draft: '', msg: '', msgType: 'ok', msgAt: 'write', month: 0, rw: '', rwShow: false, rwFail: '', showDone: false, more: false, fold: { hist: true }, q: '', open: {} };
+  var DIARY_UI = { date: dayStr(), draft: '', msg: '', msgType: 'ok', msgAt: 'write', month: 0, rw: '', rwShow: false, rwFail: '', showDone: false, more: false, fold: { hist: true }, q: '', open: {}, mood: '' };
   (function () {
     var dr = load(LS_DIARYDRAFT, null), e = diaryEntry(DIARY_UI.date);
     DIARY_UI.draft = dr && dr.date === DIARY_UI.date && typeof dr.text === 'string' && dr.text ? dr.text : dyText(e);
+    DIARY_UI.mood = dyMood(e) ? e.mood : dr && dr.date === DIARY_UI.date && dyMood(dr) ? dr.mood : '';
   })();
   function dyMsg(m, type, at) { DIARY_UI.msg = m; DIARY_UI.msgType = type || 'ok'; DIARY_UI.msgAt = at || 'write'; diaryRerender(); }
   function dyMsgHTML(at) { return DIARY_UI.msg && DIARY_UI.msgAt === at ? '<p class="msg ' + DIARY_UI.msgType + '" role="status">' + esc(DIARY_UI.msg) + '</p>' : ''; }
@@ -3480,7 +3501,8 @@ main{overflow-wrap:break-word}
   function diaryRerender() { if (S.tab === 'diary' && !diaryBusy()) render(); }
   function diarySetDate(d) {
     if (!isDay(d) || d > dayStr()) { dyMsg('날짜는 오늘이나 그 전 날짜로 골라 주세요.', 'err'); return; }
-    DIARY_UI.date = d; DIARY_UI.draft = dyText(diaryEntry(d)); DIARY_UI.msg = '';
+    var e = diaryEntry(d);
+    DIARY_UI.date = d; DIARY_UI.draft = dyText(e); DIARY_UI.mood = dyMood(e) ? e.mood : ''; DIARY_UI.msg = '';
     render();
   }
   function diarySave() {
@@ -3491,13 +3513,44 @@ main{overflow-wrap:break-word}
     if (text.length > DIARY_MAX) text = text.slice(0, DIARY_MAX);
     var e = diaryEntry(d);
     if (e && dyCorr(e)) { dyMsg('첨삭을 받은 일기는 고칠 수 없어요. 아래 "다시 쓰기 미션"에서 연습해 봐요.', 'err'); render(); return; }
-    if (e) { if (dyText(e) === text) { dyMsg('바뀐 내용이 없어요.', 'ok'); render(); return; } e.text = text; e.updatedAt = now; }
-    else DIARY.entries.unshift({ id: diaryId(d), date: d, text: text, qid: diaryQFor(d).id, createdAt: now, updatedAt: now });
+    var mood = dyMood({ mood: DIARY_UI.mood }) ? DIARY_UI.mood : '';
+    if (e) {
+      if (dyText(e) === text && (!mood || e.mood === mood)) { dyMsg('바뀐 내용이 없어요.', 'ok'); render(); return; }
+      e.text = text; if (mood) e.mood = mood; e.updatedAt = now;
+    } else {
+      var ne = { id: diaryId(d), date: d, text: text, qid: diaryQFor(d).id, createdAt: now, updatedAt: now };
+      if (mood) ne.mood = mood;
+      DIARY.entries.unshift(ne);
+    }
     DIARY.entries = mergeDiary(DIARY, { entries: [] }).entries; // 날짜 순서로 정리
     DIARY_UI.draft = text; lsSet(LS_DIARYDRAFT, null);
     DIARY_UI.msg = (e ? '고쳐서 저장했어요.' : '저장했어요.') + (d === dayStr() ? ' 오늘 일기 도장 ✓' : ' ' + d + ' 일기 도장 ✓') + ' 제니 선생님이 첨삭하면 빨간 펜으로 보여요.';
     DIARY_UI.msgType = 'ok'; DIARY_UI.msgAt = 'write';
     saveDiary(); render();
+  }
+  // 기분 고르기: 이미 저장한 일기(첨삭 받아 글이 고정된 일기도)면 바로 저장, 아직 없으면 일기를 저장할 때 같이
+  function diaryMoodPick(id) {
+    var m = dyMood({ mood: id }), el = document.getElementById('dyIn');
+    if (el) DIARY_UI.draft = el.value;
+    if (!m) return;
+    DIARY_UI.mood = id;
+    var e = diaryEntry(DIARY_UI.date);
+    if (e && dyText(e)) {
+      if (e.mood !== id) { e.mood = id; e.updatedAt = Date.now(); saveDiary(); }
+      DIARY_UI.msg = '기분을 저장했어요: ' + dyMoodLabel(m);
+    } else {
+      lsSet(LS_DIARYDRAFT, { date: DIARY_UI.date, text: DIARY_UI.draft, mood: id });
+      DIARY_UI.msg = '기분: ' + dyMoodLabel(m) + ' · 일기를 저장하면 같이 저장돼요.';
+    }
+    DIARY_UI.msgType = 'ok'; DIARY_UI.msgAt = 'write';
+    render();
+  }
+  function diaryMoodHTML() {
+    return '<div class="dymoods" role="group" aria-label="오늘 기분"><span class="dywritel">오늘 기분</span>' + DIARY_MOODS.map(function (m) {
+      var on = DIARY_UI.mood === m.id;
+      return '<button class="small dymoodb' + (on ? ' on' : '') + '" data-act="dymood" data-v="' + m.id + '" aria-pressed="' + on + '">' +
+        '<span aria-hidden="true">' + m.em + '</span> ' + esc(m.ko) + ' <small>' + esc(m.en) + '</small></button>';
+    }).join('') + '</div>';
   }
   // 첨삭 상자 (빨간 펜): 내 문장 위에 지운 낱말·더한 낱말 + 고친 문장 + 한마디
   function dyCorrHTML(e) {
@@ -3521,6 +3574,7 @@ main{overflow-wrap:break-word}
       : '<label class="btn dyup" for="dyPhoto">📷 사진으로 올리기<small>손글씨 1페이지를 찍거나 캡처해서 올려요</small></label><input id="dyPhoto" type="file" accept="image/*" hidden>') +
       '<p class="hint" style="margin:6px 0 0">사진은 이 기기에만 저장돼요 (Gist·백업 파일에는 안 들어가요).' +
       (ph && !dyText(e) ? ' 제니 선생님 첨삭을 받으려면 아래에 3~4줄 옮겨 적어 주세요.' : '') + '</p></div>';
+    h += diaryMoodHTML();
     if (locked) {
       h += '<p class="ttext dytext">' + esc(dyText(e)) + '</p><p class="hint" style="margin:4px 0 0">첨삭을 받은 일기라 글은 고정돼요.</p>';
     } else {
@@ -3640,28 +3694,30 @@ main{overflow-wrap:break-word}
       if (!dyText(e)) return;
       days[e.date] = 1;
       var s = dySummary(e);
-      out.push({ id: e.id, date: e.date, e: e, ph: !!PH.map[e.date], title: dyTitle(e, e.date), sum: s.t, auto: s.auto, created: num(e.createdAt, 0) });
+      out.push({ id: e.id, date: e.date, e: e, ph: !!PH.map[e.date], title: dyTitle(e, e.date), sum: s.t, auto: s.auto, mood: dyMood(e), created: num(e.createdAt, 0) });
     });
     Object.keys(PH.map).forEach(function (d) {
       if (!isDay(d) || days[d] || !PH.map[d]) return;
-      out.push({ id: 'ph-' + d, date: d, e: null, ph: true, title: dyTitle(null, d), sum: '', auto: true, created: 0 });
+      out.push({ id: 'ph-' + d, date: d, e: null, ph: true, title: dyTitle(null, d), sum: '', auto: true, mood: null, created: 0 });
     });
     return out.sort(function (a, b) { return a.date !== b.date ? (a.date < b.date ? 1 : -1) : b.created - a.created; });
   }
-  // 검색: 띄어 쓴 낱말이 모두 들어 있으면 (날짜·제목·요약·본문, 대소문자 무시)
+  // 검색: 띄어 쓴 낱말이 모두 들어 있으면 (날짜·제목·요약·기분·본문, 대소문자 무시)
   function diaryArcFiltered() {
     var terms = str(DIARY_UI.q).toLowerCase().split(/\s+/).filter(Boolean), all = diaryArcAll();
     if (!terms.length) return all;
     return all.filter(function (x) {
-      var e = x.e, hay = [x.date, x.title, x.sum, e ? dyText(e) : ''].join('\n').toLowerCase();
+      var e = x.e, hay = [x.date, x.title, x.sum, x.mood ? x.mood.ko + ' ' + x.mood.en : '', e ? dyText(e) : ''].join('\n').toLowerCase();
       return terms.every(function (t) { return hay.indexOf(t) >= 0; });
     });
   }
   function diaryArcLi(x) {
     var e = x.e, open = !!DIARY_UI.open[x.id], hasJ = !!(e && (dyCorr(e) || dyFb(e)));
     var h = '<li class="dyarc' + (open ? ' open' : '') + '"><button class="dyarcbtn" data-act="dyopen" data-id="' + esc(x.id) + '" aria-expanded="' + open + '">' +
-      '<span class="dyarct"><b>' + esc(x.date) + '</b>' + (x.title ? ' · ' + esc(x.title) : '') + '</span>' +
+      // 1줄 요약이 맨 위, 그 아래 기분·날짜·제목
       '<span class="dysum">' + (x.sum ? esc(x.sum) + (x.auto ? '' : ' <i>· 요약</i>') : e ? '' : '📷 손글씨 사진만 있어요') + '</span>' +
+      '<span class="dyarct">' + (x.mood ? '<span class="dymood" title="' + esc(x.mood.en) + '">' + x.mood.em + ' ' + esc(x.mood.ko) + '</span> ' : '') +
+        '<b>' + esc(x.date) + '</b>' + (x.title ? ' · ' + esc(x.title) : '') + '</span>' +
       '<span class="dybadges">' + (hasJ ? '<span class="dybadge red">✍ 첨삭</span>' : e ? '<span class="dybadge">첨삭 전</span>' : '') +
       (x.ph ? '<span class="dybadge">📷 사진</span>' : '') + (e && e.rewriteOk ? '<span class="dybadge">✏ 미션 완료</span>' : '') +
       '<span class="tfoldi">' + (open ? '접기 ▴' : '펼치기 ▾') + '</span></span></button>';
@@ -3683,11 +3739,11 @@ main{overflow-wrap:break-word}
   }
   function diaryHistHTML() {
     var all = diaryArcAll();
-    var h = foldHeadD('hist', '🗂 일기 아카이브', all.length, all.length ? '최근: ' + esc(all[0].date) + ' · ' + esc(clip(all[0].sum || '사진', 50)) : '아직 일기가 없어요.');
+    var h = foldHeadD('hist', '🗂 일기 아카이브', all.length, all.length ? '최근: ' + esc(clip(all[0].sum || '사진', 50)) + (all[0].mood ? ' ' + all[0].mood.em : '') + ' · ' + esc(all[0].date) : '아직 일기가 없어요.');
     if (!DIARY_UI.fold.hist) return h + '</section>';
     h += '<div class="tfoldbody">';
     if (!all.length) return h + '<p class="hint" style="margin:0">아직 일기가 없어요.</p></div></section>';
-    h += '<div class="dyarcq"><input id="dyQ" type="search" autocomplete="off" spellcheck="false" placeholder="🔍 검색: 제목·요약·본문" aria-label="일기 검색 (제목·요약·본문)" value="' + esc(DIARY_UI.q) + '"></div>' +
+    h += '<div class="dyarcq"><input id="dyQ" type="search" autocomplete="off" spellcheck="false" placeholder="🔍 검색: 요약·제목·기분·본문" aria-label="일기 검색 (요약·제목·기분·본문)" value="' + esc(DIARY_UI.q) + '"></div>' +
       '<div id="dyArcBody">' + diaryArcBodyHTML() + '</div>';
     return h + '</div></section>';
   }
@@ -4589,6 +4645,7 @@ main{overflow-wrap:break-word}
       // 일기
       case 'diarysave': diarySave(); break;
       case 'dytoday': diarySetDate(dayStr()); break;
+      case 'dymood': diaryMoodPick(v); break;
       case 'dymon': DIARY_UI.month = Math.min(0, DIARY_UI.month + Number(v)); render(); break;
       case 'dymore': DIARY_UI.more = true; render(); break;
       case 'dyfold': DIARY_UI.fold[v] = !DIARY_UI.fold[v]; render(); break;
@@ -4703,7 +4760,7 @@ main{overflow-wrap:break-word}
     else if (t.dataset && t.dataset.f) { S.form[t.dataset.f] = t.value; hideOkMsg(); }
     else if (t.dataset && t.dataset.list === 'q') { S.search = t.value; S.page = 1; renderListBody(); }
     else if (id === 'talkIn') { TALK_UI.draft = t.value; lsSet(LS_TALKDRAFT, t.value); } // 쓰던 문장은 앱을 닫아도 남게 (이 기기에만)
-    else if (id === 'dyIn') { DIARY_UI.draft = t.value; lsSet(LS_DIARYDRAFT, { date: DIARY_UI.date, text: t.value }); } // 쓰던 일기도 이 기기에만
+    else if (id === 'dyIn') { DIARY_UI.draft = t.value; lsSet(LS_DIARYDRAFT, { date: DIARY_UI.date, text: t.value, mood: DIARY_UI.mood }); } // 쓰던 일기도 이 기기에만
     else if (id === 'dyRw') DIARY_UI.rw = t.value;
     else if (id === 'dyQ') diaryArcSearch(t.value);
   });

@@ -17,7 +17,7 @@ code = code.replace(hook, 'window.__t = { S: S, SY: SY, isDue: isDue, isWeak: is
   'TALK_CATS: TALK_CATS, TALK_LEVELS: TALK_LEVELS, talkGoal: talkGoal, talkBest: talkBest, talkFbList: talkFbList, talkReviewList: talkReviewList, ' +
   'loadTalkPrefFrom: loadTalkPrefFrom, talkTick: talkTick, ' +
   'diary: function () { return DIARY; }, DIARY_UI: DIARY_UI, DIARY_QS: DIARY_QS, diaryQFor: diaryQFor, mergeDiary: mergeDiary, diarySig: diarySig, ' +
-  'dyChanges: dyChanges, dyWrongs: dyWrongs, diaryStreak: diaryStreak, diaryRwList: diaryRwList, diaryWrongAll: diaryWrongAll, phPut: phPut, PH: PH, dySummary: dySummary, dyAutoSum: dyAutoSum, dyClean: dyClean, diaryArcAll: diaryArcAll, diaryArcFiltered: diaryArcFiltered };\n  ' + hook);
+  'dyChanges: dyChanges, dyWrongs: dyWrongs, diaryStreak: diaryStreak, diaryRwList: diaryRwList, diaryWrongAll: diaryWrongAll, phPut: phPut, PH: PH, dySummary: dySummary, dyAutoSum: dyAutoSum, dyClean: dyClean, diaryArcAll: diaryArcAll, diaryArcFiltered: diaryArcFiltered, DIARY_MOODS: DIARY_MOODS, dyMood: dyMood };\n  ' + hook);
 
 let fails = 0, passes = 0;
 function ok(cond, msg) { if (cond) { passes++; console.log('  PASS ' + msg); } else { fails++; console.log('  FAIL ' + msg); } }
@@ -624,9 +624,9 @@ function click(attrs) {
   const rows = ah.match(/<li class="dyarc[^"]*">/g) || [];
   const arcDates = T.diaryArcAll().map(x => x.date);
   ok(rows.length === 3 && arcDates.join(',') === [today, yest, d3].join(','), '아카이브: 3개, 날짜 최신순 (' + arcDates.join(',') + ')');
-  ok(/id="dyQ" type="search"/.test(ah) && /검색: 제목·요약·본문/.test(ah), '아카이브 검색 입력칸');
+  ok(/id="dyQ" type="search"/.test(ah) && /검색: 요약·제목·기분·본문/.test(ah), '아카이브 검색 입력칸');
   const r3 = (ah.match(new RegExp('<li class="dyarc"><button class="dyarcbtn" data-act="dyopen" data-id="dy-' + d3 + '"[\\s\\S]*?</li>')) || [''])[0];
-  ok(r3.indexOf('<span class="dyarct"><b>' + d3 + '</b> · ' + T.diaryQFor(d3).en.replace(/'/g, '&#39;') + '</span><span class="dysum">Today was a long day.</span>') >= 0, '제목(날짜·질문) 밑에 1줄 요약 (첫 문장)');
+  ok(r3.indexOf('aria-expanded="false"><span class="dysum">Today was a long day.</span><span class="dyarct"><b>' + d3 + '</b> · ' + T.diaryQFor(d3).en.replace(/'/g, '&#39;') + '</span>') >= 0, '1줄 요약(첫 문장)이 맨 위, 그 밑에 날짜·제목(질문)');
   ok(/첨삭 전/.test(r3) && !/class="dyarcbody"/.test(r3) && /펼치기 ▾/.test(r3), '접힌 항목: 첨삭 전 표시, 본문은 숨김');
   // 펼쳐 보기: 본문·첨삭·사진 유무
   click({ act: 'dyopen', id: 'dy-' + d3 });
@@ -696,6 +696,68 @@ function click(attrs) {
   click({ act: 'dymore' });
   const oldRow = (els.app.innerHTML.match(/data-id="dy-2026-10-01"[\s\S]*?<\/li>/) || [''])[0];
   ok(oldRow.indexOf('Old one line diary.') >= 0 && !/undefined|NaN/.test(oldRow), '예전 일기(qid·summary 없음)도 아카이브에 그대로');
+
+  console.log('11) 일기 기분: 이모지+이름 고르기·저장·아카이브 표시, 1줄 요약이 맨 위');
+  const arcPart = () => els.app.innerHTML.split('🗂 일기 아카이브')[1] || '';
+  const d7 = T.dayStr(-7);
+  listeners.change.forEach(f => f({ target: { id: 'dyDate', value: d7, dataset: {} } }));
+  let mh = els.app.innerHTML;
+  ok(T.DIARY_MOODS.length === 6 && T.DIARY_MOODS.every(m => mh.indexOf('data-act="dymood" data-v="' + m.id + '" aria-pressed="false"><span aria-hidden="true">' + m.em + '</span> ' + m.ko + ' <small>' + m.en + '</small>') >= 0), '기분 버튼 6개: 이모지 + 이름(한국어·영어), 처음엔 아무것도 안 눌림');
+  ok(mh.indexOf('class="dymoods"') >= 0 && mh.indexOf('class="dymoods"') < mh.indexOf('id="dyIn"'), '기분 고르기는 입력칸 위');
+  const n11 = T.diary().entries.length;
+  click({ act: 'dymood', v: 'tired' });
+  mh = els.app.innerHTML;
+  ok(T.DIARY_UI.mood === 'tired' && T.diary().entries.length === n11 && /data-v="tired" aria-pressed="true"/.test(mh) && /dymoodb on/.test(mh) && /기분: 😩 피곤 \(Tired\) · 일기를 저장하면 같이 저장돼요/.test(mh), '저장 전: 고른 기분이 눌린 상태로 보이고, 일기는 아직 안 생김');
+  ok(JSON.parse(storage.be_diary_draft).mood === 'tired' && JSON.parse(storage.be_diary_draft).date === d7, '고른 기분은 쓰던 글과 같이 이 기기에 임시 저장');
+  click({ act: 'dymood', v: 'nope' });
+  ok(T.DIARY_UI.mood === 'tired', '모르는 기분 값은 무시');
+  T.DIARY_UI.draft = 'I was so tired after the trip. I slept all day.';
+  click({ act: 'diarysave' });
+  const e7 = T.diary().entries.find(e => e.id === 'dy-' + d7);
+  ok(e7 && e7.mood === 'tired' && e7.text === 'I was so tired after the trip. I slept all day.', '일기 저장하면 기분(id)도 같이 저장');
+  const u7 = e7.updatedAt;
+  await new Promise(r => setTimeout(r, 5));
+  click({ act: 'dymood', v: 'calm' });
+  ok(e7.mood === 'calm' && e7.updatedAt > u7 && JSON.parse(storage.be_diary_v1).entries.find(e => e.id === 'dy-' + d7).mood === 'calm' && /기분을 저장했어요: 😌 평온 \(Calm\)/.test(els.app.innerHTML), '저장된 일기는 기분만 바꿔도 바로 저장 (updatedAt 갱신)');
+  T.DIARY_UI.draft = e7.text;
+  click({ act: 'diarysave' });
+  ok(/바뀐 내용이 없어요/.test(els.app.innerHTML), '글·기분 그대로면 "바뀐 내용 없음"');
+  // 첨삭 받아 글이 고정된 일기도 기분은 고를 수 있음
+  click({ act: 'dytoday' });
+  const et = T.diary().entries.find(e => e.id === 'dy-' + today), et0 = JSON.stringify([et.text, et.correction, et.feedback]);
+  ok(T.DIARY_UI.mood === '' && /data-act="dymood"/.test(els.app.innerHTML) && /첨삭을 받은 일기라 글은 고정돼요/.test(els.app.innerHTML), '날짜를 바꾸면 그날 기분(없음), 고정된 일기에도 기분 버튼');
+  click({ act: 'dymood', v: 'great' });
+  ok(et.mood === 'great' && JSON.stringify([et.text, et.correction, et.feedback]) === et0, '첨삭 받은 일기: 기분만 저장, 글·첨삭은 그대로');
+  listeners.change.forEach(f => f({ target: { id: 'dyDate', value: d7, dataset: {} } }));
+  ok(T.DIARY_UI.mood === 'calm' && /data-v="calm" aria-pressed="true"/.test(els.app.innerHTML), '그 날짜로 가면 저장된 기분이 눌려 있음');
+  listeners.change.forEach(f => f({ target: { id: 'dyDate', value: d3, dataset: {} } }));
+  ok(T.DIARY_UI.mood === '' && !/aria-pressed="true"/.test(els.app.innerHTML), '기분 없는 예전 일기는 아무것도 안 눌림');
+  // Gist·합치기
+  await T.syncNow();
+  const g11 = JSON.parse(gist.content);
+  ok(g11.diary.entries.find(e => e.id === 'dy-' + d7).mood === 'calm' && g11.diary.entries.find(e => e.id === 'dy-' + today).mood === 'great' && !('mood' in g11.diary.entries.find(e => e.id === 'dy-' + d3)), 'Gist에 기분 올라감 (안 고른 일기는 mood 없음)');
+  ok(g11.version === 5 && Object.keys(g11).sort().join(',') === 'app,days,deleted,diary,items,talk,updatedAt,version', 'Gist: version 5·최상위 키 그대로');
+  ok(T.mergeDiary({ entries: [{ id: 'x', date: '2026-12-01', text: 't', updatedAt: 9, mood: 'sad' }] }, { entries: [{ id: 'x', date: '2026-12-01', text: 't', updatedAt: 1, mood: 'good' }] }).entries[0].mood === 'sad', '합치기: 기분은 나중에 고친 쪽');
+  ok(T.dyMood({}) === null && T.dyMood({ mood: 'weird' }) === null && T.dyMood(null) === null && T.dyMood({ mood: 'good' }).ko === '좋음', 'dyMood: 없거나 모르는 값은 null');
+  // 아카이브: 1줄 요약이 맨 위, 그 아래 기분·날짜·제목
+  click({ tab: 'diary' });
+  let a11 = arcPart();
+  const r7 = (a11.match(new RegExp('data-id="dy-' + d7 + '"[\\s\\S]*?</li>')) || [''])[0];
+  ok(r7.indexOf('aria-expanded="false"><span class="dysum">I was so tired after the trip.</span><span class="dyarct"><span class="dymood" title="Calm">😌 평온</span> <b>' + d7 + '</b>') >= 0, '아카이브: 1줄 요약 → 기분(이모지+이름) → 날짜 순서');
+  const rt = (a11.match(new RegExp('data-id="dy-' + today + '"[\\s\\S]*?</li>')) || [''])[0];
+  ok(rt.indexOf('<span class="dymood" title="Great">😄 최고</span>') > rt.indexOf('<span class="dysum">') && rt.indexOf('<span class="dysum">') >= 0, '첨삭 받은 일기도 요약 다음에 기분 표시');
+  const ry = (a11.match(new RegExp('data-id="dy-' + yest + '"[\\s\\S]*?</li>')) || [''])[0];
+  ok(/aria-expanded="false"><span class="dysum">Report mistake — past tense practice <i>· 요약<\/i><\/span><span class="dyarct"><b>/.test(ry) && !/dymood/.test(ry), 'Jenny 요약도 맨 위, 기분 없는 일기는 기분 표시 없음');
+  T.diary().entries.push({ id: 'dy-2026-09-01', date: '2026-09-01', text: 'Weird mood day.', mood: 'weird', createdAt: 1, updatedAt: 1 });
+  click({ tab: 'diary' }); click({ act: 'dymore' });
+  const rw11 = (arcPart().match(/data-id="dy-2026-09-01"[\s\S]*?<\/li>/) || [''])[0];
+  ok(rw11.indexOf('Weird mood day.') >= 0 && !/dymood|undefined/.test(rw11), '모르는 기분 값이 든 일기도 깨지지 않고 기분만 안 보임');
+  T.diary().entries.pop();
+  ok(srch('평온').join(',') === d7 && srch('CALM').join(',') === d7 && srch('최고').join(',') === today, '기분 이름(한국어·영어)으로 검색');
+  srch('');
+  click({ act: 'dyfold', v: 'hist' });
+  ok(/<p class="tsum">최근: I go to office early and drinked coffee\. 😄 · /.test(els.app.innerHTML), '접힌 아카이브 요약도 1줄 요약이 먼저, 기분 이모지, 날짜는 뒤');
+  click({ act: 'dyfold', v: 'hist' });
 
   console.log('\n결과: PASS ' + passes + ' / FAIL ' + fails);
   process.exit(fails ? 1 : 0);
