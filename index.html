@@ -273,9 +273,83 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .stat b{font-size:20px;font-weight:800}
 .stat span{font-size:12px;font-weight:600;margin-top:2px}
 div.stat{background:#ffedd5;color:#c2410c;border:2px solid #fdba74}
+/* 회화 탭 (움직이는 효과 없음) */
+.ttopic{margin:0;font-size:16px}
+.ttopic b{color:var(--title);font-size:18px}
+.tscene{margin:8px 0 0;padding:10px 12px;background:var(--cream);border-radius:10px}
+.ttasks{margin:8px 0 0;padding-left:22px}
+.ttasks li{margin:2px 0}
+.tprep{list-style:none;margin:0 0 10px;padding:0}
+.tprep li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.tprep .vtext{flex:1;min-width:0}
+#talkIn{min-height:120px;line-height:1.5}
+.tlist{list-style:none;margin:0;padding:0}
+.tentry{padding:10px 0;border-bottom:1px solid var(--line)}
+.tentry:last-child{border-bottom:0}
+.tentry .meta{margin:0;font-size:12px;color:var(--sub)}
+.ttext{margin:4px 0 0;white-space:pre-wrap}
+.tfb{margin-top:8px;padding:8px 12px;border-radius:10px;background:#e6f4fc;color:#173a5a;font-size:14px}
+.tfb p{margin:4px 0 0;white-space:pre-wrap}
+.tfb.empty-fb{background:#f3f4f6;color:var(--sub)}
+.tstreak{margin:0 0 8px}
+.tcalhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.tcalhead span{font-weight:700;color:var(--navy)}
+.tcal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.tday{display:flex;align-items:center;justify-content:center;min-height:34px;border-radius:8px;background:#f3f6f9;font-size:13px;color:var(--sub)}
+.tday.dow{background:none;min-height:20px;font-size:11px;font-weight:700}
+.tday.blank{background:none}
+.tday.on{position:relative;background:#fff7f5;color:var(--sub)}
+/* 출석 도장: 기울어진 빨간 동그라미 (고정, 움직이지 않음) */
+.tday .tdn{position:absolute;top:1px;left:4px;font-size:10px;line-height:1}
+.stamp{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:2px solid #dc2626;border-radius:50%;
+  color:#dc2626;font-size:10px;font-weight:800;letter-spacing:-.5px;transform:rotate(-12deg);background:rgba(255,255,255,.6)}
+/* 연속 출석 불꽃 (고정 아이콘, 흔들림 없음) */
+.tflame{display:flex;align-items:center;gap:12px;margin:0 0 8px;padding:10px 12px;border-radius:12px;background:#f3f4f6}
+.tflame.on{background:#ffedd5}
+.tfi{font-size:34px;line-height:1}
+.tflame:not(.on) .tfi{filter:grayscale(1);opacity:.5}
+.tfn{font-size:20px;color:#c2410c}
+.tflame:not(.on) .tfn{color:var(--sub)}
+/* 제니 선생님 */
+.tteacher{display:flex;gap:12px;align-items:flex-start;margin:4px 0 10px;padding:10px 12px;border-radius:12px;background:#fdf2f8;border:2px solid #fbcfe8}
+.tavatar{font-size:36px;line-height:1}
+.tteach-t{flex:1;min-width:0}
+.tname{margin:0}
+.tname b{color:#be185d}
+.tsay{margin:4px 0 0;color:#4a2040}
+.tlabel{margin:10px 0 4px;font-size:13px;font-weight:700;color:var(--navy)}
+.tseg button{flex:0 1 auto}
+.tgoal{margin:10px 0 0;font-size:14px}
+.ttimer{display:flex;align-items:center;gap:10px;margin-top:6px}
+.ttimer span{font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
+.tfbline{margin:4px 0 0;white-space:pre-wrap}
+.tfbbtns{margin-top:6px}
+.tcor{margin:4px 0 0;white-space:pre-wrap;color:#14532d}
+.tmine{margin:0;color:var(--sub);white-space:pre-wrap}
+.tcorrow{display:flex;align-items:center;gap:8px}
+.tcorrow .tcor{flex:1;min-width:0}
+.trevrow{display:flex;align-items:center;gap:10px;margin-top:6px}
+.tsdots{display:flex;gap:4px}
+.tsdot{width:12px;height:12px;border-radius:50%;background:#e5e7eb}
+.tsdot.on{background:var(--ok)}
+.lvhead{margin:0;font-size:17px;color:var(--navy)}
+.lvcard .meta{margin:2px 0 8px;font-size:12px;color:var(--sub)}
+.lvscores{list-style:none;margin:0;padding:0}
+.lvscores li{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}
+.lvname{flex:1;min-width:0}
+.lvpips{display:flex;gap:3px}
+.lvpip{width:14px;height:10px;border-radius:3px;background:#e5e7eb}
+.lvpip.on{background:var(--navy)}
+.lvnum{min-width:30px;text-align:right}
+.lvh4{margin:12px 0 4px;font-size:14px}
+.lvhist{list-style:none;margin:0;padding:0;font-size:13px;color:var(--sub)}
+.lvhist li{padding:4px 0;overflow-wrap:anywhere}
+.lvhist li.cur{color:var(--text);font-weight:700}
+.tday.today{outline:2px solid var(--red);outline-offset:-2px}
+.tday.future{background:#fafbfc;color:#c5cbd3}
 /* 긴 영어 문장·URL이 화면 밖으로 나가지 않게 */
 main{overflow-wrap:break-word}
-.answer,.wrongrow,.topex,.ex2,.tip,.memo,.msg,.hint,.sumbox,.mcard,.vtext,.prq,.prlive,.prshow,.en,.ko{overflow-wrap:anywhere}
+.answer,.wrongrow,.topex,.ex2,.tip,.memo,.msg,.hint,.sumbox,.mcard,.vtext,.prq,.prlive,.prshow,.en,.ko,.ttext,.tfb,.tscene,.tcor,.tfbline,.tmine,.tsay{overflow-wrap:anywhere}
 /* 손가락으로 누르는 화면: 버튼을 누르기 쉽게 (최소 높이 약 40px) */
 @media (pointer:coarse){
   .seg button,.seg.mini button{min-height:40px}
@@ -287,6 +361,13 @@ main{overflow-wrap:break-word}
 /* 폰 화면 (맨 뒤에 둬야 위 규칙보다 우선 적용됨) */
 @media (max-width:420px){
   .card{padding:14px}
+  .tabs{gap:5px;padding-left:6px;padding-right:6px}
+  .tabs button{padding:10px 0;font-size:14px;white-space:nowrap}
+  .tday{min-height:30px;font-size:12px}
+  .stamp{width:24px;height:24px;font-size:9px}
+  .tday .tdn{font-size:9px;left:2px}
+  .tseg button{padding:7px 9px;font-size:13px}
+  .tavatar{font-size:30px}
   .btnrow{gap:8px}
   .btnrow button{flex:1 1 auto;padding:8px 5px;font-size:13px;white-space:normal}
   .goal{white-space:normal;font-size:13px}
@@ -306,12 +387,13 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>업무 영어</h1><span class="ver">v23</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>업무 영어</h1><span class="ver">v24</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
   <button data-tab="practice">연습</button>
   <button data-tab="list">단어장</button>
+  <button data-tab="talk">회화</button>
   <button data-tab="add">추가</button>
   <button data-tab="settings">설정</button>
 </nav>
@@ -1475,8 +1557,12 @@ main{overflow-wrap:break-word}
     if (!r.ok) throw { sync: r.status === 401 ? 'token' : (r.status === 403 || r.status === 404) ? 'perm' : 'other', status: r.status };
     return data;
   }
-  function remoteDoc(items, del, days) {
-    return JSON.stringify({ app: 'biz-english', version: 5, updatedAt: new Date().toISOString(), items: items, deleted: del, days: days || ACT });
+  // talk(회화)는 선택 필드: 내용이 있을 때만 넣음 (version은 5 그대로. 예전 기기는 talk를 모르고 지나감)
+  function remoteDoc(items, del, days, talk) {
+    var doc = { app: 'biz-english', version: 5, updatedAt: new Date().toISOString(), items: items, deleted: del, days: days || ACT };
+    var t = talk || TALK;
+    if (talkHasData(t)) doc.talk = t;
+    return JSON.stringify(doc);
   }
   // 내 계정의 Gist 중에서 이 앱 파일이 든 것을 찾고, 없으면 새로 만듦 (두 번째 기기부터는 자동으로 찾아짐)
   async function findOrCreateGist() {
@@ -1505,7 +1591,7 @@ main{overflow-wrap:break-word}
     }
     var d;
     try { d = JSON.parse(text || '{}'); } catch (e) { throw { sync: 'parse' }; }
-    return { items: Array.isArray(d.items) ? d.items : [], deleted: d.deleted && typeof d.deleted === 'object' ? d.deleted : {}, days: d.days && typeof d.days === 'object' ? d.days : {} };
+    return { items: Array.isArray(d.items) ? d.items : [], deleted: d.deleted && typeof d.deleted === 'object' ? d.deleted : {}, days: d.days && typeof d.days === 'object' ? d.days : {}, talk: d.talk && typeof d.talk === 'object' ? d.talk : null };
   }
   // 두 기기의 데이터를 항목별로 합치기
   function mergeData(li, ld, ri, rd) {
@@ -1555,14 +1641,15 @@ main{overflow-wrap:break-word}
       var m = mergeData(S.items, deleted, remote.items, remote.deleted);
       var mSig = sig(m.items, m.deleted);
       var mDays = mergeDays(ACT, remote.days), dSig = canonDays(mDays); // 연속 학습일 기록도 합침
-      if (mSig !== sig(S.items, deleted) || dSig !== canonDays(ACT)) { // 다른 기기에서 바뀐 게 들어옴
-        S.items = m.items; deleted = m.deleted; ACT = mDays;
-        store(LS_ITEMS, S.items); store(LS_DELETED, deleted); store(LS_DAYS, ACT);
+      var mTalk = mergeTalk(TALK, remote.talk), tSig = talkSig(mTalk); // 회화 문장·Jenny 피드백·출석도 합침
+      if (mSig !== sig(S.items, deleted) || dSig !== canonDays(ACT) || tSig !== talkSig(TALK)) { // 다른 기기에서 바뀐 게 들어옴
+        S.items = m.items; deleted = m.deleted; ACT = mDays; TALK = mTalk;
+        store(LS_ITEMS, S.items); store(LS_DELETED, deleted); store(LS_DAYS, ACT); store(LS_TALK, TALK);
         refreshAfterSync();
       }
-      if (mSig !== sig(remote.items, remote.deleted) || dSig !== canonDays(remote.days)) { // 이 기기에서 바뀐 게 있으면 올림
+      if (mSig !== sig(remote.items, remote.deleted) || dSig !== canonDays(remote.days) || tSig !== talkSig(remote.talk)) { // 이 기기에서 바뀐 게 있으면 올림
         var files = {};
-        files[GIST_FILE] = { content: remoteDoc(m.items, m.deleted, mDays) };
+        files[GIST_FILE] = { content: remoteDoc(m.items, m.deleted, mDays, mTalk) };
         await gh('PATCH', '/gists/' + SY.gistId, { files: files }, leaving);
       }
       SY.last = Date.now();
@@ -1586,6 +1673,7 @@ main{overflow-wrap:break-word}
   function refreshAfterSync() {
     if (S.tab === 'list' && !S.edit && !S.editId) renderListBody();
     else if (S.tab === 'practice' && S.pr && !S.pr.input && !S.pr.checked) render(); // 치는 중이면 건드리지 않음
+    else if (S.tab === 'talk' && !(document.activeElement && document.activeElement.id === 'talkIn')) render(); // 새 피드백 보이기 (쓰는 중이면 그대로)
   }
   // 앱을 닫거나 다른 앱으로 갈 때 남은 걸 올리고, 돌아오면 새로 받음
   if (typeof document.addEventListener === 'function') {
@@ -1607,6 +1695,7 @@ main{overflow-wrap:break-word}
     if (S.tab === 'add') html = viewAdd();
     else if (S.tab === 'list') html = viewList();
     else if (S.tab === 'settings') html = viewSettings();
+    else if (S.tab === 'talk') html = viewTalk();
     else html = viewPractice();
     $app.innerHTML = html;
     var tabs = document.querySelectorAll('.tabs button');
@@ -1957,7 +2046,7 @@ main{overflow-wrap:break-word}
       '<label class="f chk"><input type="checkbox" data-set="freezeOn"' + (S.settings.freezeOn === false ? '' : ' checked') + '> 쉬는 날 허용 (주 1회 하루 빠져도 연속 기록 유지)</label>' +
       '</section>' + viewMaskSettings() + viewSyncSettings() + viewGemSettings() +
       '<section class="card"><h3>백업</h3>' +
-      '<p class="hint" style="margin-top:0">내보내기를 누르면 단어장 전체(' + S.items.length + '개)와 연습 기록이 JSON 파일로 내려받아져. 기기 연동을 안 쓸 때는 이 파일을 다른 기기에서 가져오면 옮겨져. 원래 회사 단어장 백업 파일도 가져올 수 있어.</p>' +
+      '<p class="hint" style="margin-top:0">내보내기를 누르면 단어장 전체(' + S.items.length + '개)와 연습 기록, 회화 문장·피드백·출석이 JSON 파일로 내려받아져. 기기 연동을 안 쓸 때는 이 파일을 다른 기기에서 가져오면 옮겨져. 원래 회사 단어장 백업 파일도 가져올 수 있어.</p>' +
       '<p class="hint">가져오기는 파일 모양을 먼저 확인하고, 몇 개를 더할지 물어본 뒤에만 넣어. 지금 있는 항목은 고치거나 지우지 않아. GitHub 토큰·Gemini 키는 파일에 들어가지 않아.</p>' +
       '<p class="hint">마지막 내보내기: ' + (S.settings.lastExport ? esc(S.settings.lastExport) : '아직 없음') + '</p>' +
       '<div class="row"><button data-act="export">⬇ 내보내기 (JSON)</button>' +
@@ -2285,6 +2374,504 @@ main{overflow-wrap:break-word}
   }
 
   // =====================================================================
+  // ===== 회화 (Daniel) =====
+  // 오늘의 상황(날짜로 돌아감) · 예습 표현 · 내 문장 쓰기 · Jenny 피드백 보기 · 출석
+  // 이 기기 저장: be_talk_v1 = { entries: [...], att: { 'YYYY-MM-DD': 그날 저장한 문장 수 }, levels: [레벨 테스트 결과] }
+  //   entry = { id, date, topic, text, createdAt, updatedAt, feedback?, feedbackAt?,
+  //             cat?, level?, mins?, corrected?, said?, fbHidden? }  (? = 선택 필드, 예전 기기는 모르고 그대로 둠)
+  //   feedback·feedbackAt·corrected(고친 문장)는 Jenny(제니 선생님)가 Gist에 적는 칸. 앱은 읽기만 하고 고치지 않음
+  //   said = 고친 문장을 따라 말한 횟수(3이면 복습 목록에서 빠짐), fbHidden = 최근 피드백 목록에서 지움
+  // Gist에는 선택 필드 talk로 올라감 (레벨 테스트 첫 기록이 있어서 처음부터 올라감)
+  // =====================================================================
+  var LS_TALK = 'be_talk_v1', LS_TALKDRAFT = 'be_talk_draft';
+  var TALK_TOPICS = [
+    { id: 'meeting', ko: '회의', en: 'Meeting', scene: '주간 생산 회의에서 지난주 납기 지연 원인을 공유하고 다음 할 일을 정해.',
+      tasks: ['회의를 시작하며 오늘 안건을 소개해 봐.', '다른 사람 의견에 정중하게 반대해 봐.', '회의를 마치며 할 일과 담당자를 정리해 봐.'],
+      starters: ["Let's get started.", 'I see your point, but…', 'To wrap up, …'] },
+    { id: 'negotiation', ko: '협상', en: 'Negotiation', scene: '공급사가 원자재 단가를 8% 올리겠다고 해. 인상 폭을 줄이도록 협상해.',
+      tasks: ['우리 입장(가격 유지)을 이유와 함께 말해 봐.', '조건을 붙여 제안해 봐 (물량을 늘리면 …).', '바로 결정하지 않고 내부 확인 뒤 답하겠다고 해 봐.'],
+      starters: ["We'd like to propose…", 'If you could…, we would be able to…', 'Let me check internally and get back to you.'] },
+    { id: 'report', ko: '보고', en: 'Reporting', scene: '한국 본사에 이번 달 법인 실적을 짧게 보고해.',
+      tasks: ['핵심 결과를 한 문장으로 말해 봐.', '목표와 차이가 난 이유를 설명해 봐.', '다음 달 계획을 말해 봐.'],
+      starters: ['In summary, …', 'This was mainly due to…', 'Going forward, we plan to…'] },
+    { id: 'email', ko: '이메일', en: 'Email', scene: '고객에게 출하가 1주일 늦어진다고 알리는 메일을 써.',
+      tasks: ['메일 첫 문장으로 용건을 밝혀 봐.', '사과하고 늦어진 이유를 짧게 써 봐.', '새 일정을 알리고 정중하게 마무리해 봐.'],
+      starters: ["I'm writing to let you know that…", 'We apologize for any inconvenience.', 'Please let me know if you have any questions.'] },
+    { id: 'presentation', ko: '발표', en: 'Presentation', scene: '경영진 앞에서 새 생산 라인 투자안을 발표해.',
+      tasks: ['발표 목적을 소개하며 시작해 봐.', '그래프 한 장을 설명해 봐.', '질문을 받으며 마무리해 봐.'],
+      starters: ["Today I'd like to walk you through…", 'As you can see on this slide, …', "I'm happy to take any questions."] },
+    { id: 'call', ko: '전화회의', en: 'Conference call', scene: '한국 본사·독일·미국이 함께하는 화상회의야. 연결이 자꾸 끊겨.',
+      tasks: ['소리가 끊긴다고 말해 봐.', '다른 사람 말 중간에 정중하게 끼어들어 봐.', '못 들은 부분을 다시 말해 달라고 해 봐.'],
+      starters: ["Sorry, you're breaking up.", 'Can I just add something here?', 'Could you repeat the last part, please?'] },
+    { id: 'schedule', ko: '일정 조율', en: 'Scheduling', scene: '고객사 품질 감사(audit) 날짜를 서로 맞춰.',
+      tasks: ['가능한 날짜와 시간을 제안해 봐.', '그 시간이 안 된다고 하고 다른 시간을 물어봐.', '정한 일정을 다시 확인해 봐.'],
+      starters: ['Would Tuesday at 10 work for you?', 'Unfortunately, I have a conflict then.', 'Just to confirm, …'] },
+    { id: 'issue', ko: '문제 해결', en: 'Problem solving', scene: '고객이 불량품을 받았다고 항의했어. 대응 방향을 설명해.',
+      tasks: ['알려 줘서 고맙다고 하며 문제를 확인해 봐.', '원인을 어떻게 조사할지 말해 봐.', '다시 일어나지 않게 할 방법을 말해 봐.'],
+      starters: ['Thank you for bringing this to our attention.', 'We are currently looking into…', 'To prevent this from happening again, …'] }
+  ];
+  // 주제 묶음 5개. 비즈니스 = 위 TALK_TOPICS (예전 기록의 topic id 그대로)
+  var TALK_CATS = [
+    { id: 'daily', ko: '일상 대화', icon: '☕', topics: [
+      { id: 'd-weekend', ko: '주말 이야기', en: 'Weekend', scene: '월요일 아침, 동료가 주말에 뭐 했는지 물어봐.',
+        tasks: ['주말에 한 일을 말해 봐.', '그때 기분이나 느낌을 덧붙여 봐.', '동료에게 주말을 어떻게 보냈는지 되물어 봐.'],
+        starters: ['I had a pretty relaxing weekend.', 'It was fun because…', 'How about you? Did you do anything special?'] },
+      { id: 'd-hobby', ko: '취미', en: 'Hobbies', scene: '점심시간에 동료와 취미 이야기를 해.',
+        tasks: ['요즘 즐기는 취미를 소개해 봐.', '언제, 얼마나 자주 하는지 말해 봐.', '상대에게 같이 해 보자고 권해 봐.'],
+        starters: ["These days I'm really into…", 'I usually do it about twice a week.', "Why don't you join me sometime?"] },
+      { id: 'd-food', ko: '음식·식당', en: 'Food', scene: '동료와 회사 근처 새 식당에 갈지 이야기해.',
+        tasks: ['좋아하는 음식을 말해 봐.', '식당을 추천하고 이유를 말해 봐.', '약속 시간을 정해 봐.'],
+        starters: ["I'm a big fan of…", "You should try it. It's really good.", 'How about lunch on Thursday?'] },
+      { id: 'd-catchup', ko: '근황', en: 'Catching up', scene: '오랜만에 만난 친구와 근황을 주고받아.',
+        tasks: ['요즘 어떻게 지내는지 말해 봐.', '가족 소식을 하나 전해 봐.', '다음에 또 만나자고 하며 마무리해 봐.'],
+        starters: ["It's been a while! I've been…", 'My family is doing well.', "Let's catch up again soon."] }
+    ] },
+    { id: 'business', ko: '비즈니스', icon: '💼', topics: TALK_TOPICS },
+    { id: 'travel', ko: '해외여행', icon: '✈', topics: [
+      { id: 't-airport', ko: '공항 체크인', en: 'Airport', scene: '출장 가는 길, 공항 카운터에서 체크인을 해.',
+        tasks: ['창가 자리를 부탁해 봐.', '짐 무게가 넘었을 때 어떻게 하면 되는지 물어봐.', '탑승구와 탑승 시간을 확인해 봐.'],
+        starters: ['Could I have a window seat, please?', 'What are my options if my bag is overweight?', 'Which gate do I board from?'] },
+      { id: 't-hotel', ko: '호텔', en: 'Hotel', scene: '호텔에 도착했는데 예약한 방과 다른 방을 받았어.',
+        tasks: ['예약 내용을 말하며 체크인해 봐.', '방이 예약과 다르다고 정중하게 말해 봐.', '조식 시간과 와이파이를 물어봐.'],
+        starters: ['I have a reservation under the name…', 'I think there might be a mistake with my room.', 'What time is breakfast served?'] },
+      { id: 't-direction', ko: '길 묻기', en: 'Directions', scene: '처음 가 본 도시에서 미술관 가는 길을 찾고 있어.',
+        tasks: ['길을 물어봐.', '걸어서 갈 수 있는지, 얼마나 걸리는지 물어봐.', '고맙다고 하며 들은 길을 다시 확인해 봐.'],
+        starters: ['Excuse me, could you tell me how to get to…?', 'Is it within walking distance?', 'So I go straight and turn left, right?'] },
+      { id: 't-restaurant', ko: '식당 주문', en: 'Ordering food', scene: '현지 식당에서 처음 보는 메뉴를 주문해.',
+        tasks: ['추천 메뉴를 물어봐.', '못 먹는 재료(알레르기)를 말해 봐.', '계산을 따로 해 달라고 해 봐.'],
+        starters: ['What would you recommend?', "I'm allergic to nuts, so…", 'Could we have separate checks, please?'] }
+    ] },
+    { id: 'interview', ko: '면접·발표', icon: '🎤', topics: [
+      { id: 'i-intro', ko: '자기소개', en: 'Self-introduction', scene: '외국계 회사 면접에서 자기소개를 해.',
+        tasks: ['지금 하는 일을 한두 문장으로 소개해 봐.', '가장 자랑할 만한 성과를 말해 봐.', '이 자리에 지원한 이유를 말해 봐.'],
+        starters: ['I currently work as…', 'One of my key achievements was…', "I'm interested in this role because…"] },
+      { id: 'i-strength', ko: '강점·약점', en: 'Strengths', scene: '면접관이 강점과 약점을 물어봐.',
+        tasks: ['강점을 예와 함께 말해 봐.', '약점을 솔직하게 말해 봐.', '약점을 고치려고 하는 노력을 말해 봐.'],
+        starters: ['My greatest strength is…', 'To be honest, I sometimes…', "To work on this, I've been…"] },
+      { id: 'i-pitch', ko: '짧은 발표', en: 'Short pitch', scene: '팀 앞에서 새 아이디어를 3분 동안 발표해.',
+        tasks: ['아이디어를 한 문장으로 소개해 봐.', '왜 필요한지 근거를 말해 봐.', '다음 단계를 제안하며 마무리해 봐.'],
+        starters: ["I'd like to share an idea about…", 'The main reason is that…', 'As a next step, I suggest…'] },
+      { id: 'i-qa', ko: '질문 받기', en: 'Q&A', scene: '발표가 끝나고 예상하지 못한 질문을 받았어.',
+        tasks: ['좋은 질문이라고 하며 생각할 시간을 벌어 봐.', '아는 만큼 답해 봐.', '모르는 부분은 나중에 알려 주겠다고 해 봐.'],
+        starters: ["That's a great question.", 'Based on what we know so far, …', "I'll look into that and get back to you."] }
+    ] },
+    { id: 'news', ko: '뉴스·시사', icon: '📰', topics: [
+      { id: 'n-tech', ko: '기술', en: 'Technology', scene: 'AI가 일하는 방식을 어떻게 바꾸는지 기사로 읽었어.',
+        tasks: ['기사 내용을 한두 문장으로 요약해 봐.', '네 생각(찬성·반대)을 말해 봐.', '네 일에 어떤 영향이 있을지 말해 봐.'],
+        starters: ['I read an article about…', 'Personally, I think…', 'In my field, this could mean…'] },
+      { id: 'n-economy', ko: '경제', en: 'Economy', scene: '물가와 금리 뉴스가 연일 나와.',
+        tasks: ['들은 경제 뉴스를 짧게 전해 봐.', '회사나 생활에 미칠 영향을 말해 봐.', '앞으로 어떻게 될지 예상해 봐.'],
+        starters: ['According to the news, …', 'This is likely to affect…', "I'm a bit concerned that…"] },
+      { id: 'n-env', ko: '환경', en: 'Environment', scene: '여러 나라가 탄소 배출 규제를 강화하고 있어.',
+        tasks: ['규제 내용을 짧게 설명해 봐.', '좋은 점과 어려운 점을 하나씩 말해 봐.', '개인이 할 수 있는 일을 제안해 봐.'],
+        starters: ['Many countries are introducing…', 'On the one hand, … On the other hand, …', 'I think individuals can…'] },
+      { id: 'n-culture', ko: '문화·스포츠', en: 'Culture & sports', scene: '큰 국제 스포츠 대회가 곧 열려.',
+        tasks: ['대회 소식을 소개해 봐.', '관심 있는 경기나 선수를 말해 봐.', '동료에게 같이 볼지 물어봐.'],
+        starters: ['The tournament is coming up next month.', "I'm really looking forward to…", 'Do you want to watch it together?'] }
+    ] }
+  ];
+  // 난이도: 보여 줄 과제 수, 시작 표현 보여 줄지, 5분당 목표 문장 수
+  var TALK_LEVELS = [
+    { id: 'easy', ko: '쉬움', tasks: 1, starters: true, per5: 2 },
+    { id: 'normal', ko: '보통', tasks: 2, starters: true, per5: 3 },
+    { id: 'hard', ko: '어려움', tasks: 3, starters: false, per5: 4 }
+  ];
+  var TALK_MINS = [5, 7, 14, 21];
+  function talkCat(id) { return TALK_CATS.find(function (c) { return c.id === id; }) || TALK_CATS[1]; }
+  function talkLevel(id) { return TALK_LEVELS.find(function (l) { return l.id === id; }) || TALK_LEVELS[1]; }
+  function talkGoal(lv, mins) { return Math.max(1, Math.round(talkLevel(lv).per5 * mins / 5)); }
+  var TALK_EPOCH = '2026-01-05'; // 로테이션 기준일 (월요일). 이날이 각 묶음의 첫 주제
+  function talkTopicFor(d, cat) {
+    var list = talkCat(cat || 'business').topics, k = list.length, n = daysBetween(TALK_EPOCH, d);
+    return list[((n % k) + k) % k];
+  }
+  function talkTopicById(id) {
+    for (var i = 0; i < TALK_CATS.length; i++) { var t = TALK_CATS[i].topics.find(function (x) { return x.id === id; }); if (t) return t; }
+    return null;
+  }
+  function talkCatOfTopic(id) { return TALK_CATS.find(function (c) { return c.topics.some(function (x) { return x.id === id; }); }) || null; }
+  // 고른 주제 묶음·난이도·시간은 이 기기에만 저장 (Gist로 보내지 않음)
+  var LS_TALKPREF = 'be_talk_pref';
+  function loadTalkPref() {
+    return loadTalkPrefFrom(load(LS_TALKPREF, null) || {});
+  }
+  function isDay(d) { return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d); }
+  // 다른 기기·Gist에서 온 talk도 같은 모양으로 (모르는 키는 지우지 않고 그대로 둠)
+  function cleanTalk(t) {
+    t = t && typeof t === 'object' ? t : {};
+    var entries = Array.isArray(t.entries) ? t.entries.filter(function (e) { return e && typeof e === 'object' && typeof e.id === 'string' && e.id; }) : [];
+    var att = {};
+    if (t.att && typeof t.att === 'object') Object.keys(t.att).forEach(function (d) { if (isDay(d) && +t.att[d] > 0) att[d] = +t.att[d]; });
+    var levels = Array.isArray(t.levels) ? t.levels.filter(function (l) { return l && typeof l === 'object' && typeof l.id === 'string' && l.id; }) : [];
+    return { entries: entries, att: att, levels: levels };
+  }
+  // ----- 레벨 테스트 결과 (talk.levels, 선택 필드) -----
+  //   level = { id, date, course, stage(대화 N단계), cefr, scores: { range, accuracy, fluency, interaction, coherence } (각 0~4), note, createdAt, updatedAt }
+  //   Jenny가 Gist에 더하거나 고치는 칸. 앱은 읽기만 함 (처음 한 번 아래 첫 기록만 넣음)
+  var LEVEL_ITEMS = [['range', '낱말 폭'], ['accuracy', '정확성'], ['fluency', '이어 말하기'], ['interaction', '주고받기'], ['coherence', '연결']];
+  var LEVEL_SEED = { id: 'lv-2026-12-27', date: '2026-12-27', course: '성인 회화', stage: 4, cefr: 'B2',
+    scores: { range: 3, accuracy: 2, fluency: 3, interaction: 3, coherence: 3 },
+    note: '질문을 이해하면 이유와 경험을 여러 문장으로 이어 말했어요. 긴 문장에서 접속사·시제 실수가 잦아 정확성은 낮게 봤어요.',
+    createdAt: Date.UTC(2026, 11, 27), updatedAt: Date.UTC(2026, 11, 27) }; // 시각을 고정해서 기기마다 같은 기록이 됨 (id로 합쳐져 겹치지 않음)
+  var TALK = cleanTalk(load(LS_TALK, null));
+  if (!TALK.levels.length) { TALK.levels.push(JSON.parse(JSON.stringify(LEVEL_SEED))); store(LS_TALK, TALK); } // 기록이 하나도 없을 때만 첫 기록
+  var TALK_UI = { draft: lsGet(LS_TALKDRAFT, ''), msg: '', msgType: 'ok', month: 0, more: false, pref: loadTalkPref(),
+    open: {}, delArm: null, fbMore: false, tEnd: 0, tDone: false };
+  var talkTimer = null;
+  if (typeof TALK_UI.draft !== 'string') TALK_UI.draft = '';
+  function talkHasData(t) { return !!(t && (t.entries.length || Object.keys(t.att).length || (t.levels && t.levels.length))); }
+  function saveTalk() {
+    if (!store(LS_TALK, TALK)) alert('저장 공간이 부족해서 회화 문장을 저장하지 못했어. 백업을 먼저 해 줘.');
+    scheduleSync();
+  }
+  // 피드백 시각 (숫자 밀리초 또는 날짜 글자 둘 다 받음)
+  function fbTime(e) { var v = e && e.feedbackAt; if (typeof v === 'number') return v; var p = Date.parse(v || ''); return isFinite(p) ? p : 0; }
+  function hasFb(e) { return !!e && typeof e.feedback === 'string'; }
+  function hasFbAny(e) { return hasFb(e) || (!!e && typeof e.corrected === 'string'); }
+  function corrOf(e) { return e && typeof e.corrected === 'string' ? e.corrected.trim() : ''; }
+  // 두 기기(또는 이 기기와 Gist)의 talk 합치기
+  //  - 문장(text 등): 더 최근에 고친 쪽(updatedAt)이 이김
+  //  - 피드백: feedbackAt이 더 늦은 쪽. 같으면(둘 다 없으면) Gist 쪽 → 이 기기 쪽 (피드백은 Gist에서만 생기므로)
+  //  - 출석: 날짜별로 큰 수
+  function mergeTalk(l, r) {
+    l = cleanTalk(l); r = cleanTalk(r);
+    var map = {};
+    l.entries.forEach(function (e) { map[e.id] = e; });
+    r.entries.forEach(function (re) {
+      var le = map[re.id];
+      if (!le) { map[re.id] = re; return; }
+      var base = (re.updatedAt || 0) > (le.updatedAt || 0) ? re : le;
+      var lt = fbTime(le), rt = fbTime(re);
+      // 피드백과 고친 문장(corrected)은 같이 움직임
+      var src = lt !== rt ? (lt > rt ? le : re) : hasFbAny(re) ? re : hasFbAny(le) ? le : null;
+      var out = base;
+      var copy = function () { if (out === base) out = Object.assign({}, base); };
+      if (src && src !== base) {
+        copy();
+        if (typeof src.feedback === 'string') out.feedback = src.feedback; else delete out.feedback;
+        if (src.feedbackAt != null) out.feedbackAt = src.feedbackAt; else delete out.feedbackAt;
+        if (typeof src.corrected === 'string') out.corrected = src.corrected; else delete out.corrected;
+      }
+      // 따라 말한 횟수는 큰 쪽, 피드백 지우기는 한 기기에서만 해도 지움
+      var said = Math.max(num(le.said, 0), num(re.said, 0));
+      if (said > 0 && num(out.said, 0) !== said) { copy(); out.said = said; }
+      if ((le.fbHidden || re.fbHidden) && !out.fbHidden) { copy(); out.fbHidden = true; }
+      map[re.id] = out;
+    });
+    var att = {};
+    [l.att, r.att].forEach(function (a) { Object.keys(a).forEach(function (d) { att[d] = Math.max(att[d] || 0, a[d]); }); });
+    var entries = Object.keys(map).map(function (id) { return map[id]; })
+      .sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    // 레벨 기록: id별로 updatedAt이 늦은 쪽. 같으면 Gist 쪽 (Jenny가 Gist에서 고치므로)
+    var lv = {};
+    l.levels.forEach(function (x) { lv[x.id] = x; });
+    r.levels.forEach(function (x) { var o = lv[x.id]; if (!o || num(x.updatedAt, 0) >= num(o.updatedAt, 0)) lv[x.id] = x; });
+    var levels = Object.keys(lv).map(function (id) { return lv[id]; }).sort(levelOrder);
+    return { entries: entries, att: att, levels: levels };
+  }
+  // 최근 기록 먼저 (날짜 → 만든 시각)
+  function levelOrder(a, b) {
+    var da = isDay(a.date) ? a.date : '', db = isDay(b.date) ? b.date : '';
+    return da !== db ? (da < db ? 1 : -1) : num(b.createdAt, 0) - num(a.createdAt, 0);
+  }
+  // 바뀐 게 있는지 비교용 지문 (키 순서·항목 순서와 상관없이)
+  function canonJSON(v) {
+    if (Array.isArray(v)) return '[' + v.map(canonJSON).join(',') + ']';
+    if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + canonJSON(v[k]); }).join(',') + '}';
+    return JSON.stringify(v === undefined ? null : v);
+  }
+  function talkSig(t) {
+    t = cleanTalk(t);
+    var byId = function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; };
+    return canonJSON({ e: t.entries.slice().sort(byId), a: t.att, l: t.levels.slice().sort(byId) });
+  }
+  // 출석: 회화 문장을 저장한 날. 오늘 아직 안 했으면 어제까지 이어진 날 수
+  function talkStreak() {
+    var n = 0, i = TALK.att[dayStr()] ? 0 : 1;
+    for (; i < 800; i++) { if (TALK.att[dayStr(-i)]) n++; else break; }
+    return n;
+  }
+  // 가장 길게 이어진 출석 일수
+  function talkBest() {
+    var days = Object.keys(TALK.att).filter(function (d) { return TALK.att[d] > 0; }).sort(), best = 0, run = 0, prev = '';
+    days.forEach(function (d) { run = prev && daysBetween(prev, d) === 1 ? run + 1 : 1; prev = d; if (run > best) best = run; });
+    return best;
+  }
+  // 예습 표현: 오늘 복습할 것(곧 잊을 것 먼저) + 오늘 배울 새 항목. 둘 다 없으면 최근에 본·넣은 항목
+  function talkPrep() {
+    resetDaily();
+    var due = dueItems().sort(function (a, b) { return queueRank(a) - queueRank(b); }).slice(0, 5);
+    var left = Math.max(0, newLimit() - (S.settings.newDone || 0));
+    var news = newOrder(S.items.filter(isNewItem)).slice(0, Math.min(left, 8 - due.length));
+    if (due.length || news.length) {
+      return { kind: 'today', dueN: dueItems().length, list: due.map(function (it) { return { it: it, tag: 'due' }; }).concat(news.map(function (it) { return { it: it, tag: 'new' }; })) };
+    }
+    var at = function (it) { return Math.max(it.lastSeen || 0, it.createdAt || 0); };
+    var recent = S.items.slice().sort(function (a, b) { return at(b) - at(a); }).slice(0, 6);
+    return { kind: 'recent', dueN: 0, list: recent.map(function (it) { return { it: it, tag: '' }; }) };
+  }
+  function talkPrepHTML() {
+    var p = talkPrep();
+    var h = '<section class="card"><h3>📚 예습 표현</h3>';
+    if (!p.list.length) return h + '<p class="hint" style="margin:0">단어장이 비어 있어. 추가 탭에서 표현을 넣으면 여기에 나와.</p></section>';
+    h += '<p class="hint" style="margin:0 0 6px">' + (p.kind === 'today'
+      ? '오늘 연습에 나올 표현이야. 문장을 쓸 때 하나라도 넣어 봐.'
+      : '오늘 복습·새 항목은 다 했어. 최근에 본 표현이야.') + '</p><ul class="tprep">';
+    p.list.forEach(function (x) {
+      var it = x.it;
+      h += '<li><div class="vtext"><b class="vw">' + esc(it.en) + '</b> — ' + esc(meaning(it)) +
+        (x.tag === 'due' ? ' <span class="duetag">복습</span>' : x.tag === 'new' ? ' <span class="duetag new">새</span>' : '') + '</div>' + spkBtn(it.en) + '</li>';
+    });
+    h += '</ul>';
+    if (p.kind === 'today') h += '<button class="small" data-act="talkpr">연습 탭에서 오늘 공부하기' + (p.dueN ? ' (복습 ' + p.dueN + ')' : '') + ' ▶</button>';
+    return h + '</section>';
+  }
+  // 이번 달(또는 TALK_UI.month만큼 앞뒤) 출석 달력. 월요일 시작
+  function talkCalHTML() {
+    var now = new Date(), base = new Date(now.getFullYear(), now.getMonth() + TALK_UI.month, 1);
+    var y = base.getFullYear(), m = base.getMonth(), days = new Date(y, m + 1, 0).getDate(), lead = (base.getDay() + 6) % 7;
+    var today = dayStr(), cnt = 0, cells = '';
+    for (var i = 0; i < lead; i++) cells += '<span class="tday blank"></span>';
+    for (var d = 1; d <= days; d++) {
+      var ds = y + '-' + pad(m + 1) + '-' + pad(d), on = !!TALK.att[ds];
+      if (on) cnt++;
+      // 출석한 날은 도장(움직이지 않음)
+      cells += '<span class="tday' + (on ? ' on' : '') + (ds === today ? ' today' : '') + (ds > today ? ' future' : '') + '"' +
+        (on ? ' aria-label="' + (m + 1) + '월 ' + d + '일 출석"' : '') + '>' +
+        (on ? '<small class="tdn">' + d + '</small><span class="stamp" aria-hidden="true">출석</span>' : d) + '</span>';
+    }
+    var sn = talkStreak(), best = talkBest();
+    return '<section class="card"><h3>🗓 출석 도장</h3>' +
+      '<div class="tflame' + (TALK.att[today] ? ' on' : '') + '"><span class="tfi" aria-hidden="true">🔥</span>' +
+        '<span><b class="tfn">' + sn + '일 연속</b><br><span class="hint">' + (TALK.att[today] ? '오늘도 왔네요! ' : sn ? '오늘 한 문장이면 ' + (sn + 1) + '일째예요. ' : '오늘부터 시작해요. ') + '최고 ' + best + '일</span></span></div>' +
+      '<p class="tstreak"><b>' + (TALK.att[today] ? '✓ 오늘 출석' : '오늘 아직') + '</b> · ' + (m + 1) + '월 도장 ' + cnt + '개</p>' +
+      '<div class="tcalhead"><button class="small" data-act="talkmon" data-v="-1" aria-label="이전 달">◀</button>' +
+      '<span>' + y + '년 ' + (m + 1) + '월</span>' +
+      '<button class="small" data-act="talkmon" data-v="1" aria-label="다음 달"' + (TALK_UI.month >= 0 ? ' disabled' : '') + '>▶</button></div>' +
+      '<div class="tcal">' + ['월', '화', '수', '목', '금', '토', '일'].map(function (n) { return '<span class="tday dow">' + n + '</span>'; }).join('') + cells + '</div>' +
+      '<p class="hint" style="margin:8px 0 0">문장을 하나 저장하면 그날 달력에 출석 도장이 찍혀.</p></section>';
+  }
+  // 문장 정보 한 줄: 날짜 · 묶음 · 주제 · 난이도 · 시간 (예전 기록은 있는 것만)
+  function talkMeta(e) {
+    var tp = talkTopicById(e.topic), cat = talkCatOfTopic(e.topic);
+    var lv = TALK_LEVELS.find(function (l) { return l.id === e.level; });
+    return [e.date || '', cat ? cat.ko : '', tp ? tp.ko : '', lv ? lv.ko : '', TALK_MINS.indexOf(+e.mins) >= 0 ? e.mins + '분' : ''].filter(Boolean).map(esc).join(' · ');
+  }
+  function talkEntryHTML(e) {
+    var fb = typeof e.feedback === 'string' ? e.feedback.trim() : '', ft = fbTime(e), cor = corrOf(e);
+    return '<li class="tentry"><p class="meta">' + talkMeta(e) + '</p>' +
+      '<p class="ttext">' + esc(e.text || '') + '</p>' +
+      (fb || cor ? '<div class="tfb"><b>💬 제니 선생님 피드백</b>' + (ft ? ' <span class="hint">' + esc(dayOf(ft)) + '</span>' : '') +
+          (fb ? '<p>' + esc(fb) + '</p>' : '') + (cor ? '<p class="tcor"><b>고친 문장</b> ' + esc(cor) + '</p>' : '') + '</div>'
+        : '<div class="tfb empty-fb">💬 아직 피드백 전이에요. 제니 선생님이 읽고 나면 여기에 피드백이 보여요.</div>') + '</li>';
+  }
+  // ----- 최근 피드백 (펼치면 고친 문장, 지우기는 이 목록에서만 숨김) -----
+  function talkFbList() {
+    return TALK.entries.filter(function (e) { return hasFbAny(e) && !e.fbHidden; })
+      .sort(function (a, b) { return (fbTime(b) - fbTime(a)) || ((b.createdAt || 0) - (a.createdAt || 0)); });
+  }
+  function talkFbHTML() {
+    var list = talkFbList(), shown = TALK_UI.fbMore ? list : list.slice(0, 5);
+    var h = '<section class="card"><h3>💬 최근 피드백</h3>';
+    if (!list.length) return h + '<p class="hint" style="margin:0">아직 받은 피드백이 없어요. 문장을 저장하면 제니 선생님이 읽고 피드백을 남겨 줘요.</p></section>';
+    h += '<ul class="tlist">';
+    shown.forEach(function (e) {
+      var fb = typeof e.feedback === 'string' ? e.feedback.trim() : '', cor = corrOf(e), open = !!TALK_UI.open[e.id], armed = TALK_UI.delArm === e.id;
+      h += '<li class="tentry tfbitem"><p class="meta">' + talkMeta(e) + '</p>' +
+        '<p class="tfbline">' + (fb ? esc(fb) : '고친 문장이 있어요.') + '</p>' +
+        '<div class="btnrow tfbbtns"><button class="small" data-act="talkfbopen" data-id="' + esc(e.id) + '" aria-expanded="' + open + '">' + (open ? '고친 문장 접기 ▴' : '고친 문장 보기 ▾') + '</button>' +
+        '<button class="small' + (armed ? ' danger' : '') + '" data-act="talkfbdel" data-id="' + esc(e.id) + '">' + (armed ? '한 번 더 누르면 지워져요' : '지우기') + '</button></div>';
+      if (open) {
+        h += '<div class="tfb"><p class="tmine"><b>내 문장</b> ' + esc(e.text || '') + '</p>' +
+          (cor ? '<div class="tcorrow"><p class="tcor"><b>고친 문장</b> ' + esc(cor) + '</p>' + spkBtn(cor) + '</div>'
+            : '<p class="hint" style="margin:4px 0 0">이 피드백에는 고친 문장이 따로 없어요.</p>') + '</div>';
+      }
+      h += '</li>';
+    });
+    h += '</ul>';
+    if (list.length > shown.length) h += '<button class="small" data-act="talkfbmore">더 보기 (' + (list.length - shown.length) + ')</button>';
+    return h + '<p class="hint" style="margin:8px 0 0">지우기는 이 목록에서만 빼요. 대화 기록에는 그대로 남아요.</p></section>';
+  }
+  // ----- 복습 문장: 고친 문장을 소리 내어 3번 따라 말하면 목록에서 빠짐 -----
+  var TALK_SAY_N = 3;
+  function talkReviewList() {
+    return TALK.entries.filter(function (e) { return corrOf(e) && num(e.said, 0) < TALK_SAY_N; })
+      .sort(function (a, b) { return (fbTime(b) - fbTime(a)) || ((b.createdAt || 0) - (a.createdAt || 0)); });
+  }
+  function talkReviewHTML() {
+    var list = talkReviewList();
+    var h = '<section class="card"><h3>🔁 복습 문장</h3><p class="hint" style="margin:0 0 6px">고친 문장을 듣고 소리 내어 따라 말해 봐요. ' + TALK_SAY_N + '번 말하면 목록에서 빠져요.</p>';
+    if (!list.length) return h + '<p class="hint" style="margin:0">지금 복습할 문장이 없어요.</p>' + talkMsgHTML('review') + '</section>';
+    h += '<ul class="tlist">';
+    list.forEach(function (e) {
+      var n = num(e.said, 0), cor = corrOf(e), dots = '';
+      for (var i = 0; i < TALK_SAY_N; i++) dots += '<span class="tsdot' + (i < n ? ' on' : '') + '"></span>';
+      h += '<li class="tentry"><div class="tcorrow"><p class="tcor">' + esc(cor) + '</p>' + spkBtn(cor) + '</div>' +
+        '<div class="trevrow"><span class="tsdots" aria-hidden="true">' + dots + '</span>' +
+        '<button class="small" data-act="talksay" data-id="' + esc(e.id) + '">🗣 따라 말했어요 (' + n + '/' + TALK_SAY_N + ')</button></div></li>';
+    });
+    return h + '</ul>' + talkMsgHTML('review') + '</section>';
+  }
+  // ----- 대화 기록: 오늘 것 빼고 전부 (최근 10개 + 더 보기) -----
+  function talkHistoryHTML(past) {
+    var shown = TALK_UI.more ? past : past.slice(0, 10);
+    var h = '<section class="card"><h3>🗂 대화 기록 <span class="hint">' + TALK.entries.length + '개</span></h3>';
+    if (!past.length) return h + '<p class="hint" style="margin:0">지난 대화가 아직 없어요. 오늘 쓴 문장은 내일부터 여기에 모여요.</p></section>';
+    return h + '<ul class="tlist">' + shown.map(talkEntryHTML).join('') + '</ul>' +
+      (past.length > shown.length ? '<button class="small" data-act="talkmore">더 보기 (' + (past.length - shown.length) + ')</button>' : '') + '</section>';
+  }
+  function talkSay(id) {
+    var e = TALK.entries.find(function (x) { return x.id === id; });
+    if (!e || !corrOf(e)) return;
+    e.said = Math.min(TALK_SAY_N, num(e.said, 0) + 1); e.updatedAt = Date.now();
+    TALK_UI.msg = e.said >= TALK_SAY_N ? '잘했어요! 세 번 다 말해서 복습 목록에서 뺐어요.' : '좋아요! ' + e.said + '/' + TALK_SAY_N + '번 말했어요.';
+    TALK_UI.msgType = 'ok'; TALK_UI.msgAt = 'review';
+    saveTalk(); render();
+  }
+  function talkFbDel(id) {
+    if (TALK_UI.delArm !== id) {
+      TALK_UI.delArm = id; render();
+      setTimeout(function () { if (TALK_UI.delArm === id) { TALK_UI.delArm = null; if (S.tab === 'talk') render(); } }, 3000);
+      return;
+    }
+    var e = TALK.entries.find(function (x) { return x.id === id; });
+    TALK_UI.delArm = null;
+    if (!e) { render(); return; }
+    e.fbHidden = true; e.updatedAt = Date.now(); delete TALK_UI.open[id];
+    saveTalk(); render();
+  }
+  // ----- 시간 재기 (글자만 바뀜, 움직이는 효과 없음) -----
+  function mmss(ms) { var s = Math.max(0, Math.ceil(ms / 1000)); return pad(Math.floor(s / 60)) + ':' + pad(s % 60); }
+  function talkTimerText() {
+    if (TALK_UI.tEnd) return '⏱ 남은 시간 ' + mmss(TALK_UI.tEnd - Date.now());
+    return TALK_UI.tDone ? '⏱ 시간 끝! 쓴 문장을 저장해 봐요.' : '⏱ ' + TALK_UI.pref.mins + '분';
+  }
+  function talkTick() {
+    if (TALK_UI.tEnd && Date.now() >= TALK_UI.tEnd) { TALK_UI.tEnd = 0; TALK_UI.tDone = true; }
+    if (!TALK_UI.tEnd) { clearInterval(talkTimer); talkTimer = null; }
+    var el = document.getElementById('talkTimer');
+    if (el) el.textContent = talkTimerText();
+    if (!TALK_UI.tEnd && S.tab === 'talk' && !(document.activeElement && document.activeElement.id === 'talkIn')) render(); // 시작 버튼으로 바꿈
+  }
+  function talkTimerToggle() {
+    if (TALK_UI.tEnd) { TALK_UI.tEnd = 0; TALK_UI.tDone = false; clearInterval(talkTimer); talkTimer = null; }
+    else { TALK_UI.tEnd = Date.now() + TALK_UI.pref.mins * 60000; TALK_UI.tDone = false; if (!talkTimer) talkTimer = setInterval(talkTick, 1000); }
+    render();
+  }
+  function setTalkPref(k, v) {
+    if (k === 'mins') v = +v;
+    TALK_UI.pref[k] = v; TALK_UI.pref = loadTalkPrefFrom(TALK_UI.pref);
+    store(LS_TALKPREF, TALK_UI.pref);
+    if (k === 'mins' && !TALK_UI.tEnd) TALK_UI.tDone = false;
+    render();
+  }
+  function loadTalkPrefFrom(p) { return { cat: talkCat(p.cat).id, level: talkLevel(p.level).id, mins: TALK_MINS.indexOf(+p.mins) >= 0 ? +p.mins : 7 }; }
+  function dayOf(t) { var d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  // 레벨 점수: 0~4 정수만. 없거나 이상하면 null (화면에 '–')
+  function lvScore(l, k) {
+    var v = l && l.scores && typeof l.scores === 'object' ? l.scores[k] : null;
+    if (v == null || v === '' || !isFinite(+v)) return null;
+    return Math.max(0, Math.min(4, Math.round(+v)));
+  }
+  function lvTotal(l) {
+    var s = 0, n = 0;
+    LEVEL_ITEMS.forEach(function (it) { var v = lvScore(l, it[0]); if (v != null) { s += v; n++; } });
+    return n === LEVEL_ITEMS.length ? s : null; // 다섯 개가 다 있을 때만 합계
+  }
+  function lvStage(l) {
+    var s = l && l.stage;
+    if (typeof s === 'number' && isFinite(s)) return '대화 ' + s + '단계';
+    return typeof s === 'string' && s.trim() ? s.trim() : '';
+  }
+  function lvSummary(l) {
+    var t = lvTotal(l), st = lvStage(l), cefr = typeof l.cefr === 'string' ? l.cefr.trim() : '';
+    return [isDay(l.date) ? l.date : '', typeof l.course === 'string' ? l.course.trim() : '', st, cefr ? 'CEFR ' + cefr : '', t != null ? '합계 ' + t + '/20' : '']
+      .filter(Boolean).map(esc).join(' · ');
+  }
+  function levelCardHTML() {
+    var list = TALK.levels.slice().sort(levelOrder);
+    var h = '<section class="card lvcard"><h3>📝 레벨 테스트 결과</h3>';
+    if (!list.length) return h + '<p class="hint" style="margin:0">아직 레벨 테스트 기록이 없어.</p></section>';
+    var l = list[0], st = lvStage(l), cefr = typeof l.cefr === 'string' ? l.cefr.trim() : '', note = typeof l.note === 'string' ? l.note.trim() : '';
+    h += '<p class="lvhead">' + (st ? '<b>' + esc(st) + '</b>' : '') + (st && cefr ? ' · ' : '') + (cefr ? 'CEFR <b>' + esc(cefr) + '</b>' : '') + '</p>' +
+      '<p class="meta">' + esc([isDay(l.date) ? l.date : '', typeof l.course === 'string' ? l.course.trim() : ''].filter(Boolean).join(' · ')) +
+      (lvTotal(l) != null ? ' · 합계 ' + lvTotal(l) + '/20' : '') + '</p><ul class="lvscores">';
+    LEVEL_ITEMS.forEach(function (it) {
+      var v = lvScore(l, it[0]), pips = '';
+      for (var i = 1; i <= 4; i++) pips += '<span class="lvpip' + (v != null && i <= v ? ' on' : '') + '"></span>';
+      h += '<li><span class="lvname">' + esc(it[1]) + '</span><span class="lvpips" aria-hidden="true">' + pips + '</span>' +
+        '<b class="lvnum">' + (v != null ? v : '–') + '/4</b></li>';
+    });
+    h += '</ul>';
+    if (note) h += '<div class="tfb"><b>평가</b><p>' + esc(note) + '</p></div>';
+    h += '<h4 class="lvh4">최근 기록</h4><ul class="lvhist">' +
+      list.slice(0, 5).map(function (x, i) { return '<li' + (i === 0 ? ' class="cur"' : '') + '>' + lvSummary(x) + '</li>'; }).join('') + '</ul>';
+    return h + '</section>';
+  }
+  // 제니 선생님 한마디 (난이도에 따라)
+  var JENNY_SAY = {
+    easy: '천천히 해도 괜찮아요. 한 문장만 써도 정말 잘한 거예요 😊',
+    normal: '오늘도 와 줘서 고마워요. 틀려도 괜찮으니 편하게 써 봐요.',
+    hard: '오늘은 조금 도전해 볼까요? 시작 표현 없이 써 보면 실력이 쑥 늘어요.'
+  };
+  function talkMsgHTML(at) {
+    return TALK_UI.msg && (TALK_UI.msgAt || 'write') === at ? '<p class="msg ' + TALK_UI.msgType + '">' + esc(TALK_UI.msg) + '</p>' : '';
+  }
+  function viewTalk() {
+    var pf = TALK_UI.pref, lv = talkLevel(pf.level), cat = talkCat(pf.cat);
+    var today = dayStr(), tp = talkTopicFor(today, cat.id), next = talkTopicFor(dayStr(1), cat.id);
+    var mine = TALK.entries.filter(function (e) { return e.date === today; });
+    var past = TALK.entries.filter(function (e) { return e.date !== today; });
+    var goal = talkGoal(lv.id, pf.mins);
+    var h = '<section class="card"><h2 class="ttl">Daniel의 영어 회화</h2>' +
+      // 선생님 (움직이는 효과 없음)
+      '<div class="tteacher"><span class="tavatar" aria-hidden="true">👩‍🏫</span><div class="tteach-t">' +
+        '<p class="tname"><b>제니 선생님</b> <span class="hint">친절하고 다정한 여자 선생님</span></p>' +
+        '<p class="tsay">“' + esc(JENNY_SAY[lv.id]) + '”</p></div></div>' +
+      '<p class="tlabel">주제</p><div class="seg tseg" role="group" aria-label="주제">' +
+        TALK_CATS.map(function (c) { return segBtn('talkcat', c.id, pf.cat, c.icon + ' ' + c.ko); }).join('') + '</div>' +
+      '<p class="tlabel">난이도</p><div class="seg tseg" role="group" aria-label="난이도">' +
+        TALK_LEVELS.map(function (l) { return segBtn('talklv', l.id, pf.level, l.ko); }).join('') + '</div>' +
+      '<p class="tlabel">시간</p><div class="seg tseg" role="group" aria-label="시간">' +
+        TALK_MINS.map(function (m) { return segBtn('talkmin', String(m), String(pf.mins), m + '분'); }).join('') + '</div>' +
+      '<p class="ttopic" style="margin-top:12px"><span class="duetag">오늘의 주제</span> <b>' + esc(tp.ko) + '</b> · ' + esc(tp.en) + '</p>' +
+      '<p class="tscene">' + esc(tp.scene) + '</p>' +
+      '<ol class="ttasks">' + tp.tasks.slice(0, lv.tasks).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>' +
+      (lv.starters ? '<p class="hint" style="margin:6px 0 0">이렇게 시작해 봐: ' + tp.starters.map(function (s) { return '<i>' + esc(s) + '</i>'; }).join(' · ') + '</p>'
+        : '<p class="hint" style="margin:6px 0 0">어려움: 시작 표현 없이 써 보고, 아래 예습 표현을 2개 이상 넣어 봐.</p>') +
+      '<p class="tgoal"><b>목표</b> ' + pf.mins + '분 동안 문장 ' + goal + '개 · 오늘 ' + mine.length + '/' + goal + '</p>' +
+      '<div class="ttimer"><span id="talkTimer" aria-live="polite">' + esc(talkTimerText()) + '</span>' +
+        '<button class="small" data-act="talktimer">' + (TALK_UI.tEnd ? '멈추기' : '시작') + '</button></div>' +
+      '<p class="hint" style="margin:6px 0 0">내일 주제: ' + esc(next.ko) + '</p></section>' +
+      talkPrepHTML() +
+      '<section class="card"><h3>✍ 내 문장</h3>' +
+      '<textarea id="talkIn" rows="5" maxlength="4000" placeholder="오늘 주제로 영어 문장을 써 봐. 여러 문장도 괜찮아." aria-label="회화 문장 쓰기">' + esc(TALK_UI.draft) + '</textarea>' +
+      '<p class="fhint">' + SAVE_KEY_HINT + ' · 사람 이름, 거래처명, 금액은 넣지 마.</p>' +
+      '<button class="primary" data-act="talksave">저장</button>' +
+      talkMsgHTML('write') +
+      '<h3 style="margin-top:16px">오늘 쓴 문장</h3>' +
+      (mine.length ? '<ul class="tlist">' + mine.map(talkEntryHTML).join('') + '</ul>' : '<p class="hint" style="margin:0">아직 없어요. 위에 써서 저장해 봐요. 저장한 문장은 제니 선생님이 읽고 피드백을 남겨 주고, 피드백은 그 문장 바로 아래에 보여요.</p>') +
+      '</section>' + talkCalHTML() + talkFbHTML() + talkReviewHTML() +
+      levelCardHTML() + talkHistoryHTML(past);
+    return h;
+  }
+  function talkSave() {
+    var el = document.getElementById('talkIn');
+    if (el) TALK_UI.draft = el.value;
+    var text = str(TALK_UI.draft);
+    TALK_UI.msgAt = 'write';
+    if (!text) { TALK_UI.msg = '문장을 먼저 써 줘.'; TALK_UI.msgType = 'err'; render(); return; }
+    var d = dayStr(), now = Date.now(), pf = TALK_UI.pref;
+    // cat·level·mins는 선택 필드 (예전 기기는 모르고 지나감)
+    TALK.entries.unshift({ id: uid(), date: d, topic: talkTopicFor(d, pf.cat).id, cat: pf.cat, level: pf.level, mins: pf.mins, text: text, createdAt: now, updatedAt: now });
+    TALK.att[d] = (TALK.att[d] || 0) + 1;
+    TALK_UI.draft = ''; lsSet(LS_TALKDRAFT, '');
+    TALK_UI.msg = '저장했어요. 오늘 출석 도장 ✓ 제니 선생님이 읽고 나면 피드백이 보여요.'; TALK_UI.msgType = 'ok';
+    saveTalk();
+    render();
+  }
+
+  // =====================================================================
   // ===== 짝 맞추기 게임 (Quizlet Match 방식) =====
   // 영어 카드와 뜻 카드 6쌍을 빨리 짝지어. 틀리면 1초 벌칙
   // =====================================================================
@@ -2425,12 +3012,7 @@ main{overflow-wrap:break-word}
     var due = list.filter(isDue).sort(byRecall);
     var learned = list.filter(function (it) { return it.seen && !isDue(it) && it.lastRev !== today; }).sort(byRecall);
     var left = Math.max(0, newLimit() - (S.settings.newDone || 0));
-    // 새 항목: 오늘 넣은 것 먼저(최근 것부터) → 그다음 예전 것은 넣은 순서대로
-    var todayStart = new Date(); todayStart.setHours(0, 0, 0, 0); todayStart = todayStart.getTime();
-    var allNew = list.filter(isNewItem);
-    var newToday = allNew.filter(function (it) { return (it.createdAt || 0) >= todayStart; }).sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
-    var newOld = allNew.filter(function (it) { return (it.createdAt || 0) < todayStart; }).sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
-    var news = newToday.concat(newOld).slice(0, left);
+    var news = newOrder(list.filter(isNewItem)).slice(0, left);
     if (shuffleNew) shuffle(news);
     var rev = due.concat(learned), out = [], i = 0, j = 0, planned = 0;
     while (i < rev.length || j < news.length) {
@@ -2442,6 +3024,13 @@ main{overflow-wrap:break-word}
     var must = {}; due.concat(news).forEach(function (it) { must[it.id] = 1; });
     out.forEach(function (it, k) { if (must[it.id]) planned = k + 1; });
     return { order: out.map(id), planned: planned };
+  }
+  // 새 항목 순서: 오늘 넣은 것 먼저(최근 것부터) → 그다음 예전 것은 넣은 순서대로 (연습·회화 예습 표현이 같이 씀)
+  function newOrder(allNew) {
+    var todayStart = new Date(); todayStart.setHours(0, 0, 0, 0); todayStart = todayStart.getTime();
+    var newToday = allNew.filter(function (it) { return (it.createdAt || 0) >= todayStart; }).sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    var newOld = allNew.filter(function (it) { return (it.createdAt || 0) < todayStart; }).sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+    return newToday.concat(newOld);
   }
   function prNew(shuffleNew) {
     var b = prBuildOrder(shuffleNew);
@@ -2988,6 +3577,7 @@ main{overflow-wrap:break-word}
   // 내보내기: 항목 전체 + 연속 학습일 기록(days)을 JSON 파일로 내려받음 (토큰·API 키는 넣지 않음)
   function exportData() {
     var data = { app: 'biz-english', version: 7, exportedAt: new Date().toISOString(), count: S.items.length, items: S.items, days: ACT };
+    if (talkHasData(TALK)) data.talk = TALK; // 회화 문장·피드백·출석 (선택 필드)
     var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -3036,7 +3626,16 @@ main{overflow-wrap:break-word}
       if (x.lastWrongAt && num(x.lastWrongAt, 0) > 0) fields.lastWrongAt = num(x.lastWrongAt, 0);
       add.push({ type: type, fields: fields });
     });
-    return { add: add, skipped: skipped, total: arr.length, days: d && !Array.isArray(d) && d.days && typeof d.days === 'object' ? d.days : null };
+    // 회화: 지금 없는 문장(id 기준)만 더함. 있는 문장은 고치지 않음
+    var have = {}, talkAdd = [], tk = d && !Array.isArray(d) && d.talk ? cleanTalk(d.talk) : null;
+    TALK.entries.forEach(function (e) { have[e.id] = 1; });
+    if (tk) tk.entries.forEach(function (e) { if (!have[e.id] && typeof e.text === 'string' && str(e.text)) { have[e.id] = 1; talkAdd.push(e); } });
+    // 레벨 기록도 지금 없는 것(id 기준)만 더함
+    var haveLv = {}, levelAdd = [];
+    TALK.levels.forEach(function (l) { haveLv[l.id] = 1; });
+    if (tk) tk.levels.forEach(function (l) { if (!haveLv[l.id]) { haveLv[l.id] = 1; levelAdd.push(l); } });
+    return { add: add, skipped: skipped, total: arr.length, days: d && !Array.isArray(d) && d.days && typeof d.days === 'object' ? d.days : null,
+      talkAdd: talkAdd, talkAtt: tk ? tk.att : null, levelAdd: levelAdd };
   }
   function importFile(file) {
     var rd = new FileReader();
@@ -3044,13 +3643,19 @@ main{overflow-wrap:break-word}
       var plan;
       try { plan = importPlan(JSON.parse(rd.result)); } catch (e) { plan = null; }
       if (!plan) { alert('백업 파일을 읽지 못했어. 내보내기로 만든 파일인지 확인해 줘. (아무것도 바꾸지 않았어)'); return; }
-      if (!plan.add.length) { alert('가져올 새 항목이 없어. 파일의 ' + plan.total + '개는 이미 있거나 쓸 수 없어서 건너뛰었어.'); return; }
+      var tn = plan.talkAdd.length, ln = plan.levelAdd.length;
+      if (!plan.add.length && !tn && !ln) { alert('가져올 새 항목이 없어. 파일의 ' + plan.total + '개는 이미 있거나 쓸 수 없어서 건너뛰었어.'); return; }
       // 실제로 넣기 전에 확인 (기존 항목은 고치거나 지우지 않고 새 항목만 더함)
-      if (!confirm('파일에서 ' + plan.total + '개를 읽었어.\n새로 더할 항목: ' + plan.add.length + '개\n이미 있거나 쓸 수 없어서 건너뛸 항목: ' + plan.skipped + '개\n\n지금 단어장 ' + S.items.length + '개는 그대로 두고 더할게. 가져올까?')) return;
+      if (!confirm('파일에서 ' + plan.total + '개를 읽었어.\n새로 더할 항목: ' + plan.add.length + '개\n이미 있거나 쓸 수 없어서 건너뛸 항목: ' + plan.skipped + '개' +
+        (tn ? '\n새로 더할 회화 문장: ' + tn + '개' : '') + (ln ? '\n새로 더할 레벨 테스트 기록: ' + ln + '개' : '') + '\n\n지금 단어장 ' + S.items.length + '개는 그대로 두고 더할게. 가져올까?')) return;
       plan.add.forEach(function (a) { S.items.push(newItem(a.type, a.fields)); });
       if (plan.days) { ACT = mergeDays(ACT, plan.days); store(LS_DAYS, ACT); }
+      if (tn || ln || plan.talkAtt) {
+        TALK = mergeTalk(TALK, { entries: plan.talkAdd, att: plan.talkAtt || {}, levels: plan.levelAdd });
+        store(LS_TALK, TALK);
+      }
       persist();
-      alert(plan.add.length + '개를 가져왔어.' + (plan.skipped ? ' ' + plan.skipped + '개는 건너뛰었어.' : ''));
+      alert(plan.add.length + '개를 가져왔어.' + (tn ? ' 회화 문장 ' + tn + '개도 더했어.' : '') + (ln ? ' 레벨 테스트 기록 ' + ln + '개도 더했어.' : '') + (plan.skipped ? ' ' + plan.skipped + '개는 건너뛰었어.' : ''));
       render();
     };
     rd.readAsText(file);
@@ -3062,7 +3667,7 @@ main{overflow-wrap:break-word}
     if (!t || t.disabled) return;
     if (t.dataset.tab) {
       stopLoop();
-      S.tab = t.dataset.tab; S.msg = ''; S.editId = null; S.edit = null; S.delArm = null;
+      S.tab = t.dataset.tab; S.msg = ''; S.editId = null; S.edit = null; S.delArm = null; TALK_UI.msg = '';
       render(); window.scrollTo(0, 0);
       return;
     }
@@ -3127,6 +3732,23 @@ main{overflow-wrap:break-word}
         break;
       // 설정 화면
       case 'export': exportData(); break;
+      // 회화
+      case 'talksave': talkSave(); break;
+      case 'talkmon': TALK_UI.month = Math.min(0, TALK_UI.month + Number(v)); render(); break;
+      case 'talkmore': TALK_UI.more = true; render(); break;
+      case 'talkcat': setTalkPref('cat', v); break;
+      case 'talklv': setTalkPref('level', v); break;
+      case 'talkmin': setTalkPref('mins', v); break;
+      case 'talktimer': talkTimerToggle(); break;
+      case 'talkfbopen': TALK_UI.open[id] = !TALK_UI.open[id]; render(); break;
+      case 'talkfbdel': talkFbDel(id); break;
+      case 'talkfbmore': TALK_UI.fbMore = true; render(); break;
+      case 'talksay': talkSay(id); break;
+      case 'talkpr': // 예습 표현 → 연습 탭 "오늘 공부"
+        stopLoop();
+        if ((S.settings.prMode || 'today') !== 'today') { S.settings.prMode = 'today'; saveSettings(); prNew(); }
+        S.tab = 'practice'; TALK_UI.msg = ''; render(); window.scrollTo(0, 0);
+        break;
       case 'ghsave':
         var ti = document.getElementById('ghTokenInput');
         SY.token = ti ? ti.value.trim() : '';
@@ -3218,6 +3840,7 @@ main{overflow-wrap:break-word}
     else if (id === 'foundMemo') S.foundMemo = t.value;
     else if (t.dataset && t.dataset.f) { S.form[t.dataset.f] = t.value; hideOkMsg(); }
     else if (t.dataset && t.dataset.list === 'q') { S.search = t.value; S.page = 1; renderListBody(); }
+    else if (id === 'talkIn') { TALK_UI.draft = t.value; lsSet(LS_TALKDRAFT, t.value); } // 쓰던 문장은 앱을 닫아도 남게 (이 기기에만)
   });
 
   document.addEventListener('change', function (e) {
@@ -3307,6 +3930,7 @@ main{overflow-wrap:break-word}
     }
     if (e.key !== 'Enter' || e.isComposing) return;
     // Ctrl(맥은 ⌘) + Enter: 추가 화면에서 바로 저장
+    if ((e.ctrlKey || e.metaKey) && S.tab === 'talk' && t && t.id === 'talkIn') { e.preventDefault(); TALK_UI.draft = t.value; talkSave(); return; }
     if ((e.ctrlKey || e.metaKey) && S.tab === 'add') {
       if (t && t.dataset && t.dataset.f) { e.preventDefault(); S.form[t.dataset.f] = t.value; saveSentence(); return; }
       if (t && (t.id === 'foundKo' || t.id === 'foundMemo') && S.found) {
