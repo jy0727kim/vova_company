@@ -3338,6 +3338,9 @@ main{overflow-wrap:break-word}
     return DIARY.entries.filter(function (x) { return x.date === d; }).sort(function (a, b) { return num(b.updatedAt, 0) - num(a.updatedAt, 0); })[0] || null;
   }
   function dyText(e) { return e && typeof e.text === 'string' ? e.text.trim() : ''; }
+  // 손글씨 사진만으로 저장한 일기: text는 ''(빈 글), 선택 필드 photo: true (사진 데이터는 이 기기에만, Gist·백업엔 표시만)
+  function dyPhotoOnly(e) { return !!e && !dyText(e) && e.photo === true; }
+  function dyDone(e) { return !!dyText(e) || dyPhotoOnly(e); } // 그날 일기 완료 (도장·연속·아카이브)
   function dyCorr(e) { return e && typeof e.correction === 'string' ? e.correction.trim() : ''; }
   function dyFb(e) { return e && typeof e.feedback === 'string' ? e.feedback.trim() : ''; }
   function dyHasJ(e) { return !!e && (typeof e.correction === 'string' || typeof e.feedback === 'string' || Array.isArray(e.wrong)); }
@@ -3459,7 +3462,7 @@ main{overflow-wrap:break-word}
   }
   function dyReviewed(e, k) { var v = e.reviewed && e.reviewed[k]; return !!(v && typeof v === 'object' && v.on); }
   // 연속 일기 (오늘 아직 안 썼으면 어제까지)
-  function diaryDays() { var o = {}; DIARY.entries.forEach(function (e) { if (dyText(e)) o[e.date] = 1; }); return o; }
+  function diaryDays() { var o = {}; DIARY.entries.forEach(function (e) { if (dyDone(e)) o[e.date] = 1; }); return o; }
   function diaryStreak() {
     var on = diaryDays(), n = 0, i = on[dayStr()] ? 0 : 1;
     for (; i < 800; i++) { if (on[dayStr(-i)]) n++; else break; }
@@ -3553,23 +3556,30 @@ main{overflow-wrap:break-word}
   function diarySave() {
     var el = document.getElementById('dyIn');
     if (el) DIARY_UI.draft = el.value;
-    var text = dyClean(DIARY_UI.draft), d = DIARY_UI.date, now = Date.now();
-    if (!text) { dyMsg('일기를 먼저 써 주세요. (3~4줄이면 충분해요)', 'err'); render(); return; }
+    var text = dyClean(DIARY_UI.draft), d = DIARY_UI.date, now = Date.now(), ph = !!PH.map[d];
     if (text.length > DIARY_MAX) text = text.slice(0, DIARY_MAX);
     var e = diaryEntry(d);
+    // 첨삭 받은 일기는 잠금 (빈 글·사진만으로도 덮지 못함)
     if (e && dyCorr(e)) { dyMsg('첨삭을 받은 일기는 고칠 수 없어요. 아래 "다시 쓰기 미션"에서 연습해 봐요.', 'err'); render(); return; }
+    if (!text && !ph) { dyMsg('손글씨 사진을 올리거나, 일기를 3~4줄 써 주세요.', 'err'); render(); return; }
+    var photoOnly = !text; // 글 없이 사진만
     var mood = dyMood({ mood: DIARY_UI.mood }) ? DIARY_UI.mood : '';
     if (e) {
-      if (dyText(e) === text && (!mood || e.mood === mood)) { dyMsg('바뀐 내용이 없어요.', 'ok'); render(); return; }
+      if (dyText(e) === text && (!mood || e.mood === mood) && (!photoOnly || e.photo === true)) { dyMsg('바뀐 내용이 없어요.', 'ok'); render(); return; }
       e.text = text; if (mood) e.mood = mood; e.updatedAt = now;
+      if (photoOnly) e.photo = true; else delete e.photo;
     } else {
       var ne = { id: diaryId(d), date: d, text: text, qid: diaryQFor(d).id, createdAt: now, updatedAt: now };
+      if (photoOnly) ne.photo = true;
       if (mood) ne.mood = mood;
       DIARY.entries.unshift(ne);
     }
     DIARY.entries = mergeDiary(DIARY, { entries: [] }).entries; // 날짜 순서로 정리
     DIARY_UI.draft = text; lsSet(LS_DIARYDRAFT, null);
-    DIARY_UI.msg = (e ? '고쳐서 저장했어요.' : '저장했어요.') + (d === dayStr() ? ' 오늘 일기 도장 ✓' : ' ' + d + ' 일기 도장 ✓') + ' 제니 선생님이 첨삭하면 빨간 펜으로 보여요.';
+    var stampMsg = d === dayStr() ? ' 오늘 일기 도장 ✓' : ' ' + d + ' 일기 도장 ✓';
+    DIARY_UI.msg = photoOnly
+      ? '📷 손글씨 사진만으로 저장했어요.' + stampMsg + ' (사진은 이 기기에만 있어요. 첨삭을 받으려면 3~4줄 옮겨 적어 주세요.)'
+      : (e ? '고쳐서 저장했어요.' : '저장했어요.') + stampMsg + ' 제니 선생님이 첨삭하면 빨간 펜으로 보여요.';
     DIARY_UI.msgType = 'ok'; DIARY_UI.msgAt = 'write';
     saveDiary(); render();
   }
@@ -3580,7 +3590,7 @@ main{overflow-wrap:break-word}
     if (!m) return;
     DIARY_UI.mood = id;
     var e = diaryEntry(DIARY_UI.date);
-    if (e && dyText(e)) {
+    if (e && dyDone(e)) {
       if (e.mood !== id) { e.mood = id; e.updatedAt = Date.now(); saveDiary(); }
       DIARY_UI.msg = '기분을 저장했어요: ' + dyMoodLabel(m);
     } else {
@@ -3623,13 +3633,13 @@ main{overflow-wrap:break-word}
     if (locked) {
       h += '<p class="ttext dytext">' + esc(dyText(e)) + '</p><p class="hint" style="margin:4px 0 0">첨삭을 받은 일기라 글은 고정돼요.</p>';
     } else {
-      h += '<label class="dywritel" for="dyIn">✍ 직접 쓰기 <span class="hint">(3~4줄)</span></label>' +
+      h += '<label class="dywritel" for="dyIn">✍ 직접 쓰기 <span class="hint">(3~4줄 · 안 써도 사진만으로 저장돼요)</span></label>' +
         '<textarea id="dyIn" rows="4" maxlength="' + DIARY_MAX + '" placeholder="Write 3–4 lines in English. (영어로 3~4줄)&#10;1) What happened today?&#10;2) How did you feel?&#10;3) What will you do tomorrow?" aria-label="영어 일기 3~4줄" autocapitalize="sentences" spellcheck="false">' + esc(DIARY_UI.draft) + '</textarea>' +
         '<p class="hint" style="margin:2px 0 0">Enter는 줄바꿈, Ctrl+Enter(맥은 ⌘+Enter)로 저장</p>' +
         '<div class="btnrow"><button data-act="diarysave">' + (e ? '고쳐서 저장' : '저장') + '</button></div>';
     }
     h += dyMsgHTML('write');
-    if (e) h += dyCorrHTML(e);
+    if (e && (!dyPhotoOnly(e) || dyCorr(e) || dyFb(e))) h += dyCorrHTML(e); // 사진만 저장한 날은 옮겨 적기 안내만
     return h + '</section>';
   }
   function diaryCalHTML() {
@@ -3736,14 +3746,14 @@ main{overflow-wrap:break-word}
   function diaryArcAll() {
     var out = [], days = {};
     DIARY.entries.forEach(function (e) {
-      if (!dyText(e)) return;
+      if (!dyDone(e)) return; // 글이 있거나, 사진만으로 저장한 일기
       days[e.date] = 1;
       var s = dySummary(e);
-      out.push({ id: e.id, date: e.date, e: e, ph: !!PH.map[e.date], title: dyTitle(e, e.date), sum: s.t, auto: s.auto, mood: dyMood(e), created: num(e.createdAt, 0) });
+      out.push({ id: e.id, date: e.date, e: e, ph: !!PH.map[e.date], po: dyPhotoOnly(e), title: dyTitle(e, e.date), sum: s.t, auto: s.auto, mood: dyMood(e), created: num(e.createdAt, 0) });
     });
     Object.keys(PH.map).forEach(function (d) {
       if (!isDay(d) || days[d] || !PH.map[d]) return;
-      out.push({ id: 'ph-' + d, date: d, e: null, ph: true, title: dyTitle(null, d), sum: '', auto: true, mood: null, created: 0 });
+      out.push({ id: 'ph-' + d, date: d, e: null, ph: true, po: true, title: dyTitle(null, d), sum: '', auto: true, mood: null, created: 0 });
     });
     return out.sort(function (a, b) { return a.date !== b.date ? (a.date < b.date ? 1 : -1) : b.created - a.created; });
   }
@@ -3760,16 +3770,17 @@ main{overflow-wrap:break-word}
     var e = x.e, open = !!DIARY_UI.open[x.id], hasJ = !!(e && (dyCorr(e) || dyFb(e)));
     var h = '<li class="dyarc' + (open ? ' open' : '') + '"><button class="dyarcbtn" data-act="dyopen" data-id="' + esc(x.id) + '" aria-expanded="' + open + '">' +
       // 1줄 요약이 맨 위, 그 아래 기분·날짜·제목
-      '<span class="dysum">' + (x.sum ? esc(x.sum) + (x.auto ? '' : ' <i>· 요약</i>') : e ? '' : '📷 손글씨 사진만 있어요') + '</span>' +
+      '<span class="dysum">' + (x.sum ? esc(x.sum) + (x.auto ? '' : ' <i>· 요약</i>') : x.po ? '📷 손글씨 사진만 있어요' : '') + '</span>' +
       '<span class="dyarct">' + (x.mood ? '<span class="dymood" title="' + esc(x.mood.en) + '">' + x.mood.em + ' ' + esc(x.mood.ko) + '</span> ' : '') +
         '<b>' + esc(x.date) + '</b>' + (x.title ? ' · ' + esc(x.title) : '') + '</span>' +
-      '<span class="dybadges">' + (hasJ ? '<span class="dybadge red">✍ 첨삭</span>' : e ? '<span class="dybadge">첨삭 전</span>' : '') +
+      '<span class="dybadges">' + (hasJ ? '<span class="dybadge red">✍ 첨삭</span>' : e && !x.po ? '<span class="dybadge">첨삭 전</span>' : '') +
       (x.ph ? '<span class="dybadge">📷 사진</span>' : '') + (e && e.rewriteOk ? '<span class="dybadge">✏ 미션 완료</span>' : '') +
       '<span class="tfoldi">' + (open ? '접기 ▴' : '펼치기 ▾') + '</span></span></button>';
     if (open) {
-      h += '<div class="dyarcbody">' + (e ? '<p class="ttext dytext">' + esc(dyText(e)) + '</p>' : '<p class="hint" style="margin:0">글 없이 사진만 올린 날이에요.</p>') +
-        (x.ph ? '<img class="dythumb" src="' + esc(PH.map[x.date]) + '" alt="' + esc(x.date) + ' 일기 사진">' : '<p class="hint" style="margin:6px 0 0">📷 사진 없음</p>') +
-        (e ? dyCorrHTML(e) : '') +
+      h += '<div class="dyarcbody">' + (e && !x.po ? '<p class="ttext dytext">' + esc(dyText(e)) + '</p>' : '<p class="hint" style="margin:0">글 없이 사진만 올린 날이에요.</p>') +
+        (x.ph ? '<img class="dythumb" src="' + esc(PH.map[x.date]) + '" alt="' + esc(x.date) + ' 일기 사진">'
+          : '<p class="hint" style="margin:6px 0 0">' + (x.po ? '📷 사진은 올린 기기에만 있어요.' : '📷 사진 없음') + '</p>') +
+        (e && (!x.po || hasJ) ? dyCorrHTML(e) : '') +
         '<div class="btnrow"><button class="small" data-act="dygo" data-v="' + esc(x.date) + '">이 날짜 일기 열기</button></div></div>';
     }
     return h + '</li>';
@@ -5006,7 +5017,7 @@ main{overflow-wrap:break-word}
     // 일기: 지금 없는 날짜 일기(id 기준)만 더함. 있는 일기는 고치지 않음
     var haveDy = {}, diaryAdd = [], dy = d && !Array.isArray(d) && d.diary ? cleanDiary(d.diary) : null;
     DIARY.entries.forEach(function (e) { haveDy[e.id] = 1; });
-    if (dy) dy.entries.forEach(function (e) { if (!haveDy[e.id] && typeof e.text === 'string' && str(e.text)) { haveDy[e.id] = 1; diaryAdd.push(e); } });
+    if (dy) dy.entries.forEach(function (e) { if (!haveDy[e.id] && typeof e.text === 'string' && (str(e.text) || e.photo === true)) { haveDy[e.id] = 1; diaryAdd.push(e); } }); // 사진만 저장한 일기(빈 글 + photo)도
     // 학습지 첨삭: 지금 없는 것(id 기준)만 더함. 있는 첨삭은 고치지 않음
     var haveWs = {}, wsAdd = [], wk = d && !Array.isArray(d) && d.worksheet ? cleanWorksheet(d.worksheet) : null;
     WS.entries.forEach(function (e) { haveWs[e.id] = 1; });
