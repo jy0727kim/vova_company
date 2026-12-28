@@ -1793,6 +1793,7 @@ main{overflow-wrap:break-word}
   // 다른 기기 데이터가 들어오면 지금 화면을 새로 그림 (입력 중이거나 수정 중이면 건드리지 않음)
   function refreshAfterSync() {
     wsReqRefresh(); // 빨간펜 요청한 날 첨삭이 들어왔으면 완료로
+    dyReqRefresh(); // 일기 빨간펜도
     if (S.tab === 'list' && !S.edit && !S.editId) renderListBody();
     else if (S.tab === 'practice' && S.pr && !S.pr.input && !S.pr.checked) render(); // 치는 중이면 건드리지 않음
     else if (S.tab === 'talk' && !(document.activeElement && document.activeElement.id === 'talkIn')) render(); // 새 피드백 보이기 (쓰는 중이면 그대로)
@@ -3386,6 +3387,8 @@ main{overflow-wrap:break-word}
         copy();
         ['correction', 'feedback', 'feedbackAt', 'wrong'].forEach(function (k) { if (src[k] != null) out[k] = src[k]; else delete out[k]; });
       }
+      // 사진만 저장한 일기에 Jenny가 사진을 읽어 옮긴 글(text)과 첨삭을 넣었으면, 이 기기 쪽 updatedAt이 늦어도 그 글을 씀 (빈 글만 채움)
+      if (src && src !== base && !dyText(out) && dyText(src)) { copy(); out.text = src.text; }
       // 복습 체크: 표현별로 나중에 누른 쪽
       var lr = le.reviewed && typeof le.reviewed === 'object' ? le.reviewed : null, rr = re.reviewed && typeof re.reviewed === 'object' ? re.reviewed : null;
       if (lr || rr) {
@@ -3525,10 +3528,12 @@ main{overflow-wrap:break-word}
     var d = DIARY_UI.date;
     try {
       if (!/^image\//.test(file.type || '')) throw { photo: 'format' };
-      var r = await photoToJpeg(file, 720);
-      if (r.dataUrl.length > PH_LS_MAX) r = await photoToJpeg(file, 480);
+      await phDB();
+      // 손글씨가 읽히게 크게 (학습지와 같은 1400). localStorage로 저장해야 하는 브라우저면 예전처럼 작게
+      var r = await photoToJpeg(file, PH.ls ? 720 : 1400);
+      if (PH.ls && r.dataUrl.length > PH_LS_MAX) r = await photoToJpeg(file, 480);
       await phPut(d, r.dataUrl);
-      dyMsg('사진을 붙였어요. 사진은 이 기기에만 저장돼요.', 'ok');
+      dyMsg('사진을 붙였어요. 사진은 이 기기에만 저장돼요. 아래 빨간펜 받기를 누르면 제니 선생님께 첨삭을 받을 수 있어요.', 'ok');
     } catch (e) {
       dyMsg(e && e.photo === 'format' ? '사진 파일을 읽지 못했어요. JPG·PNG 사진을 골라 주세요.'
         : e && e.photo === 'big' ? '사진이 너무 커서 이 브라우저에 저장하지 못했어요.'
@@ -3553,6 +3558,27 @@ main{overflow-wrap:break-word}
     DIARY_UI.date = d; DIARY_UI.draft = dyText(e); DIARY_UI.mood = dyMood(e) ? e.mood : ''; DIARY_UI.msg = '';
     render();
   }
+  // 저장 버튼 상태: 'new'(처음 → 저장) / 'saved'(이미 저장됐고 바뀐 것 없음 → ✓ 저장됨, 비활성) / 'dirty'(글·기분을 고침 → 다시 저장)
+  var DY_SAVE_LABEL = { 'new': '저장', saved: '✓ 저장됨', dirty: '다시 저장' };
+  var DY_SAVED_HINT = '이미 저장됐어요. 고칠 내용이 있을 때만 다시 저장해 주세요.';
+  function dySaveState(e) {
+    if (!e || !dyDone(e)) return 'new';
+    var text = dyClean(DIARY_UI.draft).slice(0, DIARY_MAX), mood = dyMood({ mood: DIARY_UI.mood }) ? DIARY_UI.mood : '';
+    return dyText(e) === text && (!mood || e.mood === mood) && (text || e.photo === true) ? 'saved' : 'dirty';
+  }
+  function dySaveBtnHTML(e) {
+    var st = dySaveState(e);
+    return '<div class="btnrow"><button id="dySave" data-act="diarysave"' + (st === 'saved' ? ' disabled' : '') + '>' + DY_SAVE_LABEL[st] + '</button></div>' +
+      '<p id="dySaveHint" class="hint" style="margin:2px 0 0" role="status">' + (st === 'saved' ? esc(DY_SAVED_HINT) : '') + '</p>';
+  }
+  // 입력 중: 화면 전체를 다시 그리지 않고 버튼·안내 글자만 바꿈 (포커스·커서 그대로)
+  function dySaveBtnSync() {
+    var b = document.getElementById('dySave'), hn = document.getElementById('dySaveHint');
+    if (!b) return;
+    var st = dySaveState(diaryEntry(DIARY_UI.date));
+    b.disabled = st === 'saved'; b.textContent = DY_SAVE_LABEL[st];
+    if (hn) hn.textContent = st === 'saved' ? DY_SAVED_HINT : '';
+  }
   function diarySave() {
     var el = document.getElementById('dyIn');
     if (el) DIARY_UI.draft = el.value;
@@ -3563,9 +3589,9 @@ main{overflow-wrap:break-word}
     if (e && dyCorr(e)) { dyMsg('첨삭을 받은 일기는 고칠 수 없어요. 아래 "다시 쓰기 미션"에서 연습해 봐요.', 'err'); render(); return; }
     if (!text && !ph) { dyMsg('손글씨 사진을 올리거나, 일기를 3~4줄 써 주세요.', 'err'); render(); return; }
     var photoOnly = !text; // 글 없이 사진만
-    var mood = dyMood({ mood: DIARY_UI.mood }) ? DIARY_UI.mood : '';
+    var mood = dyMood({ mood: DIARY_UI.mood }) ? DIARY_UI.mood : '', wasSaved = !!(e && dyDone(e));
     if (e) {
-      if (dyText(e) === text && (!mood || e.mood === mood) && (!photoOnly || e.photo === true)) { dyMsg('바뀐 내용이 없어요.', 'ok'); render(); return; }
+      if (dySaveState(e) === 'saved') { DIARY_UI.msg = ''; render(); return; } // 바뀐 내용 없음 → 버튼 옆 "이미 저장됐어요" 안내만
       e.text = text; if (mood) e.mood = mood; e.updatedAt = now;
       if (photoOnly) e.photo = true; else delete e.photo;
     } else {
@@ -3578,8 +3604,8 @@ main{overflow-wrap:break-word}
     DIARY_UI.draft = text; lsSet(LS_DIARYDRAFT, null);
     var stampMsg = d === dayStr() ? ' 오늘 일기 도장 ✓' : ' ' + d + ' 일기 도장 ✓';
     DIARY_UI.msg = photoOnly
-      ? '📷 손글씨 사진만으로 저장했어요.' + stampMsg + ' (사진은 이 기기에만 있어요. 첨삭을 받으려면 3~4줄 옮겨 적어 주세요.)'
-      : (e ? '고쳐서 저장했어요.' : '저장했어요.') + stampMsg + ' 제니 선생님이 첨삭하면 빨간 펜으로 보여요.';
+      ? '📷 손글씨 사진만으로 저장했어요.' + stampMsg + ' 이제 아래 빨간펜 받기를 누르면 제니 선생님이 사진 속 글을 읽고 첨삭해요.'
+      : (wasSaved ? '다시 저장했어요.' : '저장했어요.') + stampMsg + ' 제니 선생님이 첨삭하면 빨간 펜으로 보여요.';
     DIARY_UI.msgType = 'ok'; DIARY_UI.msgAt = 'write';
     saveDiary(); render();
   }
@@ -3612,7 +3638,7 @@ main{overflow-wrap:break-word}
     var cor = dyCorr(e), fb = dyFb(e), ft = fbTime(e);
     if (!cor && !fb) return '<div class="tfb empty-fb">✍ 아직 첨삭 전이에요. 제니 선생님이 읽고 나면 여기에 빨간 펜으로 보여요.</div>';
     return '<div class="redpen"><p class="rphead"><b>✍ 제니 선생님 첨삭</b>' + (ft ? ' <span class="hint">' + esc(dayOf(ft)) + '</span>' : '') + '</p>' +
-      (cor ? '<p class="rpline">' + (cor === dyText(e) ? esc(cor) + ' <span class="rpok">✓ 고칠 곳 없어요!</span>' : redPenHTML(dyText(e), cor)) + '</p>' +
+      (cor ? (!dyText(e) ? '<p class="hint" style="margin:0">📷 사진으로 쓴 일기예요. 옮긴 글이 아직 없어 고친 문장만 보여요.</p>' : '<p class="rpline">' + (cor === dyText(e) ? esc(cor) + ' <span class="rpok">✓ 고칠 곳 없어요!</span>' : redPenHTML(dyText(e), cor)) + '</p>') +
         '<div class="tcorrow"><p class="rpcor"><b>고친 문장</b> ' + esc(cor) + '</p>' + spkBtn(cor) + '</div>' : '') +
       (fb ? '<p class="rpfb">' + esc(fb) + '</p>' : '') + '</div>';
   }
@@ -3627,8 +3653,8 @@ main{overflow-wrap:break-word}
     h += '<div class="dyupwrap">' + (ph ? '<div class="dyphoto"><img src="' + esc(ph) + '" alt="' + esc(d) + ' 일기 사진"><button class="small" data-act="dyphotodel">사진 빼기</button>' +
         '<label class="btn small" for="dyPhoto">📷 다른 사진으로</label><input id="dyPhoto" type="file" accept="image/*" hidden></div>'
       : '<label class="btn dyup" for="dyPhoto">📷 사진으로 올리기<small>손글씨 1페이지를 찍거나 캡처해서 올려요</small></label><input id="dyPhoto" type="file" accept="image/*" hidden>') +
-      '<p class="hint" style="margin:6px 0 0">사진은 이 기기에만 저장돼요 (Gist·백업 파일에는 안 들어가요).' +
-      (ph && !dyText(e) ? ' 제니 선생님 첨삭을 받으려면 아래에 3~4줄 옮겨 적어 주세요.' : '') + '</p></div>';
+      '<p class="hint" style="margin:6px 0 0">사진은 이 기기에만 저장돼요 (동기화 데이터·백업 파일에는 안 들어가요). 빨간펜 받기를 누를 때만 압축한 사진이 비공개 동기화 공간의 별도 파일로 가요. 공개되지 않아요.' +
+      (ph && !dyText(e) && !locked ? ' 글을 옮겨 적지 않아도 빨간펜 받기를 누르면 제니 선생님이 사진 속 글을 읽고 첨삭해요.' : '') + '</p></div>';
     h += diaryMoodHTML();
     if (locked) {
       h += '<p class="ttext dytext">' + esc(dyText(e)) + '</p><p class="hint" style="margin:4px 0 0">첨삭을 받은 일기라 글은 고정돼요.</p>';
@@ -3636,10 +3662,11 @@ main{overflow-wrap:break-word}
       h += '<label class="dywritel" for="dyIn">✍ 직접 쓰기 <span class="hint">(3~4줄 · 안 써도 사진만으로 저장돼요)</span></label>' +
         '<textarea id="dyIn" rows="4" maxlength="' + DIARY_MAX + '" placeholder="Write 3–4 lines in English. (영어로 3~4줄)&#10;1) What happened today?&#10;2) How did you feel?&#10;3) What will you do tomorrow?" aria-label="영어 일기 3~4줄" autocapitalize="sentences" spellcheck="false">' + esc(DIARY_UI.draft) + '</textarea>' +
         '<p class="hint" style="margin:2px 0 0">Enter는 줄바꿈, Ctrl+Enter(맥은 ⌘+Enter)로 저장</p>' +
-        '<div class="btnrow"><button data-act="diarysave">' + (e ? '고쳐서 저장' : '저장') + '</button></div>';
+        dySaveBtnHTML(e);
     }
     h += dyMsgHTML('write');
-    if (e && (!dyPhotoOnly(e) || dyCorr(e) || dyFb(e))) h += dyCorrHTML(e); // 사진만 저장한 날은 옮겨 적기 안내만
+    h += dyReqHTML(d, ph, e); // 빨간펜 받기 (사진이 있을 때 다음 행동)
+    if (e && (!dyPhotoOnly(e) || dyCorr(e) || dyFb(e))) h += dyCorrHTML(e); // 사진만 저장한 날은 빨간펜 받기 안내만
     return h + '</section>';
   }
   function diaryCalHTML() {
@@ -3673,7 +3700,7 @@ main{overflow-wrap:break-word}
     var list = diaryRwList(), e = list[0];
     var h = '<section class="card"><h3>✏ 다시 쓰기 미션 <span class="tbadge">' + list.length + '</span></h3>';
     if (!e) return h + '<p class="hint" style="margin:0">지금 미션이 없어요. 첨삭을 받으면 고친 문장을 다시 써 보는 미션이 생겨요.</p>' + dyMsgHTML('rw') + '</section>';
-    h += '<p class="meta">' + esc(e.date) + '</p><p class="tmine"><b>내 문장</b> ' + esc(dyText(e)) + '</p>' +
+    h += '<p class="meta">' + esc(e.date) + '</p><p class="tmine"><b>내 문장</b> ' + (dyText(e) ? esc(dyText(e)) : '📷 (사진으로 쓴 일기)') + '</p>' +
       '<p class="hint" style="margin:6px 0">고친 문장을 떠올려 다시 써 봐요. 대소문자·문장부호는 봐줘요.</p>' +
       '<div class="row dyrwrow"><input id="dyRw" type="text" autocomplete="off" spellcheck="false" placeholder="Rewrite the corrected sentence" value="' + esc(DIARY_UI.rw) + '" aria-label="고친 문장 다시 쓰기">' +
       '<button data-act="dyrw" data-id="' + esc(e.id) + '">확인</button></div>' +
@@ -3777,7 +3804,7 @@ main{overflow-wrap:break-word}
       (x.ph ? '<span class="dybadge">📷 사진</span>' : '') + (e && e.rewriteOk ? '<span class="dybadge">✏ 미션 완료</span>' : '') +
       '<span class="tfoldi">' + (open ? '접기 ▴' : '펼치기 ▾') + '</span></span></button>';
     if (open) {
-      h += '<div class="dyarcbody">' + (e && !x.po ? '<p class="ttext dytext">' + esc(dyText(e)) + '</p>' : '<p class="hint" style="margin:0">글 없이 사진만 올린 날이에요.</p>') +
+      h += '<div class="dyarcbody">' + (e && !x.po ? '<p class="ttext dytext">' + esc(dyText(e)) + '</p>' : '<p class="hint" style="margin:0">글 없이 사진만 올린 날이에요.' + (x.ph && !hasJ ? ' 이 날짜로 가서 빨간펜 받기를 누르면 제니 선생님이 사진을 읽고 첨삭해요.' : '') + '</p>') +
         (x.ph ? '<img class="dythumb" src="' + esc(PH.map[x.date]) + '" alt="' + esc(x.date) + ' 일기 사진">'
           : '<p class="hint" style="margin:6px 0 0">' + (x.po ? '📷 사진은 올린 기기에만 있어요.' : '📷 사진 없음') + '</p>') +
         (e && (!x.po || hasJ) ? dyCorrHTML(e) : '') +
@@ -3815,6 +3842,7 @@ main{overflow-wrap:break-word}
       (!open && summary ? '<p class="tsum">' + summary + '</p>' : '');
   }
   function viewDiary() {
+    dyReqRefresh(); // 빨간펜 요청한 날 첨삭이 들어왔으면 완료로
     phLoad();
     return diaryWriteHTML() + diaryCalHTML() + diaryRwHTML() + diaryReviewHTML() + diaryWeakHTML() + diaryHistHTML();
   }
@@ -4104,13 +4132,132 @@ main{overflow-wrap:break-word}
     if (!ph) h += '<p class="hint" style="margin:6px 0 0">먼저 학습지 사진을 올려 주세요. 사진이 있어야 빨간펜 받기를 누를 수 있어요.</p>';
     else if (!SY.token) h += '<p class="msg info">빨간펜 받기를 쓰려면 설정 탭에서 동기화 토큰을 먼저 넣어 주세요. <button class="small" data-tab="settings">설정으로 가기</button><br>그 전에는 아래 시작 문장을 복사해 제니와의 채팅으로 사진과 함께 보내 주세요.</p>';
     h += '<p class="hint" style="margin:6px 0 0">사진은 약 480KB 이하로 줄여 보내요. ' + WSREQ_ETA + (st ? ' 다시 누르면 이 날짜 요청을 지금 사진으로 바꿔 보내요.' : '') + '</p>';
-    if (st) {
-      var idx = WSREQ_ORDER[st] - 1;
-      h += '<p class="wssteps" aria-label="빨간펜 진행 단계">' + ['보냈어요', '첨삭 중', '완료'].map(function (n, i) {
-        return '<span class="wsstep' + (i < idx ? ' past' : i === idx ? ' on' : '') + '"' + (i === idx ? ' aria-current="step"' : '') + '>' + (i < idx ? '✓ ' : '') + n + '</span>';
-      }).join('<span class="wsarr" aria-hidden="true">→</span>') + '</p>';
-    }
+    h += reqStepsHTML(st);
     return h + wsMsgHTML('req') + '</div>';
+  }
+  // 빨간펜 진행 단계 (학습지·일기 같이 씀): 보냈어요 → 첨삭 중 → 완료
+  function reqStepsHTML(st) {
+    if (!WSREQ_ORDER[st]) return '';
+    var idx = WSREQ_ORDER[st] - 1;
+    return '<p class="wssteps" aria-label="빨간펜 진행 단계">' + ['보냈어요', '첨삭 중', '완료'].map(function (n, i) {
+      return '<span class="wsstep' + (i < idx ? ' past' : i === idx ? ' on' : '') + '"' + (i === idx ? ' aria-current="step"' : '') + '>' + (i < idx ? '✓ ' : '') + n + '</span>';
+    }).join('<span class="wsarr" aria-hidden="true">→</span>') + '</p>';
+  }
+
+  // ----- 일기 빨간펜 받기: 손글씨 일기 사진을 같은 비공개 Gist의 별도 파일로 보냄 (학습지와 같은 방식) -----
+  //   파일 이름 diary-request-YYYY-MM-DD.json (메인 biz-english-data.json·백업에는 사진을 절대 안 넣음)
+  //   내용 { kind:'diary-request', date, requestedAt(ISO), status:'sent', photo, mood?, qid?, text?(직접 쓴 글이 있으면) }
+  //   Jenny가 사진을 읽어 그날 일기 entry에 text(옮긴 글)·correction·feedback을 넣거나, 이 파일 status를 'reviewing'/'done'으로 바꾸면 단계가 바뀜
+  //   이 기기 상태: localStorage be_dy_req_v1 = { 날짜: { status:'sent'|'reviewing'|'done', requestedAt } }
+  var LS_DYREQ = 'be_dy_req_v1';
+  var DYREQ_ALT = '급하면 제니와의 채팅으로 일기 사진을 보내 주세요.';
+  var DYREQ_ETA = '제니가 1시간마다 확인해요. 보통 1시간 안팎이면 첨삭이 와요.';
+  var DYRQ = wsReqClean(load(LS_DYREQ, null));
+  var DYR = { busy: '', enc: null, timer: null }; // enc: 테스트용 압축 함수 바꿔치기 (없으면 브라우저 canvas)
+  function dyReqFileName(d) { return 'diary-request-' + d + '.json'; }
+  function dyReqSet(d, status, requestedAt) {
+    var r = DYRQ[d];
+    if (requestedAt) { DYRQ[d] = { status: status, requestedAt: requestedAt }; store(LS_DYREQ, DYRQ); return true; }
+    if (!r || WSREQ_ORDER[status] <= WSREQ_ORDER[r.status]) return false; // 단계는 앞으로만
+    r.status = status; store(LS_DYREQ, DYRQ); return true;
+  }
+  function dyReqStatus(d) { return DYRQ[d] ? DYRQ[d].status : ''; }
+  function dyReqPending() { return Object.keys(DYRQ).filter(function (d) { return DYRQ[d].status === 'sent' || DYRQ[d].status === 'reviewing'; }); }
+  // 그날 일기에 첨삭(correction/feedback)이 요청 뒤에 도착했으면 완료
+  function dyReqRefresh() {
+    var changed = false;
+    dyReqPending().forEach(function (d) {
+      var e = diaryEntry(d), at = Date.parse(DYRQ[d].requestedAt);
+      if (e && (dyCorr(e) || dyFb(e)) && isFinite(at) && Math.max(fbTime(e), num(e.updatedAt, 0)) >= at) changed = dyReqSet(d, 'done') || changed;
+    });
+    if (!dyReqPending().length && DYR.timer) { clearTimeout(DYR.timer); DYR.timer = null; }
+    return changed;
+  }
+  function dyReqPollStart() {
+    if (DYR.timer || !dyReqPending().length) return;
+    DYR.timer = setTimeout(function () { DYR.timer = null; dyReqTick().then(dyReqPollStart, dyReqPollStart); }, WSREQ_POLL);
+  }
+  // 폴링 한 번: 동기화(첨삭 받기) + 요청 파일 status 확인. 실패해도 조용히 다음 주기에
+  async function dyReqTick() {
+    if (!SY.token || !dyReqPending().length) return;
+    var before = JSON.stringify(DYRQ);
+    try { await syncNow(); } catch (e) {}
+    var changed = dyReqRefresh(), pend = dyReqPending();
+    if (pend.length && SY.gistId) {
+      try {
+        var g = await gh('GET', '/gists/' + SY.gistId);
+        for (var i = 0; i < pend.length; i++) {
+          var d = pend[i], f = g && g.files && g.files[dyReqFileName(d)];
+          if (!f) continue;
+          var text = f.content;
+          if (f.truncated && f.raw_url) text = await (await fetch(f.raw_url, { cache: 'no-store' })).text();
+          var j = null;
+          try { j = JSON.parse(text || '{}'); } catch (e) { continue; }
+          if (!j || (j.requestedAt && j.requestedAt !== DYRQ[d].requestedAt)) continue; // 예전 요청 파일이면 무시
+          if (j.status === 'reviewing' || j.status === 'done') changed = dyReqSet(d, j.status) || changed;
+        }
+      } catch (e) {}
+    }
+    dyReqRefresh();
+    if (changed || JSON.stringify(DYRQ) !== before) diaryRerender(); // 동기화 중에 완료로 바뀐 것도 화면에
+  }
+  // 아직 저장 안 된 날이면 사진만으로 저장 (도장 반영). 쓰던 글은 칸에 그대로 둠
+  function dyReqAutoSave(d) {
+    var e = diaryEntry(d), now = Date.now(), mood = dyMood({ mood: DIARY_UI.mood }) && DIARY_UI.date === d ? DIARY_UI.mood : '';
+    if (e && dyDone(e)) return false;
+    if (e) { e.text = ''; e.photo = true; e.updatedAt = now; if (mood) e.mood = mood; }
+    else {
+      var ne = { id: diaryId(d), date: d, text: '', qid: diaryQFor(d).id, createdAt: now, updatedAt: now, photo: true };
+      if (mood) ne.mood = mood;
+      DIARY.entries.unshift(ne);
+    }
+    DIARY.entries = mergeDiary(DIARY, { entries: [] }).entries;
+    saveDiary();
+    return true;
+  }
+  async function dyReqSend(d) {
+    if (DYR.busy) return; // 보내는 중에는 다시 안 보냄
+    var ph = PH.map[d], e = diaryEntry(d);
+    if (!ph) { dyMsg('먼저 손글씨 일기 사진을 올려 주세요. 사진이 있어야 빨간펜 받기를 누를 수 있어요.', 'err', 'req'); return; }
+    if (e && (dyCorr(e) || dyFb(e))) { dyMsg('이미 첨삭을 받은 일기예요. 다시 보내지 않아도 돼요. 아래 첨삭을 확인해 주세요.', 'info', 'req'); return; }
+    if (!SY.token) { dyMsg('설정 탭에서 동기화 토큰을 먼저 넣어 주세요. ' + DYREQ_ALT, 'err', 'req'); return; }
+    DYR.busy = d; DIARY_UI.msg = ''; diaryRerender();
+    try {
+      var c = await wsReqCompress(DYR.enc || wsReqBrowserEnc(ph));
+      var saved = dyReqAutoSave(d); e = diaryEntry(d);
+      if (!SY.gistId) { SY.gistId = await findOrCreateGist(); try { localStorage.setItem(LS_GISTID, SY.gistId); } catch (err) {} }
+      var at = new Date().toISOString(), files = {}, body = { kind: 'diary-request', date: d, requestedAt: at, status: 'sent', photo: c.photo };
+      if (e && dyMood(e)) body.mood = e.mood;
+      if (e && typeof e.qid === 'string' && e.qid) body.qid = e.qid;
+      if (dyText(e)) body.text = dyText(e);
+      files[dyReqFileName(d)] = { content: JSON.stringify(body) };
+      await gh('PATCH', '/gists/' + SY.gistId, { files: files });
+      dyReqSet(d, 'sent', at);
+      DYR.busy = '';
+      dyMsg((saved ? '📷 사진만으로 일기를 저장하고 (' + (d === dayStr() ? '오늘' : d) + ' 일기 도장 ✓) ' : '') + '빨간펜 요청을 보냈어요. ' + DYREQ_ETA, 'ok', 'req');
+      dyReqPollStart();
+    } catch (err) {
+      DYR.busy = '';
+      dyMsg(err && err.wsreq === 'big' ? WSREQ_BIG
+        : err && err.wsreq === 'enc' ? '사진을 줄이지 못했어요. 사진을 다시 찍어 올리거나, ' + DYREQ_ALT.replace('급하면 ', '')
+        : wsReqReason(err && err.sync) + ' ' + DYREQ_ALT, 'err', 'req');
+    }
+    render();
+  }
+  function dyReqHTML(d, ph, e) {
+    var st = dyReqStatus(d), busy = !!DYR.busy, done = !!(e && (dyCorr(e) || dyFb(e))), h = '<div class="wsreq dyreq">';
+    if (!ph && !st) {
+      if (done) return '';
+      return h + '<p class="hint" style="margin:0">📷 손글씨 사진을 올리면 <b>빨간펜 받기</b>로 제니 선생님 첨삭을 받을 수 있어요. 직접 쓴 글은 저장만 하면 돼요.</p>' + dyMsgHTML('req') + '</div>';
+    }
+    if (ph && !done) {
+      h += '<button class="primary wsreqbtn" data-act="dyreq"' + (!SY.token || busy ? ' disabled' : '') + '>' + (busy ? '보내는 중…' : '빨간펜 받기') + '</button>';
+      if (!SY.token) h += '<p class="msg info">빨간펜 받기를 쓰려면 설정 탭에서 동기화 토큰을 먼저 넣어 주세요. <button class="small" data-tab="settings">설정으로 가기</button><br>그 전에는 제니와의 채팅으로 일기 사진을 보내 주세요.</p>';
+      h += '<p class="hint" style="margin:6px 0 0">누르면 제니 선생님이 사진 속 손글씨를 읽고 빨간 펜으로 첨삭해요. 아직 저장 안 했으면 사진만으로 먼저 저장돼요. 사진은 약 480KB 이하로 줄여 비공개로만 보내요 (공개되지 않아요). ' +
+        DYREQ_ETA + (st ? ' 다시 누르면 이 날짜 요청을 지금 사진으로 바꿔 보내요.' : '') + '</p>';
+    } else if (done) h += '<p class="hint" style="margin:0">✍ 첨삭을 받은 일기예요. 다시 보낼 필요 없어요.</p>';
+    h += reqStepsHTML(st);
+    return h + dyMsgHTML('req') + '</div>';
   }
   // 첨삭 상세: 문제마다 정답/틀린 부분(빨간 펜)·이유·바른 문장·문법 태그
   function wsItemHTML(it, i) {
@@ -5136,6 +5283,7 @@ main{overflow-wrap:break-word}
       case 'talkminapply': var mi = document.getElementById('talkMinIn'); talkMinApply(mi ? mi.value : ''); break;
       // 일기
       case 'diarysave': diarySave(); break;
+      case 'dyreq': dyReqSend(DIARY_UI.date); break;
       case 'dytoday': diarySetDate(dayStr()); break;
       case 'dymood': diaryMoodPick(v); break;
       case 'dymon': DIARY_UI.month = Math.min(0, DIARY_UI.month + Number(v)); render(); break;
@@ -5261,7 +5409,7 @@ main{overflow-wrap:break-word}
     else if (t.dataset && t.dataset.f) { S.form[t.dataset.f] = t.value; hideOkMsg(); }
     else if (t.dataset && t.dataset.list === 'q') { S.search = t.value; S.page = 1; renderListBody(); }
     else if (id === 'talkIn') { TALK_UI.draft = t.value; lsSet(LS_TALKDRAFT, t.value); } // 쓰던 문장은 앱을 닫아도 남게 (이 기기에만)
-    else if (id === 'dyIn') { DIARY_UI.draft = t.value; lsSet(LS_DIARYDRAFT, { date: DIARY_UI.date, text: t.value, mood: DIARY_UI.mood }); } // 쓰던 일기도 이 기기에만
+    else if (id === 'dyIn') { DIARY_UI.draft = t.value; lsSet(LS_DIARYDRAFT, { date: DIARY_UI.date, text: t.value, mood: DIARY_UI.mood }); dySaveBtnSync(); } // 쓰던 일기도 이 기기에만. 버튼 글자만 바꿈 (다시 그리지 않음)
     else if (id === 'dyRw') DIARY_UI.rw = t.value;
     else if (id === 'dyQ') diaryArcSearch(t.value);
     else if (id === 'wsQ') wsArcSearch(t.value);
@@ -5377,6 +5525,7 @@ main{overflow-wrap:break-word}
   setSync(SY.token ? 'ok' : 'off');
   if (SY.token) syncNow(); // 앱을 열면 다른 기기 데이터를 먼저 받아옴
   wsReqPollStart(); // 빨간펜 요청이 남아 있으면 60초마다 확인
+  dyReqPollStart(); // 일기 빨간펜 요청도
 })();
 </script>
 </body>
