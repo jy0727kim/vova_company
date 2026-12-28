@@ -429,6 +429,13 @@ ins.rpins{text-decoration:none;font-weight:700;border-bottom:2px solid #dc2626}
 .wsphoto img{display:block;max-width:100%;max-height:420px;border-radius:10px;border:2px solid var(--line);object-fit:contain;background:#fff}
 .wsphoto .btnrow{margin-top:8px}
 .wsthumb{display:block;max-width:220px;max-height:220px;margin-top:6px;border-radius:10px;border:2px solid var(--line);object-fit:contain}
+.wsreq{margin:10px 0 12px}
+button.wsreqbtn{display:block;width:100%;box-sizing:border-box;padding:14px 12px;font-size:18px;font-weight:700}
+.wssteps{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 0}
+.wsstep{padding:3px 10px;border-radius:999px;border:2px solid var(--line);color:var(--sub);font-size:14px}
+.wsstep.past{color:#166534;border-color:#86efac}
+.wsstep.on{color:#fff;background:#dc2626;border-color:#dc2626;font-weight:700}
+.wsarr{color:var(--sub)}
 .wsstart{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:#fff8e6;border:2px dashed #f5b942;overflow-wrap:anywhere}
 .wsitems{list-style:none;margin:6px 0 0;padding:0}
 .wsitem{padding:8px 0;border-top:1px dashed #f1e7d0;overflow-wrap:anywhere}
@@ -1785,6 +1792,7 @@ main{overflow-wrap:break-word}
   }
   // 다른 기기 데이터가 들어오면 지금 화면을 새로 그림 (입력 중이거나 수정 중이면 건드리지 않음)
   function refreshAfterSync() {
+    wsReqRefresh(); // 빨간펜 요청한 날 첨삭이 들어왔으면 완료로
     if (S.tab === 'list' && !S.edit && !S.editId) renderListBody();
     else if (S.tab === 'practice' && S.pr && !S.pr.input && !S.pr.checked) render(); // 치는 중이면 건드리지 않음
     else if (S.tab === 'talk' && !(document.activeElement && document.activeElement.id === 'talkIn')) render(); // 새 피드백 보이기 (쓰는 중이면 그대로)
@@ -3810,7 +3818,8 @@ main{overflow-wrap:break-word}
   //     grammar: 문법 태그 (글자 하나 "시제" 또는 ["시제","관사"], 쉼표로 여러 개도 됨)
   //   id는 보통 날짜로 정해서 하루에 하나. 다른 id로 넣어도 같은 날짜면 그날 첨삭으로 보임
   //   합치기: 같은 id면 updatedAt이 늦은 쪽, 같으면 Gist 쪽. 모르는 키는 지우지 않고 그대로 둠
-  //   사진은 이 기기에만 (IndexedDB 'be_ws_photo', 못 쓰면 localStorage에 작은 것만). Gist·백업 파일에는 넣지 않음
+  //   사진은 이 기기에 저장 (IndexedDB 'be_ws_photo', 못 쓰면 localStorage에 작은 것만). 메인 Gist 파일·백업 파일에는 넣지 않음
+  //   빨간펜 받기를 누를 때만 압축한 사진을 같은 비공개 Gist의 별도 파일(worksheet-request-날짜.json)로 보냄
   // =====================================================================
   var LS_WS = 'be_worksheet_v1', LS_WSPHOTO = 'be_ws_photo_v1';
   function wsCleanEntries(list) {
@@ -3915,7 +3924,7 @@ main{overflow-wrap:break-word}
       var r = await photoToJpeg(file, WSP.ls ? 900 : 1400);
       if (WSP.ls && r.dataUrl.length > WSP_LS_MAX) r = await photoToJpeg(file, 640);
       await wspPut(d, r.dataUrl);
-      wsMsg(d + ' 학습지 사진을 저장했어요. 사진은 이 기기에만 있어요. 아래 시작 문장을 복사해 제니에게 사진과 함께 보내 주세요.', 'ok', 'photo');
+      wsMsg(d + ' 학습지 사진을 저장했어요. 아래 빨간펜 받기를 눌러 제니 선생님께 보내 주세요.', 'ok', 'photo');
     } catch (e) {
       wsMsg(e && e.photo === 'format' ? '사진 파일을 읽지 못했어요. JPG·PNG 사진을 골라 주세요.'
         : e && e.photo === 'big' ? '사진이 너무 커서 이 브라우저에 저장하지 못했어요.'
@@ -3940,6 +3949,157 @@ main{overflow-wrap:break-word}
   }
   function wsCopyStart() {
     copyForJenny(wsStartSentence(WS_UI.date), function () { wsMsg('시작 문장을 복사했어요. 제니에게 학습지 사진과 함께 붙여넣어 보내 주세요.', 'ok', 'start'); });
+  }
+
+  // ----- 빨간펜 받기: 압축한 사진을 같은 비공개 Gist의 별도 파일로 보냄 -----
+  //   파일 이름 worksheet-request-YYYY-MM-DD.json (메인 biz-english-data.json에는 사진을 절대 안 넣음)
+  //   내용 { kind:'worksheet-request', date, requestedAt(ISO), status:'sent', photo:'data:image/jpeg;base64,...' }
+  //   Jenny가 이 파일 status를 'reviewing'/'done'으로 바꾸거나, 메인 파일 worksheet에 그날 첨삭을 넣으면 화면 단계가 바뀜
+  //   이 기기 상태: localStorage be_ws_req_v1 = { 날짜: { status:'sent'|'reviewing'|'done', requestedAt } }
+  var LS_WSREQ = 'be_ws_req_v1', WSREQ_MAX = 650000, WSREQ_POLL = 60000;
+  var WSREQ_STEPS = [{ dim: 1400, q: 0.72 }, { dim: 1200, q: 0.65 }, { dim: 1000, q: 0.58 }, { dim: 850, q: 0.5 }];
+  var WSREQ_ORDER = { sent: 1, reviewing: 2, done: 3 };
+  var WSREQ_BIG = '사진이 너무 커요. 밝은 곳에서 한 장만 다시 찍거나, 제니와의 채팅으로 사진을 보내 주세요.';
+  var WSREQ_ALT = '급하면 제니와의 채팅으로 학습지 사진을 보내 주세요.';
+  var WSREQ_ETA = '제니가 주기적으로 확인해요. 보통 몇 시간 안에, 늦어도 다음 날 아침 학습지 전까지 첨삭이 와요.';
+  function wsReqClean(m) {
+    var out = {};
+    if (m && typeof m === 'object') Object.keys(m).forEach(function (d) {
+      var r = m[d];
+      if (isDay(d) && r && WSREQ_ORDER[r.status] && typeof r.requestedAt === 'string') out[d] = { status: r.status, requestedAt: r.requestedAt };
+    });
+    return out;
+  }
+  var WSRQ = wsReqClean(load(LS_WSREQ, null));
+  var WSR = { busy: '', enc: null, timer: null }; // enc: 테스트용 압축 함수 바꿔치기 (없으면 브라우저 canvas)
+  // 압축 단계 (순수 함수: 테스트 가능)
+  function wsReqSteps() { return WSREQ_STEPS.map(function (s) { return { dim: s.dim, q: s.q }; }); }
+  function wsReqFits(s) { return typeof s === 'string' && s.length <= WSREQ_MAX; }
+  function wsReqFileName(d) { return 'worksheet-request-' + d + '.json'; }
+  // encode(step) → Promise<dataUrl>. 단계마다 줄여 보고 650000자 이하가 되는 첫 결과를 씀. 끝까지 크면 { wsreq:'big' }
+  async function wsReqCompress(encode) {
+    var steps = wsReqSteps();
+    for (var i = 0; i < steps.length; i++) {
+      var s = await encode(steps[i]);
+      if (typeof s !== 'string' || s.indexOf('data:image/jpeg;base64,') !== 0) throw { wsreq: 'enc' };
+      if (wsReqFits(s)) return { photo: s, step: i };
+    }
+    throw { wsreq: 'big' };
+  }
+  // 브라우저 전용: 저장된 dataUrl을 Image+canvas로 다시 JPEG 인코딩
+  function wsReqBrowserEnc(dataUrl) {
+    var imP = null;
+    function img() {
+      return imP || (imP = new Promise(function (res, rej) {
+        if (typeof Image === 'undefined') return rej({ wsreq: 'enc' });
+        var im = new Image();
+        im.onload = function () { res(im); };
+        im.onerror = function () { rej({ wsreq: 'enc' }); };
+        im.src = dataUrl;
+      }));
+    }
+    return function (st) {
+      return img().then(function (im) {
+        var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+        if (!w || !h) throw { wsreq: 'enc' };
+        var k = Math.min(1, st.dim / Math.max(w, h)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+        var g = c.getContext && c.getContext('2d');
+        if (!g) throw { wsreq: 'enc' };
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(im, 0, 0, c.width, c.height);
+        return c.toDataURL('image/jpeg', st.q);
+      });
+    };
+  }
+  function wsReqSet(d, status, requestedAt) {
+    var r = WSRQ[d];
+    if (requestedAt) { WSRQ[d] = { status: status, requestedAt: requestedAt }; store(LS_WSREQ, WSRQ); return true; }
+    if (!r || WSREQ_ORDER[status] <= WSREQ_ORDER[r.status]) return false; // 단계는 앞으로만
+    r.status = status; store(LS_WSREQ, WSRQ); return true;
+  }
+  function wsReqStatus(d) { return WSRQ[d] ? WSRQ[d].status : ''; }
+  function wsReqPending() { return Object.keys(WSRQ).filter(function (d) { return WSRQ[d].status === 'sent' || WSRQ[d].status === 'reviewing'; }); }
+  // 그날 첨삭이 요청 뒤에 도착했으면 완료
+  function wsReqRefresh() {
+    var changed = false;
+    wsReqPending().forEach(function (d) {
+      var e = wsEntry(d), at = Date.parse(WSRQ[d].requestedAt);
+      if (e && wsItems(e).length && isFinite(at) && Math.max(fbTime(e), num(e.updatedAt, 0)) >= at) changed = wsReqSet(d, 'done') || changed;
+    });
+    if (!wsReqPending().length && WSR.timer) { clearTimeout(WSR.timer); WSR.timer = null; }
+    return changed;
+  }
+  function wsReqPollStart() {
+    if (WSR.timer || !wsReqPending().length) return;
+    WSR.timer = setTimeout(function () { WSR.timer = null; wsReqTick().then(wsReqPollStart, wsReqPollStart); }, WSREQ_POLL);
+  }
+  // 폴링 한 번: 동기화(첨삭 받기) + 요청 파일 status 확인. 실패해도 조용히 다음 주기에
+  async function wsReqTick() {
+    if (!SY.token || !wsReqPending().length) return;
+    try { await syncNow(); } catch (e) {}
+    var changed = wsReqRefresh(), pend = wsReqPending();
+    if (pend.length && SY.gistId) {
+      try {
+        var g = await gh('GET', '/gists/' + SY.gistId);
+        for (var i = 0; i < pend.length; i++) {
+          var d = pend[i], f = g && g.files && g.files[wsReqFileName(d)];
+          if (!f) continue;
+          var text = f.content;
+          if (f.truncated && f.raw_url) text = await (await fetch(f.raw_url, { cache: 'no-store' })).text();
+          var j = null;
+          try { j = JSON.parse(text || '{}'); } catch (e) { continue; }
+          if (!j || (j.requestedAt && j.requestedAt !== WSRQ[d].requestedAt)) continue; // 예전 요청 파일이면 무시
+          if (j.status === 'reviewing' || j.status === 'done') changed = wsReqSet(d, j.status) || changed;
+        }
+      } catch (e) {}
+    }
+    wsReqRefresh();
+    if (changed) wsRerender();
+  }
+  function wsReqReason(code) {
+    return code === 'token' ? 'GitHub 토큰이 올바르지 않거나 만료됐어요. 설정에서 새 토큰을 넣어 주세요.'
+      : code === 'perm' ? '토큰에 Gist 권한이 없어요. 토큰 설정에서 Gists를 "Read and write"로 켜 주세요.'
+      : code === 'net' ? 'GitHub에 연결하지 못했어요. 인터넷을 확인해 주세요.'
+      : '보내지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+  }
+  async function wsReqSend(d) {
+    if (WSR.busy) return; // 보내는 중에는 다시 안 보냄
+    var ph = WSP.map[d];
+    if (!ph) { wsMsg('먼저 학습지 사진을 올려 주세요.', 'err', 'req'); return; }
+    if (!SY.token) { wsMsg('설정 탭에서 동기화 토큰을 먼저 넣어 주세요. 그 전에는 아래 시작 문장을 복사해 제니와의 채팅으로 사진과 함께 보내 주세요.', 'err', 'req'); return; }
+    WSR.busy = d; WS_UI.msg = ''; wsRerender();
+    try {
+      var c = await wsReqCompress(WSR.enc || wsReqBrowserEnc(ph));
+      if (!SY.gistId) { SY.gistId = await findOrCreateGist(); try { localStorage.setItem(LS_GISTID, SY.gistId); } catch (e) {} }
+      var at = new Date().toISOString(), files = {};
+      files[wsReqFileName(d)] = { content: JSON.stringify({ kind: 'worksheet-request', date: d, requestedAt: at, status: 'sent', photo: c.photo }) };
+      await gh('PATCH', '/gists/' + SY.gistId, { files: files });
+      wsReqSet(d, 'sent', at);
+      WSR.busy = '';
+      wsMsg('빨간펜 요청을 보냈어요. ' + WSREQ_ETA, 'ok', 'req');
+      wsReqPollStart();
+    } catch (e) {
+      WSR.busy = '';
+      wsMsg(e && e.wsreq === 'big' ? WSREQ_BIG
+        : e && e.wsreq === 'enc' ? '사진을 줄이지 못했어요. ' + WSREQ_ALT
+        : wsReqReason(e && e.sync) + ' ' + WSREQ_ALT, 'err', 'req');
+    }
+  }
+  function wsReqHTML(d, ph) {
+    var st = wsReqStatus(d), busy = !!WSR.busy, h = '<div class="wsreq">';
+    var dis = !ph || !SY.token || busy;
+    h += '<button class="primary wsreqbtn" data-act="wsreq"' + (dis ? ' disabled' : '') + '>' + (busy ? '보내는 중…' : '빨간펜 받기') + '</button>';
+    if (!ph) h += '<p class="hint" style="margin:6px 0 0">먼저 학습지 사진을 올려 주세요. 사진이 있어야 빨간펜 받기를 누를 수 있어요.</p>';
+    else if (!SY.token) h += '<p class="msg info">빨간펜 받기를 쓰려면 설정 탭에서 동기화 토큰을 먼저 넣어 주세요. <button class="small" data-tab="settings">설정으로 가기</button><br>그 전에는 아래 시작 문장을 복사해 제니와의 채팅으로 사진과 함께 보내 주세요.</p>';
+    h += '<p class="hint" style="margin:6px 0 0">사진은 약 480KB 이하로 줄여 보내요. ' + WSREQ_ETA + (st ? ' 다시 누르면 이 날짜 요청을 지금 사진으로 바꿔 보내요.' : '') + '</p>';
+    if (st) {
+      var idx = WSREQ_ORDER[st] - 1;
+      h += '<p class="wssteps" aria-label="빨간펜 진행 단계">' + ['보냈어요', '첨삭 중', '완료'].map(function (n, i) {
+        return '<span class="wsstep' + (i < idx ? ' past' : i === idx ? ' on' : '') + '"' + (i === idx ? ' aria-current="step"' : '') + '>' + (i < idx ? '✓ ' : '') + n + '</span>';
+      }).join('<span class="wsarr" aria-hidden="true">→</span>') + '</p>';
+    }
+    return h + wsMsgHTML('req') + '</div>';
   }
   // 첨삭 상세: 문제마다 정답/틀린 부분(빨간 펜)·이유·바른 문장·문법 태그
   function wsItemHTML(it, i) {
@@ -3966,7 +4126,7 @@ main{overflow-wrap:break-word}
     var t = dayStr();
     return '<section class="card"><h2 class="ttl">Daniel의 일일 학습지</h2>' +
       '<div class="dyq"><span class="duetag">오늘</span> <b>' + t + ' (' + wsWeekday(t) + ')</b><br>푼 학습지를 사진으로 올려 주세요.</div>' +
-      '<ol class="wsflow"><li>📷 푼 학습지를 <b>사진으로 올리기</b></li><li>📋 제니에게 <b>시작 문장 보내기</b> (사진도 함께)</li><li>✍ 제니 선생님 <b>첨삭이 이 화면에 표시</b>돼요 (동기화되면 자동으로)</li></ol></section>';
+      '<ol class="wsflow"><li>📷 푼 학습지를 <b>사진으로 올리기</b></li><li>🖍 <b>빨간펜 받기</b> 누르기</li><li>✍ 제니 선생님 <b>첨삭이 이 화면에 표시</b>돼요 (동기화되면 자동으로)</li></ol></section>';
   }
   function wsPhotoHTML() {
     var d = WS_UI.date, today = dayStr(), ph = WSP.map[d], e = wsEntry(d);
@@ -3978,15 +4138,15 @@ main{overflow-wrap:break-word}
       ? '<div class="wsphoto"><img src="' + esc(ph) + '" alt="' + esc(d) + ' 학습지 사진"><div class="btnrow"><button class="small" data-act="wsphotodel">사진 빼기</button>' +
         '<label class="btn small" for="wsPhoto">📷 다른 사진으로</label></div><input id="wsPhoto" type="file" accept="image/*" hidden></div>'
       : '<label class="btn dyup" for="wsPhoto">📷 학습지 사진 올리기<small>카메라로 찍거나 앨범에서 골라요</small></label><input id="wsPhoto" type="file" accept="image/*" hidden>') +
-      '<p class="hint" style="margin:6px 0 0">사진은 이 기기에만 날짜별로 저장돼요 (Gist·백업 파일에는 안 들어가요).</p></div>';
-    h += wsMsgHTML('photo') + wsCorrHTML(e);
+      '<p class="hint" style="margin:6px 0 0">빨간펜 받기를 누르면 압축한 사진이 비공개 동기화 공간으로만 가요. 공개되지 않아요.</p></div>';
+    h += wsMsgHTML('photo') + wsReqHTML(d, ph) + wsCorrHTML(e);
     return h + '</section>';
   }
   function wsStartHTML() {
     var s = wsStartSentence(WS_UI.date);
-    return '<section class="card"><h3>📋 제니에게 보낼 시작 문장</h3><p class="wsstart">' + esc(s) + '</p>' +
+    return '<section class="card"><h3>📋 빨간펜 받기가 안 될 때: 시작 문장 보내기</h3><p class="wsstart">' + esc(s) + '</p>' +
       '<div class="btnrow"><button data-act="wscopy">시작 문장 복사</button></div>' +
-      '<p class="hint" style="margin:6px 0 0">이 사이트는 정적 사이트라 제니를 직접 부를 수 없어요. 복사한 문장을 제니와의 대화에 붙여넣고 학습지 사진도 함께 보내 주세요. ' +
+      '<p class="hint" style="margin:6px 0 0">토큰이 없거나 보내기가 안 될 때 쓰는 방법이에요. 복사한 문장을 제니와의 채팅에 붙여넣고 학습지 사진도 함께 보내 주세요. ' +
       '제니가 첨삭을 동기화 데이터에 넣으면 이 화면에 보여요.</p>' + wsMsgHTML('start') + '</section>';
   }
   // ----- 자주 틀리는 문법: 틀린 문제의 문법 태그 모아 세기 -----
@@ -4049,7 +4209,7 @@ main{overflow-wrap:break-word}
       (x.ph ? '<span class="dybadge">📷 사진</span>' : '') + '<span class="tfoldi">' + (open ? '접기 ▴' : '펼치기 ▾') + '</span></span></button>';
     if (open) {
       h += '<div class="dyarcbody">' + (x.ph ? '<img class="wsthumb" src="' + esc(WSP.map[x.date]) + '" alt="' + esc(x.date) + ' 학습지 사진">' : '<p class="hint" style="margin:0">📷 이 기기에는 사진이 없어요</p>') +
-        (x.e ? wsCorrHTML(x.e) : '<p class="hint" style="margin:6px 0 0">사진만 올린 날이에요. 제니에게 시작 문장을 보내면 첨삭이 여기에 생겨요.</p>') +
+        (x.e ? wsCorrHTML(x.e) : '<p class="hint" style="margin:6px 0 0">사진만 올린 날이에요. 이 날짜로 가서 빨간펜 받기를 누르면 첨삭이 여기에 생겨요.</p>') +
         '<div class="btnrow"><button class="small" data-act="wsgo" data-v="' + esc(x.date) + '">이 날짜로 가기</button></div></div>';
     }
     return h + '</li>';
@@ -4073,6 +4233,7 @@ main{overflow-wrap:break-word}
     if (el) el.innerHTML = wsArcBodyHTML(); else render(); // 검색칸은 그대로 두고 목록만 다시 그림
   }
   function viewWorksheet() {
+    wsReqRefresh(); // 첨삭이 도착했으면 완료로
     wspLoad();
     return wsGuideHTML() + wsPhotoHTML() + wsStartHTML() + wsArcHTML() + wsGrammarHTML();
   }
@@ -4978,6 +5139,7 @@ main{overflow-wrap:break-word}
       case 'dyphotodel': phPut(DIARY_UI.date, '').then(function () { dyMsg('사진을 뺐어요.', 'ok'); render(); }, function () { dyMsg('사진을 빼지 못했어요. 다시 눌러 주세요.', 'err'); render(); }); break;
       // 학습지
       case 'wscopy': wsCopyStart(); break;
+      case 'wsreq': wsReqSend(WS_UI.date); break;
       case 'wstoday': wsSetDate(dayStr()); break;
       case 'wsopen': if (id) { WS_UI.open[id] = !WS_UI.open[id]; render(); } break;
       case 'wsmore': WS_UI.more = true; render(); break;
@@ -5203,6 +5365,7 @@ main{overflow-wrap:break-word}
   render();
   setSync(SY.token ? 'ok' : 'off');
   if (SY.token) syncNow(); // 앱을 열면 다른 기기 데이터를 먼저 받아옴
+  wsReqPollStart(); // 빨간펜 요청이 남아 있으면 60초마다 확인
 })();
 </script>
 </body>
