@@ -75,7 +75,10 @@ button.armed{background:var(--no);color:#fff;border-color:#991b1b;box-shadow:0 3
 /* 아래쪽 탭 */
 .tabs{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;background:var(--bg);border-top:3px solid var(--navy);
   padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:10}
-.tabs button{flex:1;max-width:150px;padding:10px 0}
+.tabs button{flex:1 1 0;min-width:0;max-width:150px;padding:10px 0;white-space:nowrap}
+/* 탭 7개: 좁은 화면에서도 글자가 잘리지 않게 (그래도 모자라면 가로로 밀어서 봄, 스크롤바는 숨김) */
+.tabs{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
 .tabs button.on{background:var(--red);color:#fff;border-color:var(--red-d);box-shadow:0 3px 0 var(--red-d)}
 
 .msg{margin:12px 0 0;padding:10px 12px;border-radius:10px;font-size:14px}
@@ -420,6 +423,29 @@ ins.rpins{text-decoration:none;font-weight:700;border-bottom:2px solid #dc2626}
 .dyweak{border-style:dashed}
 .dyrwrow input{flex:3;text-align:left}
 .dyrwrow button{flex:0 0 auto}
+/* 학습지 탭 (움직이는 효과 없음, 일기 탭과 같은 톤) */
+.wsflow{margin:8px 0 0;padding-left:22px}
+.wsflow li{margin:3px 0}
+.wsphoto img{display:block;max-width:100%;max-height:420px;border-radius:10px;border:2px solid var(--line);object-fit:contain;background:#fff}
+.wsphoto .btnrow{margin-top:8px}
+.wsthumb{display:block;max-width:220px;max-height:220px;margin-top:6px;border-radius:10px;border:2px solid var(--line);object-fit:contain}
+.wsstart{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:#fff8e6;border:2px dashed #f5b942;overflow-wrap:anywhere}
+.wsitems{list-style:none;margin:6px 0 0;padding:0}
+.wsitem{padding:8px 0;border-top:1px dashed #f1e7d0;overflow-wrap:anywhere}
+.wsitem:first-child{border-top:0}
+.wsq{margin:0 0 2px;font-weight:700;color:var(--text)}
+.wsq .wsn{display:inline-block;min-width:22px;margin-right:4px;color:#991b1b}
+.wsrow{margin:2px 0;line-height:26px}
+.wsrow b.wsl{display:inline-block;min-width:56px;font-size:13px;color:var(--sub);font-weight:700}
+.wsreason{margin:2px 0;color:#7c2d12;white-space:pre-wrap}
+.wstag{display:inline-block;margin:2px 4px 0 0;padding:0 7px;border-radius:999px;border:1px solid #fca5a5;color:#991b1b;font-size:12px}
+.wsgl{list-style:none;margin:0;padding:0}
+.wsgl li{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.wsgl li:last-child{border-bottom:0}
+.wsgl button{flex:1 1 auto;text-align:left;background:none;border:0;box-shadow:none;padding:2px 0;font-weight:700;color:#991b1b}
+.wsgl button:hover:not(:disabled){background:none;text-decoration:underline}
+.wsbar{flex:0 0 90px;height:8px;border-radius:999px;background:#fde2e2;overflow:hidden}
+.wsbar i{display:block;height:100%;background:#dc2626}
 /* 긴 영어 문장·URL이 화면 밖으로 나가지 않게 */
 main{overflow-wrap:break-word}
 .answer,.wrongrow,.topex,.ex2,.tip,.memo,.msg,.hint,.sumbox,.mcard,.vtext,.prq,.prlive,.prshow,.en,.ko,.ttext,.tfb,.tscene,.tcor,.tfbline,.tmine,.tsum{overflow-wrap:anywhere}
@@ -431,11 +457,14 @@ main{overflow-wrap:break-word}
   .link{padding:6px 2px}
   .exadd,.small{min-height:36px}
 }
+/* 탭 7개: 폰·작은 태블릿에서는 글자·간격을 줄이고, 그래도 모자라면 가로로 밀어서 봄 */
+@media (max-width:560px){
+  .tabs{gap:3px;padding-left:3px;padding-right:3px;justify-content:flex-start}
+  .tabs button{flex:1 0 auto;min-width:44px;padding:10px 3px;font-size:12px;letter-spacing:-.3px;white-space:nowrap}
+}
 /* 폰 화면 (맨 뒤에 둬야 위 규칙보다 우선 적용됨) */
 @media (max-width:420px){
   .card{padding:14px}
-  .tabs{gap:4px;padding-left:4px;padding-right:4px}
-  .tabs button{padding:10px 0;font-size:13px;white-space:nowrap}
   .dyphoto img,.dythumb{max-width:120px;max-height:120px}
   .redpen{font-size:14px}
   .tday{min-height:30px;font-size:12px}
@@ -463,7 +492,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>업무 영어</h1><span class="ver">v26</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>업무 영어</h1><span class="ver">v27</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -471,6 +500,7 @@ main{overflow-wrap:break-word}
   <button data-tab="list">단어장</button>
   <button data-tab="talk">회화</button>
   <button data-tab="diary">일기</button>
+  <button data-tab="worksheet">학습지</button>
   <button data-tab="add">추가</button>
   <button data-tab="settings">설정</button>
 </nav>
@@ -1636,11 +1666,13 @@ main{overflow-wrap:break-word}
   }
   // talk(회화)는 선택 필드: 내용이 있을 때만 넣음 (version은 5 그대로. 예전 기기는 talk를 모르고 지나감)
   // diary(일기)도 같은 방식의 선택 필드 (일기가 하나라도 있을 때만)
-  function remoteDoc(items, del, days, talk, diary) {
+  // worksheet(학습지 첨삭)도 같은 방식의 선택 필드 (첨삭이 하나라도 있을 때만, 사진은 절대 안 넣음)
+  function remoteDoc(items, del, days, talk, diary, worksheet) {
     var doc = { app: 'biz-english', version: 5, updatedAt: new Date().toISOString(), items: items, deleted: del, days: days || ACT };
-    var t = talk || TALK, y = diary || DIARY;
+    var t = talk || TALK, y = diary || DIARY, w = worksheet || WS;
     if (talkHasData(t)) doc.talk = t;
     if (diaryHasData(y)) doc.diary = y;
+    if (wsHasData(w)) doc.worksheet = w;
     return JSON.stringify(doc);
   }
   // 내 계정의 Gist 중에서 이 앱 파일이 든 것을 찾고, 없으면 새로 만듦 (두 번째 기기부터는 자동으로 찾아짐)
@@ -1671,7 +1703,7 @@ main{overflow-wrap:break-word}
     var d;
     try { d = JSON.parse(text || '{}'); } catch (e) { throw { sync: 'parse' }; }
     return { items: Array.isArray(d.items) ? d.items : [], deleted: d.deleted && typeof d.deleted === 'object' ? d.deleted : {}, days: d.days && typeof d.days === 'object' ? d.days : {}, talk: d.talk && typeof d.talk === 'object' ? d.talk : null,
-      diary: d.diary && typeof d.diary === 'object' ? d.diary : null };
+      diary: d.diary && typeof d.diary === 'object' ? d.diary : null, worksheet: d.worksheet && typeof d.worksheet === 'object' ? d.worksheet : null };
   }
   // 두 기기의 데이터를 항목별로 합치기
   function mergeData(li, ld, ri, rd) {
@@ -1723,14 +1755,15 @@ main{overflow-wrap:break-word}
       var mDays = mergeDays(ACT, remote.days), dSig = canonDays(mDays); // 연속 학습일 기록도 합침
       var mTalk = mergeTalk(TALK, remote.talk), tSig = talkSig(mTalk); // 회화 문장·Jenny 피드백·출석도 합침
       var mDiary = mergeDiary(DIARY, remote.diary), ySig = diarySig(mDiary); // 일기·Jenny 첨삭·복습 체크도 합침
-      if (mSig !== sig(S.items, deleted) || dSig !== canonDays(ACT) || tSig !== talkSig(TALK) || ySig !== diarySig(DIARY)) { // 다른 기기에서 바뀐 게 들어옴
-        S.items = m.items; deleted = m.deleted; ACT = mDays; TALK = mTalk; DIARY = mDiary;
-        store(LS_ITEMS, S.items); store(LS_DELETED, deleted); store(LS_DAYS, ACT); store(LS_TALK, TALK); store(LS_DIARY, DIARY);
+      var mWs = mergeWorksheet(WS, remote.worksheet), wSig = worksheetSig(mWs); // 학습지 첨삭도 합침
+      if (mSig !== sig(S.items, deleted) || dSig !== canonDays(ACT) || tSig !== talkSig(TALK) || ySig !== diarySig(DIARY) || wSig !== worksheetSig(WS)) { // 다른 기기에서 바뀐 게 들어옴
+        S.items = m.items; deleted = m.deleted; ACT = mDays; TALK = mTalk; DIARY = mDiary; WS = mWs;
+        store(LS_ITEMS, S.items); store(LS_DELETED, deleted); store(LS_DAYS, ACT); store(LS_TALK, TALK); store(LS_DIARY, DIARY); store(LS_WS, WS);
         refreshAfterSync();
       }
-      if (mSig !== sig(remote.items, remote.deleted) || dSig !== canonDays(remote.days) || tSig !== talkSig(remote.talk) || ySig !== diarySig(remote.diary)) { // 이 기기에서 바뀐 게 있으면 올림
+      if (mSig !== sig(remote.items, remote.deleted) || dSig !== canonDays(remote.days) || tSig !== talkSig(remote.talk) || ySig !== diarySig(remote.diary) || wSig !== worksheetSig(remote.worksheet)) { // 이 기기에서 바뀐 게 있으면 올림
         var files = {};
-        files[GIST_FILE] = { content: remoteDoc(m.items, m.deleted, mDays, mTalk, mDiary) };
+        files[GIST_FILE] = { content: remoteDoc(m.items, m.deleted, mDays, mTalk, mDiary, mWs) };
         await gh('PATCH', '/gists/' + SY.gistId, { files: files }, leaving);
       }
       SY.last = Date.now();
@@ -1760,6 +1793,7 @@ main{overflow-wrap:break-word}
       var sye = diaryEntry(DIARY_UI.date); if (dyMood(sye)) DIARY_UI.mood = sye.mood; // 다른 기기에서 고른 기분
       render();
     }
+    else if (S.tab === 'worksheet') wsRerender(); // 새 첨삭 보이기 (검색어 입력 중이면 그대로)
   }
   // 앱을 닫거나 다른 앱으로 갈 때 남은 걸 올리고, 돌아오면 새로 받음
   if (typeof document.addEventListener === 'function') {
@@ -1783,6 +1817,7 @@ main{overflow-wrap:break-word}
     else if (S.tab === 'settings') html = viewSettings();
     else if (S.tab === 'talk') html = viewTalk();
     else if (S.tab === 'diary') html = viewDiary();
+    else if (S.tab === 'worksheet') html = viewWorksheet();
     else html = viewPractice();
     $app.innerHTML = html;
     var tabs = document.querySelectorAll('.tabs button');
@@ -2881,11 +2916,13 @@ main{overflow-wrap:break-word}
     var tp = talkTopicFor(dayStr(), cat.id);
     return '제니 선생님, ' + cat.ko + ' 주제로 ' + lv.ko + ' 난이도 ' + pf.mins + '분 회화 시작해요. 오늘 주제는 "' + tp.ko + '"예요.';
   }
-  function talkCopyStart() {
-    var s = talkStartSentence();
-    var done = function () { TALK_UI.msg = '시작 문장을 복사했어요. 제니에게 붙여넣어 보내 주세요.'; TALK_UI.msgType = 'ok'; TALK_UI.msgAt = 'start'; render(); };
+  // 제니에게 보낼 문장 복사 (회화·학습지 탭 공용). 클립보드를 못 쓰면 직접 복사할 수 있게 창으로 보여 줌
+  function copyForJenny(s, done) {
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(done, function () { window.prompt('아래 문장을 복사해 제니에게 보내 주세요.', s); });
     else window.prompt('아래 문장을 복사해 제니에게 보내 주세요.', s);
+  }
+  function talkCopyStart() {
+    copyForJenny(talkStartSentence(), function () { TALK_UI.msg = '시작 문장을 복사했어요. 제니에게 붙여넣어 보내 주세요.'; TALK_UI.msgType = 'ok'; TALK_UI.msgAt = 'start'; render(); });
   }
   function talkTimerToggle() {
     if (TALK_UI.tEnd) { TALK_UI.tEnd = 0; TALK_UI.tDone = false; clearInterval(talkTimer); talkTimer = null; }
@@ -3764,6 +3801,283 @@ main{overflow-wrap:break-word}
   }
 
   // =====================================================================
+  // ===== 학습지 탭: 푼 일일 학습지 사진 → 제니 선생님 빨간 펜 첨삭 =====
+  // Gist에는 선택 필드 worksheet로 올라감 (version은 5 그대로. 예전 기기는 worksheet를 모르고 지나감)
+  //   worksheet = { entries: [entry] }
+  //   entry = { id: 'ws-YYYY-MM-DD', date, summary?, createdAt, updatedAt, feedbackAt?,     ← Jenny가 Gist에 씀 (앱은 읽기만)
+  //             items: [{ q, correct?, wrong?, reason?, fixed?, grammar? }] }
+  //     q: 문제 · correct: 정답 · wrong: 내가 틀리게 쓴 부분(없으면 맞은 문제) · reason: 이유 · fixed: 바른 문장
+  //     grammar: 문법 태그 (글자 하나 "시제" 또는 ["시제","관사"], 쉼표로 여러 개도 됨)
+  //   id는 보통 날짜로 정해서 하루에 하나. 다른 id로 넣어도 같은 날짜면 그날 첨삭으로 보임
+  //   합치기: 같은 id면 updatedAt이 늦은 쪽, 같으면 Gist 쪽. 모르는 키는 지우지 않고 그대로 둠
+  //   사진은 이 기기에만 (IndexedDB 'be_ws_photo', 못 쓰면 localStorage에 작은 것만). Gist·백업 파일에는 넣지 않음
+  // =====================================================================
+  var LS_WS = 'be_worksheet_v1', LS_WSPHOTO = 'be_ws_photo_v1';
+  function wsCleanEntries(list) {
+    return Array.isArray(list) ? list.filter(function (e) { return e && typeof e === 'object' && typeof e.id === 'string' && e.id && isDay(e.date); }) : [];
+  }
+  function cleanWorksheet(w) {
+    w = w && typeof w === 'object' ? w : {};
+    return { entries: wsCleanEntries(w.entries) };
+  }
+  var WS = cleanWorksheet(load(LS_WS, null));
+  function wsHasData(w) { return !!(w && w.entries && w.entries.length); }
+  function wsOrder(a, b) { return a.date !== b.date ? (a.date < b.date ? 1 : -1) : num(b.updatedAt, 0) - num(a.updatedAt, 0); }
+  function mergeWorksheet(l, r) {
+    l = cleanWorksheet(l); r = cleanWorksheet(r);
+    var map = {};
+    l.entries.forEach(function (e) { map[e.id] = e; });
+    r.entries.forEach(function (re) { var le = map[re.id]; if (!le || num(re.updatedAt, 0) >= num(le.updatedAt, 0)) map[re.id] = re; });
+    return { entries: Object.keys(map).map(function (id) { return map[id]; }).sort(wsOrder) };
+  }
+  function worksheetSig(w) {
+    w = cleanWorksheet(w);
+    return canonJSON(w.entries.slice().sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; }));
+  }
+  // 그날 첨삭: 'ws-날짜' id 먼저, 없으면 같은 날짜 중 가장 최근 것
+  function wsEntry(d) {
+    var e = WS.entries.find(function (x) { return x.id === 'ws-' + d; });
+    return e || WS.entries.filter(function (x) { return x.date === d; }).sort(wsOrder)[0] || null;
+  }
+  function wsTags(g) {
+    var list = Array.isArray(g) ? g : typeof g === 'string' ? g.split(/[,，、]/) : [];
+    return list.map(function (x) { return typeof x === 'string' ? x.trim() : ''; }).filter(Boolean);
+  }
+  // 문제 목록: 모양이 이상한 것은 빼고 글자로만
+  function wsItems(e) {
+    return (e && Array.isArray(e.items) ? e.items : []).filter(function (it) { return it && typeof it === 'object'; }).map(function (it) {
+      return { q: str(it.q), correct: str(it.correct), wrong: str(it.wrong), reason: str(it.reason), fixed: str(it.fixed), grammar: wsTags(it.grammar) };
+    }).filter(function (it) { return it.q || it.correct || it.wrong || it.reason || it.fixed; });
+  }
+  function wsWrongN(e) { return wsItems(e).filter(function (it) { return it.wrong; }).length; }
+  // 1줄 요약: Jenny가 넣은 summary, 없으면 "문제 N개 · 틀린 것 M개"
+  function wsSummary(e) {
+    var s = e && typeof e.summary === 'string' ? e.summary.trim() : '';
+    if (s) return { t: clip(s, 120), auto: false };
+    var n = wsItems(e).length;
+    return { t: n ? '문제 ' + n + '개 · 틀린 것 ' + wsWrongN(e) + '개' : '첨삭 내용 없음', auto: true };
+  }
+
+  // ----- 사진: 이 기기에만 (일기 사진과 같은 방식, 저장소만 따로) -----
+  var WSP_DB = 'be_ws_photo', WSP_STORE = 'photos', WSP_LS_MAX = 300000;
+  var WSP = { map: {}, loaded: false, loading: false, db: null, ls: false }, WSP_NODB = { nodb: true };
+  function wspDB() {
+    return new Promise(function (res) {
+      if (WSP.db) return res(WSP.db);
+      if (WSP.ls || typeof indexedDB === 'undefined' || !indexedDB) { WSP.ls = true; return res(null); }
+      var rq;
+      try { rq = indexedDB.open(WSP_DB, 1); } catch (e) { WSP.ls = true; return res(null); }
+      rq.onupgradeneeded = function () { var db = rq.result; if (!db.objectStoreNames.contains(WSP_STORE)) db.createObjectStore(WSP_STORE, { keyPath: 'date' }); };
+      rq.onsuccess = function () { WSP.db = rq.result; res(WSP.db); };
+      rq.onerror = function () { WSP.ls = true; res(null); };
+    });
+  }
+  function wspTx(mode, fn) {
+    return wspDB().then(function (db) {
+      if (!db) return WSP_NODB;
+      return new Promise(function (res, rej) {
+        var tx = db.transaction(WSP_STORE, mode), rq = fn(tx.objectStore(WSP_STORE));
+        tx.oncomplete = function () { res(rq ? rq.result : null); };
+        tx.onerror = tx.onabort = function () { rej(tx.error || new Error('IndexedDB')); };
+      });
+    });
+  }
+  function wspLsMap() { var m = load(LS_WSPHOTO, {}); return m && typeof m === 'object' ? m : {}; }
+  function wspLoad() {
+    if (WSP.loaded || WSP.loading) return;
+    WSP.loading = true;
+    wspTx('readonly', function (s) { return s.getAll(); }).then(function (list) {
+      if (list === WSP_NODB) WSP.map = wspLsMap();
+      else (list || []).forEach(function (p) { if (p && isDay(p.date) && typeof p.dataUrl === 'string') WSP.map[p.date] = p.dataUrl; });
+    }, function () { WSP.ls = true; WSP.map = wspLsMap(); }).then(function () {
+      WSP.loaded = true; WSP.loading = false;
+      wsRerender();
+    });
+  }
+  // dataUrl이 ''이면 지움
+  function wspPut(d, dataUrl) {
+    return wspTx('readwrite', function (s) { return dataUrl ? s.put({ date: d, dataUrl: dataUrl, at: Date.now() }) : s.delete(d); }).then(function (r) {
+      if (r === WSP_NODB) {
+        if (dataUrl && dataUrl.length > WSP_LS_MAX) throw { photo: 'big' };
+        var m = wspLsMap();
+        if (dataUrl) m[d] = dataUrl; else delete m[d];
+        if (!store(LS_WSPHOTO, m)) throw { photo: 'quota' };
+      }
+      if (dataUrl) WSP.map[d] = dataUrl; else delete WSP.map[d];
+    });
+  }
+  async function wsPhoto(file) {
+    var d = WS_UI.date;
+    try {
+      if (!/^image\//.test(file.type || '')) throw { photo: 'format' };
+      await wspDB();
+      // 학습지 글씨가 읽히게 크게. localStorage로 저장해야 하는 브라우저면 작게 줄임
+      var r = await photoToJpeg(file, WSP.ls ? 900 : 1400);
+      if (WSP.ls && r.dataUrl.length > WSP_LS_MAX) r = await photoToJpeg(file, 640);
+      await wspPut(d, r.dataUrl);
+      wsMsg(d + ' 학습지 사진을 저장했어요. 사진은 이 기기에만 있어요. 아래 시작 문장을 복사해 제니에게 사진과 함께 보내 주세요.', 'ok', 'photo');
+    } catch (e) {
+      wsMsg(e && e.photo === 'format' ? '사진 파일을 읽지 못했어요. JPG·PNG 사진을 골라 주세요.'
+        : e && e.photo === 'big' ? '사진이 너무 커서 이 브라우저에 저장하지 못했어요.'
+        : '저장 공간이 부족해서 사진을 저장하지 못했어요.', 'err', 'photo');
+    }
+  }
+
+  // ----- 화면 -----
+  var WS_UI = { date: dayStr(), msg: '', msgType: 'ok', msgAt: 'photo', q: '', open: {}, more: false };
+  function wsMsg(m, type, at) { WS_UI.msg = m; WS_UI.msgType = type || 'ok'; WS_UI.msgAt = at || 'photo'; wsRerender(); }
+  function wsMsgHTML(at) { return WS_UI.msg && WS_UI.msgAt === at ? '<p class="msg ' + WS_UI.msgType + '" role="status">' + esc(WS_UI.msg) + '</p>' : ''; }
+  function wsBusy() { var a = document.activeElement; return !!(a && a.id === 'wsQ'); }
+  function wsRerender() { if (S.tab === 'worksheet' && !wsBusy()) render(); }
+  function wsSetDate(d) {
+    if (!isDay(d) || d > dayStr()) { wsMsg('날짜는 오늘이나 그 전 날짜로 골라 주세요.', 'err', 'photo'); return; }
+    WS_UI.date = d; WS_UI.msg = '';
+    render();
+  }
+  function wsWeekday(d) { return ['일', '월', '화', '수', '목', '금', '토'][new Date(d + 'T00:00:00').getDay()]; }
+  function wsStartSentence(d) {
+    return '제니 선생님, ' + (d === dayStr() ? '오늘(' + d + ')' : d) + ' 학습지 사진 올렸어요. 첨삭해 주세요.';
+  }
+  function wsCopyStart() {
+    copyForJenny(wsStartSentence(WS_UI.date), function () { wsMsg('시작 문장을 복사했어요. 제니에게 학습지 사진과 함께 붙여넣어 보내 주세요.', 'ok', 'start'); });
+  }
+  // 첨삭 상세: 문제마다 정답/틀린 부분(빨간 펜)·이유·바른 문장·문법 태그
+  function wsItemHTML(it, i) {
+    var h = '<li class="wsitem"><p class="wsq"><span class="wsn">' + (i + 1) + '.</span>' + (it.q ? esc(it.q) : '문제 ' + (i + 1)) + '</p>';
+    if (it.wrong) {
+      h += '<p class="wsrow rpline"><b class="wsl">빨간 펜</b> ' + (it.correct ? redPenHTML(it.wrong, it.correct) : '<del class="rpdel">' + esc(it.wrong) + '</del>') + '</p>';
+      if (it.correct) h += '<p class="wsrow"><b class="wsl">정답</b> <b class="rpgood">' + esc(it.correct) + '</b></p>';
+    } else if (it.correct) {
+      h += '<p class="wsrow"><b class="wsl">정답</b> <b class="rpgood">' + esc(it.correct) + '</b> <span class="rpok">✓ 맞았어요</span></p>';
+    }
+    if (it.reason) h += '<p class="wsreason"><b class="wsl">이유</b> ' + esc(it.reason) + '</p>';
+    if (it.fixed) h += '<div class="tcorrow"><p class="rpcor"><b>바른 문장</b> ' + esc(it.fixed) + '</p>' + spkBtn(it.fixed) + '</div>';
+    if (it.grammar.length) h += '<p class="wsrow">' + it.grammar.map(function (g) { return '<span class="wstag">#' + esc(g) + '</span>'; }).join('') + '</p>';
+    return h + '</li>';
+  }
+  function wsCorrHTML(e) {
+    if (!e) return '<div class="tfb empty-fb">✍ 아직 첨삭 전이에요. 제니 선생님이 첨삭하면 여기에 빨간 펜으로 보여요.</div>';
+    var items = wsItems(e), ft = fbTime(e) || num(e.updatedAt, 0), s = wsSummary(e);
+    return '<div class="redpen"><p class="rphead"><b>✍ 제니 선생님 첨삭</b>' + (ft ? ' <span class="hint">' + esc(dayOf(ft)) + '</span>' : '') + '</p>' +
+      (s.auto ? '' : '<p class="rpfb" style="margin:0 0 4px">' + esc(s.t) + '</p>') +
+      (items.length ? '<ol class="wsitems">' + items.map(wsItemHTML).join('') + '</ol>' : '<p class="hint" style="margin:0">문제별 첨삭이 아직 없어요.</p>') + '</div>';
+  }
+  function wsGuideHTML() {
+    var t = dayStr();
+    return '<section class="card"><h2 class="ttl">Daniel의 일일 학습지</h2>' +
+      '<div class="dyq"><span class="duetag">오늘</span> <b>' + t + ' (' + wsWeekday(t) + ')</b><br>푼 학습지를 사진으로 올려 주세요.</div>' +
+      '<ol class="wsflow"><li>📷 푼 학습지를 <b>사진으로 올리기</b></li><li>📋 제니에게 <b>시작 문장 보내기</b> (사진도 함께)</li><li>✍ 제니 선생님 <b>첨삭이 이 화면에 표시</b>돼요 (동기화되면 자동으로)</li></ol></section>';
+  }
+  function wsPhotoHTML() {
+    var d = WS_UI.date, today = dayStr(), ph = WSP.map[d], e = wsEntry(d);
+    var h = '<section class="card"><h3>📷 학습지 사진</h3>' +
+      '<div class="row dydate"><label for="wsDate" class="tlabel" style="margin:0">날짜</label>' +
+      '<input id="wsDate" type="date" max="' + today + '" value="' + d + '">' +
+      (d !== today ? '<button class="small" data-act="wstoday">오늘로</button>' : '') + '</div>';
+    h += '<div class="dyupwrap">' + (ph
+      ? '<div class="wsphoto"><img src="' + esc(ph) + '" alt="' + esc(d) + ' 학습지 사진"><div class="btnrow"><button class="small" data-act="wsphotodel">사진 빼기</button>' +
+        '<label class="btn small" for="wsPhoto">📷 다른 사진으로</label></div><input id="wsPhoto" type="file" accept="image/*" hidden></div>'
+      : '<label class="btn dyup" for="wsPhoto">📷 학습지 사진 올리기<small>카메라로 찍거나 앨범에서 골라요</small></label><input id="wsPhoto" type="file" accept="image/*" hidden>') +
+      '<p class="hint" style="margin:6px 0 0">사진은 이 기기에만 날짜별로 저장돼요 (Gist·백업 파일에는 안 들어가요).</p></div>';
+    h += wsMsgHTML('photo') + wsCorrHTML(e);
+    return h + '</section>';
+  }
+  function wsStartHTML() {
+    var s = wsStartSentence(WS_UI.date);
+    return '<section class="card"><h3>📋 제니에게 보낼 시작 문장</h3><p class="wsstart">' + esc(s) + '</p>' +
+      '<div class="btnrow"><button data-act="wscopy">시작 문장 복사</button></div>' +
+      '<p class="hint" style="margin:6px 0 0">이 사이트는 정적 사이트라 제니를 직접 부를 수 없어요. 복사한 문장을 제니와의 대화에 붙여넣고 학습지 사진도 함께 보내 주세요. ' +
+      '제니가 첨삭을 동기화 데이터에 넣으면 이 화면에 보여요.</p>' + wsMsgHTML('start') + '</section>';
+  }
+  // ----- 자주 틀리는 문법: 틀린 문제의 문법 태그 모아 세기 -----
+  function wsGrammarStats() {
+    var map = {};
+    WS.entries.forEach(function (e) {
+      wsItems(e).forEach(function (it) {
+        if (!it.wrong) return;
+        var seen = {};
+        it.grammar.forEach(function (g) {
+          var k = g.toLowerCase();
+          if (seen[k]) return; seen[k] = 1;
+          var o = map[k] || (map[k] = { tag: g, n: 0, last: '' });
+          o.n++; if (e.date > o.last) o.last = e.date;
+        });
+      });
+    });
+    return Object.keys(map).map(function (k) { return map[k]; })
+      .sort(function (a, b) { return (b.n - a.n) || (a.last < b.last ? 1 : a.last > b.last ? -1 : 0) || (a.tag < b.tag ? -1 : 1); });
+  }
+  function wsGrammarHTML() {
+    var st = wsGrammarStats(), h = '<section class="card"><h3>📊 자주 틀리는 문법 <span class="tbadge">' + st.length + '</span></h3>';
+    if (!st.length) return h + '<p class="hint" style="margin:0">아직 모인 문법이 없어요. 첨삭에 문법 태그가 쌓이면 자주 틀리는 순서로 여기에 보여 줄게요.</p></section>';
+    var max = st[0].n;
+    return h + '<ul class="wsgl">' + st.slice(0, 12).map(function (g) {
+      return '<li><button data-act="wstag" data-v="' + esc(g.tag) + '" title="이 문법으로 아카이브 찾기">#' + esc(g.tag) + '</button>' +
+        '<span class="wsbar" aria-hidden="true"><i style="width:' + Math.max(8, Math.round(g.n / max * 100)) + '%"></i></span><b>' + g.n + '번</b></li>';
+    }).join('') + '</ul><p class="hint" style="margin:6px 0 0">문법을 누르면 그 문법이 나온 첨삭을 아래에서 찾아 줘요.</p></section>';
+  }
+  // ----- 지난 첨삭 아카이브: 날짜 최신순·검색·펼쳐 보기 (사진만 올린 날도 포함, 사진은 이 기기에서만 보임) -----
+  function wsArcAll() {
+    var out = [], days = {};
+    WS.entries.forEach(function (e) {
+      days[e.date] = 1;
+      var s = wsSummary(e);
+      out.push({ id: e.id, date: e.date, e: e, ph: !!WSP.map[e.date], sum: s.t, auto: s.auto, up: num(e.updatedAt, 0) });
+    });
+    Object.keys(WSP.map).forEach(function (d) {
+      if (!isDay(d) || days[d] || !WSP.map[d]) return;
+      out.push({ id: 'wsph-' + d, date: d, e: null, ph: true, sum: '', auto: true, up: 0 });
+    });
+    return out.sort(function (a, b) { return a.date !== b.date ? (a.date < b.date ? 1 : -1) : b.up - a.up; });
+  }
+  // 검색: 띄어 쓴 낱말이 모두 들어 있으면 (날짜·요약·본문(문제·정답·틀린 부분·이유·바른 문장·문법), 대소문자 무시)
+  function wsArcFiltered() {
+    var terms = str(WS_UI.q).toLowerCase().split(/\s+/).filter(Boolean), all = wsArcAll();
+    if (!terms.length) return all;
+    return all.filter(function (x) {
+      var body = x.e ? wsItems(x.e).map(function (it) { return [it.q, it.correct, it.wrong, it.reason, it.fixed, it.grammar.join(' ')].join('\n'); }).join('\n') : '';
+      var hay = [x.date, x.sum, body].join('\n').toLowerCase();
+      return terms.every(function (t) { return hay.indexOf(t) >= 0; });
+    });
+  }
+  function wsArcLi(x) {
+    var open = !!WS_UI.open[x.id], wn = x.e ? wsWrongN(x.e) : 0;
+    var h = '<li class="dyarc' + (open ? ' open' : '') + '"><button class="dyarcbtn" data-act="wsopen" data-id="' + esc(x.id) + '" aria-expanded="' + open + '">' +
+      '<span class="dyarct"><b>' + esc(x.date) + '</b></span>' +
+      '<span class="dysum">' + (x.e ? esc(x.sum) + (x.auto ? '' : ' <i>· 요약</i>') : '📷 사진만 올렸어요 · 첨삭 전') + '</span>' +
+      '<span class="dybadges">' + (x.e ? '<span class="dybadge red">✍ 첨삭</span>' + (wn ? '<span class="dybadge">틀린 것 ' + wn + '</span>' : '') : '') +
+      (x.ph ? '<span class="dybadge">📷 사진</span>' : '') + '<span class="tfoldi">' + (open ? '접기 ▴' : '펼치기 ▾') + '</span></span></button>';
+    if (open) {
+      h += '<div class="dyarcbody">' + (x.ph ? '<img class="wsthumb" src="' + esc(WSP.map[x.date]) + '" alt="' + esc(x.date) + ' 학습지 사진">' : '<p class="hint" style="margin:0">📷 이 기기에는 사진이 없어요</p>') +
+        (x.e ? wsCorrHTML(x.e) : '<p class="hint" style="margin:6px 0 0">사진만 올린 날이에요. 제니에게 시작 문장을 보내면 첨삭이 여기에 생겨요.</p>') +
+        '<div class="btnrow"><button class="small" data-act="wsgo" data-v="' + esc(x.date) + '">이 날짜로 가기</button></div></div>';
+    }
+    return h + '</li>';
+  }
+  function wsArcBodyHTML() {
+    var list = wsArcFiltered(), q = str(WS_UI.q), shown = WS_UI.more ? list : list.slice(0, 10);
+    if (!list.length) return '<p class="hint" style="margin:0">' + (q ? '"' + esc(q) + '"에 맞는 첨삭이 없어요.' : '아직 지난 첨삭이 없어요.') + '</p>';
+    var h = (q ? '<p class="hint" style="margin:0 0 4px">찾은 첨삭 ' + list.length + '개</p>' : '') + '<ul class="tlist dyarcl">' + shown.map(wsArcLi).join('') + '</ul>';
+    if (list.length > shown.length) h += '<button class="small" data-act="wsmore">더 보기 (' + (list.length - shown.length) + ')</button>';
+    return h;
+  }
+  function wsArcHTML() {
+    var all = wsArcAll(), h = '<section class="card"><h3>🗂 지난 첨삭 아카이브 <span class="tbadge">' + all.length + '</span></h3>';
+    if (!all.length) return h + '<p class="hint" style="margin:0">아직 지난 첨삭이 없어요. 사진을 올리거나 첨삭을 받으면 날짜별로 여기에 쌓여요.</p></section>';
+    return h + '<div class="dyarcq"><input id="wsQ" type="search" autocomplete="off" spellcheck="false" placeholder="🔍 검색: 날짜·요약·본문·문법" aria-label="학습지 첨삭 검색 (날짜·요약·본문·문법)" value="' + esc(WS_UI.q) + '"></div>' +
+      '<div id="wsArcBody">' + wsArcBodyHTML() + '</div></section>';
+  }
+  function wsArcSearch(v) {
+    WS_UI.q = v; WS_UI.more = false;
+    var el = document.getElementById('wsArcBody');
+    if (el) el.innerHTML = wsArcBodyHTML(); else render(); // 검색칸은 그대로 두고 목록만 다시 그림
+  }
+  function viewWorksheet() {
+    wspLoad();
+    return wsGuideHTML() + wsPhotoHTML() + wsStartHTML() + wsArcHTML() + wsGrammarHTML();
+  }
+
+  // =====================================================================
   // ===== 짝 맞추기 게임 (Quizlet Match 방식) =====
   // 영어 카드와 뜻 카드 6쌍을 빨리 짝지어. 틀리면 1초 벌칙
   // =====================================================================
@@ -4471,6 +4785,7 @@ main{overflow-wrap:break-word}
     var data = { app: 'biz-english', version: 7, exportedAt: new Date().toISOString(), count: S.items.length, items: S.items, days: ACT };
     if (talkHasData(TALK)) data.talk = TALK; // 회화 문장·피드백·출석 (선택 필드)
     if (diaryHasData(DIARY)) data.diary = DIARY; // 일기·첨삭·복습 체크 (선택 필드, 사진은 안 넣음)
+    if (wsHasData(WS)) data.worksheet = WS; // 학습지 첨삭 (선택 필드, 사진은 안 넣음)
     var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -4531,8 +4846,12 @@ main{overflow-wrap:break-word}
     var haveDy = {}, diaryAdd = [], dy = d && !Array.isArray(d) && d.diary ? cleanDiary(d.diary) : null;
     DIARY.entries.forEach(function (e) { haveDy[e.id] = 1; });
     if (dy) dy.entries.forEach(function (e) { if (!haveDy[e.id] && typeof e.text === 'string' && str(e.text)) { haveDy[e.id] = 1; diaryAdd.push(e); } });
+    // 학습지 첨삭: 지금 없는 것(id 기준)만 더함. 있는 첨삭은 고치지 않음
+    var haveWs = {}, wsAdd = [], wk = d && !Array.isArray(d) && d.worksheet ? cleanWorksheet(d.worksheet) : null;
+    WS.entries.forEach(function (e) { haveWs[e.id] = 1; });
+    if (wk) wk.entries.forEach(function (e) { if (!haveWs[e.id]) { haveWs[e.id] = 1; wsAdd.push(e); } });
     return { add: add, skipped: skipped, total: arr.length, days: d && !Array.isArray(d) && d.days && typeof d.days === 'object' ? d.days : null,
-      talkAdd: talkAdd, talkAtt: tk ? tk.att : null, levelAdd: levelAdd, diaryAdd: diaryAdd };
+      talkAdd: talkAdd, talkAtt: tk ? tk.att : null, levelAdd: levelAdd, diaryAdd: diaryAdd, wsAdd: wsAdd };
   }
   function importFile(file) {
     var rd = new FileReader();
@@ -4540,11 +4859,11 @@ main{overflow-wrap:break-word}
       var plan;
       try { plan = importPlan(JSON.parse(rd.result)); } catch (e) { plan = null; }
       if (!plan) { alert('백업 파일을 읽지 못했어. 내보내기로 만든 파일인지 확인해 줘. (아무것도 바꾸지 않았어)'); return; }
-      var tn = plan.talkAdd.length, ln = plan.levelAdd.length, yn = plan.diaryAdd.length;
-      if (!plan.add.length && !tn && !ln && !yn) { alert('가져올 새 항목이 없어. 파일의 ' + plan.total + '개는 이미 있거나 쓸 수 없어서 건너뛰었어.'); return; }
+      var tn = plan.talkAdd.length, ln = plan.levelAdd.length, yn = plan.diaryAdd.length, wn = plan.wsAdd.length;
+      if (!plan.add.length && !tn && !ln && !yn && !wn) { alert('가져올 새 항목이 없어. 파일의 ' + plan.total + '개는 이미 있거나 쓸 수 없어서 건너뛰었어.'); return; }
       // 실제로 넣기 전에 확인 (기존 항목은 고치거나 지우지 않고 새 항목만 더함)
       if (!confirm('파일에서 ' + plan.total + '개를 읽었어.\n새로 더할 항목: ' + plan.add.length + '개\n이미 있거나 쓸 수 없어서 건너뛸 항목: ' + plan.skipped + '개' +
-        (tn ? '\n새로 더할 회화 문장: ' + tn + '개' : '') + (ln ? '\n새로 더할 레벨 테스트 기록: ' + ln + '개' : '') + (yn ? '\n새로 더할 일기: ' + yn + '개' : '') + '\n\n지금 단어장 ' + S.items.length + '개는 그대로 두고 더할게. 가져올까?')) return;
+        (tn ? '\n새로 더할 회화 문장: ' + tn + '개' : '') + (ln ? '\n새로 더할 레벨 테스트 기록: ' + ln + '개' : '') + (yn ? '\n새로 더할 일기: ' + yn + '개' : '') + (wn ? '\n새로 더할 학습지 첨삭: ' + wn + '개' : '') + '\n\n지금 단어장 ' + S.items.length + '개는 그대로 두고 더할게. 가져올까?')) return;
       plan.add.forEach(function (a) { S.items.push(newItem(a.type, a.fields)); });
       if (plan.days) { ACT = mergeDays(ACT, plan.days); store(LS_DAYS, ACT); }
       if (tn || ln || plan.talkAtt) {
@@ -4552,8 +4871,9 @@ main{overflow-wrap:break-word}
         store(LS_TALK, TALK);
       }
       if (yn) { DIARY = mergeDiary(DIARY, { entries: plan.diaryAdd }); store(LS_DIARY, DIARY); }
+      if (wn) { WS = mergeWorksheet(WS, { entries: plan.wsAdd }); store(LS_WS, WS); }
       persist();
-      alert(plan.add.length + '개를 가져왔어.' + (tn ? ' 회화 문장 ' + tn + '개도 더했어.' : '') + (ln ? ' 레벨 테스트 기록 ' + ln + '개도 더했어.' : '') + (yn ? ' 일기 ' + yn + '개도 더했어.' : '') + (plan.skipped ? ' ' + plan.skipped + '개는 건너뛰었어.' : ''));
+      alert(plan.add.length + '개를 가져왔어.' + (tn ? ' 회화 문장 ' + tn + '개도 더했어.' : '') + (ln ? ' 레벨 테스트 기록 ' + ln + '개도 더했어.' : '') + (yn ? ' 일기 ' + yn + '개도 더했어.' : '') + (wn ? ' 학습지 첨삭 ' + wn + '개도 더했어.' : '') + (plan.skipped ? ' ' + plan.skipped + '개는 건너뛰었어.' : ''));
       render();
     };
     rd.readAsText(file);
@@ -4565,7 +4885,7 @@ main{overflow-wrap:break-word}
     if (!t || t.disabled) return;
     if (t.dataset.tab) {
       stopLoop();
-      S.tab = t.dataset.tab; S.msg = ''; S.editId = null; S.edit = null; S.delArm = null; TALK_UI.msg = ''; DIARY_UI.msg = '';
+      S.tab = t.dataset.tab; S.msg = ''; S.editId = null; S.edit = null; S.delArm = null; TALK_UI.msg = ''; DIARY_UI.msg = ''; WS_UI.msg = '';
       render(); window.scrollTo(0, 0);
       return;
     }
@@ -4656,6 +4976,14 @@ main{overflow-wrap:break-word}
       case 'dyrev': diaryReview(id, t.dataset.k); break;
       case 'dyrevdone': DIARY_UI.showDone = !DIARY_UI.showDone; render(); break;
       case 'dyphotodel': phPut(DIARY_UI.date, '').then(function () { dyMsg('사진을 뺐어요.', 'ok'); render(); }, function () { dyMsg('사진을 빼지 못했어요. 다시 눌러 주세요.', 'err'); render(); }); break;
+      // 학습지
+      case 'wscopy': wsCopyStart(); break;
+      case 'wstoday': wsSetDate(dayStr()); break;
+      case 'wsopen': if (id) { WS_UI.open[id] = !WS_UI.open[id]; render(); } break;
+      case 'wsmore': WS_UI.more = true; render(); break;
+      case 'wsgo': wsSetDate(v); try { window.scrollTo(0, 0); } catch (err) {} break;
+      case 'wstag': WS_UI.q = v || ''; WS_UI.more = false; WS_UI.open = {}; render(); break;
+      case 'wsphotodel': wspPut(WS_UI.date, '').then(function () { wsMsg('사진을 뺐어요.', 'ok', 'photo'); }, function () { wsMsg('사진을 빼지 못했어요. 다시 눌러 주세요.', 'err', 'photo'); }); break;
       case 'recstart': recStart(); break;
       case 'recstop': recStop(); break;
       case 'recdel': recDel(id); break;
@@ -4763,6 +5091,7 @@ main{overflow-wrap:break-word}
     else if (id === 'dyIn') { DIARY_UI.draft = t.value; lsSet(LS_DIARYDRAFT, { date: DIARY_UI.date, text: t.value, mood: DIARY_UI.mood }); } // 쓰던 일기도 이 기기에만
     else if (id === 'dyRw') DIARY_UI.rw = t.value;
     else if (id === 'dyQ') diaryArcSearch(t.value);
+    else if (id === 'wsQ') wsArcSearch(t.value);
   });
 
   document.addEventListener('change', function (e) {
@@ -4787,6 +5116,8 @@ main{overflow-wrap:break-word}
     if (t.id === 'tbl-pick' && t.files && t.files[0]) { handleTableImage(t.files[0]); try { t.value = ''; } catch (err) {} }
     if (t.id === 'dyDate') diarySetDate(t.value);
     if (t.id === 'dyPhoto' && t.files && t.files[0]) { diaryPhoto(t.files[0]); try { t.value = ''; } catch (err) {} }
+    if (t.id === 'wsDate') wsSetDate(t.value);
+    if (t.id === 'wsPhoto' && t.files && t.files[0]) { wsPhoto(t.files[0]); try { t.value = ''; } catch (err) {} }
   });
 
   // 표 붙여넣기 칸에 붙여 넣을 때
