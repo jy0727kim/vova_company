@@ -431,6 +431,8 @@ ins.rpins{text-decoration:none;font-weight:700;border-bottom:2px solid #dc2626}
 .wsthumb{display:block;max-width:220px;max-height:220px;margin-top:6px;border-radius:10px;border:2px solid var(--line);object-fit:contain}
 .wsreq{margin:10px 0 12px}
 button.wsreqbtn{display:block;width:100%;box-sizing:border-box;padding:14px 12px;font-size:18px;font-weight:700}
+button.wsreqbtn:disabled{background:#e5e7eb;color:#9ca3af;border-color:#c5cbd3;box-shadow:0 3px 0 #c5cbd3;cursor:default}
+button.wsreqbtn.reqlock:disabled{color:#4b5563}
 .wssteps{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 0}
 .wsstep{padding:3px 10px;border-radius:999px;border:2px solid var(--line);color:var(--sub);font-size:14px}
 .wsstep.past{color:#166534;border-color:#86efac}
@@ -3510,6 +3512,7 @@ main{overflow-wrap:break-word}
     }, function () { PH.ls = true; var m = load(LS_DIARYPHOTO, {}); PH.map = m && typeof m === 'object' ? m : {}; }).then(function () {
       PH.loaded = true; PH.loading = false;
       if (S.tab === 'diary') diaryRerender();
+      dyPhotoCleanup(); // 첨삭이 끝난 날 사진이 남아 있으면 정리
     });
   }
   // dataUrl이 ''이면 지움
@@ -3801,12 +3804,10 @@ main{overflow-wrap:break-word}
       '<span class="dyarct">' + (x.mood ? '<span class="dymood" title="' + esc(x.mood.en) + '">' + x.mood.em + ' ' + esc(x.mood.ko) + '</span> ' : '') +
         '<b>' + esc(x.date) + '</b>' + (x.title ? ' · ' + esc(x.title) : '') + '</span>' +
       '<span class="dybadges">' + (hasJ ? '<span class="dybadge red">✍ 첨삭</span>' : e && !x.po ? '<span class="dybadge">첨삭 전</span>' : '') +
-      (x.ph ? '<span class="dybadge">📷 사진</span>' : '') + (e && e.rewriteOk ? '<span class="dybadge">✏ 미션 완료</span>' : '') +
+      (e && e.rewriteOk ? '<span class="dybadge">✏ 미션 완료</span>' : '') +
       '<span class="tfoldi">' + (open ? '접기 ▴' : '펼치기 ▾') + '</span></span></button>';
-    if (open) {
+    if (open) { // 아카이브는 글만: 원문·교정문·요약 (사진은 안 보여 줌)
       h += '<div class="dyarcbody">' + (e && !x.po ? '<p class="ttext dytext">' + esc(dyText(e)) + '</p>' : '<p class="hint" style="margin:0">글 없이 사진만 올린 날이에요.' + (x.ph && !hasJ ? ' 이 날짜로 가서 빨간펜 받기를 누르면 제니 선생님이 사진을 읽고 첨삭해요.' : '') + '</p>') +
-        (x.ph ? '<img class="dythumb" src="' + esc(PH.map[x.date]) + '" alt="' + esc(x.date) + ' 일기 사진">'
-          : '<p class="hint" style="margin:6px 0 0">' + (x.po ? '📷 사진은 올린 기기에만 있어요.' : '📷 사진 없음') + '</p>') +
         (e && (!x.po || hasJ) ? dyCorrHTML(e) : '') +
         '<div class="btnrow"><button class="small" data-act="dygo" data-v="' + esc(x.date) + '">이 날짜 일기 열기</button></div></div>';
     }
@@ -4005,10 +4006,33 @@ main{overflow-wrap:break-word}
     var out = {};
     if (m && typeof m === 'object') Object.keys(m).forEach(function (d) {
       var r = m[d];
-      if (isDay(d) && r && WSREQ_ORDER[r.status] && typeof r.requestedAt === 'string') out[d] = { status: r.status, requestedAt: r.requestedAt };
+      if (isDay(d) && r && WSREQ_ORDER[r.status] && typeof r.requestedAt === 'string') {
+        out[d] = { status: r.status, requestedAt: r.requestedAt };
+        if (typeof r.sig === 'string' && r.sig) out[d].sig = r.sig; // 보낸 사진 표시(이 기기 사진의 짧은 해시)
+      }
     });
     return out;
   }
+  // 사진 표시: 길이 + 짧은 해시 (사진 내용은 저장 안 함). 같은 사진이면 같은 값
+  var PHSIG_C = { s: null, v: '' };
+  function phSig(s) {
+    if (typeof s !== 'string' || !s) return '';
+    if (PHSIG_C.s === s) return PHSIG_C.v;
+    var h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) | 0;
+    PHSIG_C.s = s; PHSIG_C.v = s.length + ':' + (h >>> 0).toString(36);
+    return PHSIG_C.v;
+  }
+  // 이미 요청한 사진이면 잠금 (새 사진이면 다시 보낼 수 있음). 예전 기록(sig 없음)은 지금 사진을 보낸 사진으로 봄
+  function reqLocked(map, key, d, ph) {
+    var r = map[d];
+    if (!r) return false;
+    if (!ph) return true;
+    var s = phSig(ph);
+    if (!r.sig) { r.sig = s; store(key, map); return true; }
+    return r.sig === s;
+  }
+  function reqLockLabel(st) { return st === 'done' ? '✓ 빨간펜 완료' : st === 'reviewing' ? '✓ 첨삭 중' : '✓ 요청 보냈어요'; }
   var WSRQ = wsReqClean(load(LS_WSREQ, null));
   var WSR = { busy: '', enc: null, timer: null }; // enc: 테스트용 압축 함수 바꿔치기 (없으면 브라우저 canvas)
   // 압축 단계 (순수 함수: 테스트 가능)
@@ -4051,9 +4075,9 @@ main{overflow-wrap:break-word}
       });
     };
   }
-  function wsReqSet(d, status, requestedAt) {
+  function wsReqSet(d, status, requestedAt, sig) {
     var r = WSRQ[d];
-    if (requestedAt) { WSRQ[d] = { status: status, requestedAt: requestedAt }; store(LS_WSREQ, WSRQ); return true; }
+    if (requestedAt) { WSRQ[d] = { status: status, requestedAt: requestedAt }; if (sig) WSRQ[d].sig = sig; store(LS_WSREQ, WSRQ); return true; }
     if (!r || WSREQ_ORDER[status] <= WSREQ_ORDER[r.status]) return false; // 단계는 앞으로만
     r.status = status; store(LS_WSREQ, WSRQ); return true;
   }
@@ -4107,6 +4131,7 @@ main{overflow-wrap:break-word}
     var ph = WSP.map[d];
     if (!ph) { wsMsg('먼저 학습지 사진을 올려 주세요.', 'err', 'req'); return; }
     if (!SY.token) { wsMsg('설정 탭에서 동기화 토큰을 먼저 넣어 주세요. 그 전에는 아래 시작 문장을 복사해 제니와의 채팅으로 사진과 함께 보내 주세요.', 'err', 'req'); return; }
+    if (reqLocked(WSRQ, LS_WSREQ, d, ph)) { wsMsg('이 사진은 이미 빨간펜 요청을 보냈어요. 다른 사진으로 바꾸면 다시 보낼 수 있어요.', 'info', 'req'); return; }
     WSR.busy = d; WS_UI.msg = ''; wsRerender();
     try {
       var c = await wsReqCompress(WSR.enc || wsReqBrowserEnc(ph));
@@ -4114,7 +4139,7 @@ main{overflow-wrap:break-word}
       var at = new Date().toISOString(), files = {};
       files[wsReqFileName(d)] = { content: JSON.stringify({ kind: 'worksheet-request', date: d, requestedAt: at, status: 'sent', photo: c.photo }) };
       await gh('PATCH', '/gists/' + SY.gistId, { files: files });
-      wsReqSet(d, 'sent', at);
+      wsReqSet(d, 'sent', at, phSig(ph));
       WSR.busy = '';
       wsMsg('빨간펜 요청을 보냈어요. ' + WSREQ_ETA, 'ok', 'req');
       wsReqPollStart();
@@ -4127,11 +4152,13 @@ main{overflow-wrap:break-word}
   }
   function wsReqHTML(d, ph) {
     var st = wsReqStatus(d), busy = !!WSR.busy, h = '<div class="wsreq">';
-    var dis = !ph || !SY.token || busy;
-    h += '<button class="primary wsreqbtn" data-act="wsreq"' + (dis ? ' disabled' : '') + '>' + (busy ? '보내는 중…' : '빨간펜 받기') + '</button>';
-    if (!ph) h += '<p class="hint" style="margin:6px 0 0">먼저 학습지 사진을 올려 주세요. 사진이 있어야 빨간펜 받기를 누를 수 있어요.</p>';
+    var lock = reqLocked(WSRQ, LS_WSREQ, d, ph); // 이 사진으로 이미 요청함 (보냈어요/첨삭 중/완료)
+    var dis = !ph || !SY.token || busy || lock;
+    h += '<button class="primary wsreqbtn' + (lock ? ' reqlock' : '') + '" data-act="wsreq"' + (dis ? ' disabled' : '') + '>' + (lock ? reqLockLabel(st) : busy ? '보내는 중…' : '빨간펜 받기') + '</button>';
+    if (lock) h += '<p class="hint" style="margin:6px 0 0">' + (st === 'done' ? '첨삭이 끝났어요. 아래에서 확인해 주세요.' : '이 사진으로 요청을 보냈어요. 다시 누르지 않아도 돼요.') + ' 다른 사진으로 바꾸면 다시 보낼 수 있어요.</p>';
+    else if (!ph) h += '<p class="hint" style="margin:6px 0 0">먼저 학습지 사진을 올려 주세요. 사진이 있어야 빨간펜 받기를 누를 수 있어요.</p>';
     else if (!SY.token) h += '<p class="msg info">빨간펜 받기를 쓰려면 설정 탭에서 동기화 토큰을 먼저 넣어 주세요. <button class="small" data-tab="settings">설정으로 가기</button><br>그 전에는 아래 시작 문장을 복사해 제니와의 채팅으로 사진과 함께 보내 주세요.</p>';
-    h += '<p class="hint" style="margin:6px 0 0">사진은 약 480KB 이하로 줄여 보내요. ' + WSREQ_ETA + (st ? ' 다시 누르면 이 날짜 요청을 지금 사진으로 바꿔 보내요.' : '') + '</p>';
+    if (!lock) h += '<p class="hint" style="margin:6px 0 0">사진은 약 480KB 이하로 줄여 보내요. ' + WSREQ_ETA + (st ? ' 다시 누르면 이 날짜 요청을 지금 사진으로 바꿔 보내요.' : '') + '</p>';
     h += reqStepsHTML(st);
     return h + wsMsgHTML('req') + '</div>';
   }
@@ -4155,11 +4182,23 @@ main{overflow-wrap:break-word}
   var DYRQ = wsReqClean(load(LS_DYREQ, null));
   var DYR = { busy: '', enc: null, timer: null }; // enc: 테스트용 압축 함수 바꿔치기 (없으면 브라우저 canvas)
   function dyReqFileName(d) { return 'diary-request-' + d + '.json'; }
-  function dyReqSet(d, status, requestedAt) {
+  function dyReqSet(d, status, requestedAt, sig) {
     var r = DYRQ[d];
-    if (requestedAt) { DYRQ[d] = { status: status, requestedAt: requestedAt }; store(LS_DYREQ, DYRQ); return true; }
+    if (requestedAt) { DYRQ[d] = { status: status, requestedAt: requestedAt }; if (sig) DYRQ[d].sig = sig; store(LS_DYREQ, DYRQ); return true; }
     if (!r || WSREQ_ORDER[status] <= WSREQ_ORDER[r.status]) return false; // 단계는 앞으로만
-    r.status = status; store(LS_DYREQ, DYRQ); return true;
+    r.status = status; store(LS_DYREQ, DYRQ);
+    if (status === 'done') dyPhotoCleanup(); // 첨삭 완료 → 이 기기의 그날 일기 사진 정리
+    return true;
+  }
+  // 첨삭 완료(status done)된 날짜의 일기 사진을 이 기기에서 지움 (원문·교정문 글은 그대로)
+  //   사진은 첨삭 전에만 필요해서 저장함. 지운 뒤 화면 다시 그림
+  function dyPhotoCleanup() {
+    var ds = Object.keys(DYRQ).filter(function (d) { return DYRQ[d].status === 'done' && PH.map[d]; });
+    if (!ds.length) return Promise.resolve(0);
+    return Promise.all(ds.map(function (d) { return phPut(d, '').catch(function () {}); })).then(function () {
+      if (S.tab === 'diary') diaryRerender();
+      return ds.length;
+    });
   }
   function dyReqStatus(d) { return DYRQ[d] ? DYRQ[d].status : ''; }
   function dyReqPending() { return Object.keys(DYRQ).filter(function (d) { return DYRQ[d].status === 'sent' || DYRQ[d].status === 'reviewing'; }); }
@@ -4221,6 +4260,7 @@ main{overflow-wrap:break-word}
     if (!ph) { dyMsg('먼저 손글씨 일기 사진을 올려 주세요. 사진이 있어야 빨간펜 받기를 누를 수 있어요.', 'err', 'req'); return; }
     if (e && (dyCorr(e) || dyFb(e))) { dyMsg('이미 첨삭을 받은 일기예요. 다시 보내지 않아도 돼요. 아래 첨삭을 확인해 주세요.', 'info', 'req'); return; }
     if (!SY.token) { dyMsg('설정 탭에서 동기화 토큰을 먼저 넣어 주세요. ' + DYREQ_ALT, 'err', 'req'); return; }
+    if (reqLocked(DYRQ, LS_DYREQ, d, ph)) { dyMsg('이 사진은 이미 빨간펜 요청을 보냈어요. 다른 사진으로 바꾸면 다시 보낼 수 있어요.', 'info', 'req'); return; }
     DYR.busy = d; DIARY_UI.msg = ''; diaryRerender();
     try {
       var c = await wsReqCompress(DYR.enc || wsReqBrowserEnc(ph));
@@ -4232,7 +4272,7 @@ main{overflow-wrap:break-word}
       if (dyText(e)) body.text = dyText(e);
       files[dyReqFileName(d)] = { content: JSON.stringify(body) };
       await gh('PATCH', '/gists/' + SY.gistId, { files: files });
-      dyReqSet(d, 'sent', at);
+      dyReqSet(d, 'sent', at, phSig(ph));
       DYR.busy = '';
       dyMsg((saved ? '📷 사진만으로 일기를 저장하고 (' + (d === dayStr() ? '오늘' : d) + ' 일기 도장 ✓) ' : '') + '빨간펜 요청을 보냈어요. ' + DYREQ_ETA, 'ok', 'req');
       dyReqPollStart();
@@ -4245,17 +4285,23 @@ main{overflow-wrap:break-word}
     render();
   }
   function dyReqHTML(d, ph, e) {
-    var st = dyReqStatus(d), busy = !!DYR.busy, done = !!(e && (dyCorr(e) || dyFb(e))), h = '<div class="wsreq dyreq">';
+    var st = dyReqStatus(d), busy = !!DYR.busy, done = !!(e && (dyCorr(e) || dyFb(e))) || st === 'done', h = '<div class="wsreq dyreq">';
     if (!ph && !st) {
       if (done) return '';
       return h + '<p class="hint" style="margin:0">📷 손글씨 사진을 올리면 <b>빨간펜 받기</b>로 제니 선생님 첨삭을 받을 수 있어요. 직접 쓴 글은 저장만 하면 돼요.</p>' + dyMsgHTML('req') + '</div>';
     }
-    if (ph && !done) {
+    if (done) { // 첨삭 완료: 회색·비활성 "✓ 빨간펜 완료" (사진은 이 기기에서 정리됨)
+      h += '<button class="primary wsreqbtn reqlock" data-act="dyreq" disabled>' + reqLockLabel('done') + '</button>' +
+        '<p class="hint" style="margin:6px 0 0">✍ 첨삭을 받은 일기예요. 다시 보낼 필요 없어요. 첨삭이 끝나면 이 기기에 저장된 일기 사진은 정리하고 글만 남겨요.</p>';
+    } else if (reqLocked(DYRQ, LS_DYREQ, d, ph)) { // 이 사진으로 요청함: 회색·비활성 "✓ 요청 보냈어요"/"✓ 첨삭 중"
+      h += '<button class="primary wsreqbtn reqlock" data-act="dyreq" disabled>' + reqLockLabel(st) + '</button>' +
+        '<p class="hint" style="margin:6px 0 0">이 사진으로 요청을 보냈어요. 다시 누르지 않아도 돼요. ' + DYREQ_ETA + ' 다른 사진으로 바꾸면 다시 보낼 수 있어요.</p>';
+    } else if (ph) {
       h += '<button class="primary wsreqbtn" data-act="dyreq"' + (!SY.token || busy ? ' disabled' : '') + '>' + (busy ? '보내는 중…' : '빨간펜 받기') + '</button>';
       if (!SY.token) h += '<p class="msg info">빨간펜 받기를 쓰려면 설정 탭에서 동기화 토큰을 먼저 넣어 주세요. <button class="small" data-tab="settings">설정으로 가기</button><br>그 전에는 제니와의 채팅으로 일기 사진을 보내 주세요.</p>';
       h += '<p class="hint" style="margin:6px 0 0">누르면 제니 선생님이 사진 속 손글씨를 읽고 빨간 펜으로 첨삭해요. 아직 저장 안 했으면 사진만으로 먼저 저장돼요. 사진은 약 480KB 이하로 줄여 비공개로만 보내요 (공개되지 않아요). ' +
         DYREQ_ETA + (st ? ' 다시 누르면 이 날짜 요청을 지금 사진으로 바꿔 보내요.' : '') + '</p>';
-    } else if (done) h += '<p class="hint" style="margin:0">✍ 첨삭을 받은 일기예요. 다시 보낼 필요 없어요.</p>';
+    }
     h += reqStepsHTML(st);
     return h + dyMsgHTML('req') + '</div>';
   }

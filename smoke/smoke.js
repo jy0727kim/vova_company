@@ -17,7 +17,12 @@ code = code.replace(hook, 'window.__t = { S: S, SY: SY, isDue: isDue, isWeak: is
   'TALK_CATS: TALK_CATS, TALK_LEVELS: TALK_LEVELS, talkGoal: talkGoal, talkBest: talkBest, talkFbList: talkFbList, talkReviewList: talkReviewList, ' +
   'loadTalkPrefFrom: loadTalkPrefFrom, talkTick: talkTick, ' +
   'diary: function () { return DIARY; }, DIARY_UI: DIARY_UI, DIARY_QS: DIARY_QS, diaryQFor: diaryQFor, mergeDiary: mergeDiary, diarySig: diarySig, ' +
-  'dyChanges: dyChanges, dyWrongs: dyWrongs, diaryStreak: diaryStreak, diaryRwList: diaryRwList, diaryWrongAll: diaryWrongAll, phPut: phPut, PH: PH, dySummary: dySummary, dyAutoSum: dyAutoSum, dyClean: dyClean, diaryArcAll: diaryArcAll, diaryArcFiltered: diaryArcFiltered, DIARY_MOODS: DIARY_MOODS, dyMood: dyMood };\n  ' + hook);
+  'dyChanges: dyChanges, dyWrongs: dyWrongs, diaryStreak: diaryStreak, diaryRwList: diaryRwList, diaryWrongAll: diaryWrongAll, phPut: phPut, PH: PH, dySummary: dySummary, dyAutoSum: dyAutoSum, dyClean: dyClean, diaryArcAll: diaryArcAll, diaryArcFiltered: diaryArcFiltered, DIARY_MOODS: DIARY_MOODS, dyMood: dyMood, ' +
+  'ws: function () { return WS; }, WS_UI: WS_UI, mergeWorksheet: mergeWorksheet, worksheetSig: worksheetSig, wspPut: wspPut, WSP: WSP, wsArcAll: wsArcAll, wsArcFiltered: wsArcFiltered, ' +
+  'wsGrammarStats: wsGrammarStats, wsSummary: wsSummary, wsStartSentence: wsStartSentence, wsItems: wsItems, ' +
+  'wsReqSteps: wsReqSteps, wsReqFits: wsReqFits, wsReqCompress: wsReqCompress, wsReqSend: wsReqSend, wsReqTick: wsReqTick, wsReqStatus: wsReqStatus, wsReqPending: wsReqPending, ' +
+  'wsReqFileName: wsReqFileName, wsreq: function () { return WSRQ; }, WSR: WSR, WSREQ_MAX: WSREQ_MAX, wsReqClean: wsReqClean, ' +
+  'dyReqSend: dyReqSend, dyReqTick: dyReqTick, dyReqStatus: dyReqStatus, dyReqPending: dyReqPending, dyReqFileName: dyReqFileName, DYR: DYR, dySaveState: dySaveState, dyreq: function () { return DYRQ; }, phSig: phSig, dyPhotoCleanup: dyPhotoCleanup };\n  ' + hook);
 
 let fails = 0, passes = 0;
 function ok(cond, msg) { if (cond) { passes++; console.log('  PASS ' + msg); } else { fails++; console.log('  FAIL ' + msg); } }
@@ -71,16 +76,31 @@ const originalJSON = JSON.stringify(items);
 // ----- 가짜 GitHub Gist (네트워크로 나가지 않음) -----
 const gist = { content: JSON.stringify({ app: 'biz-english', version: 5, updatedAt: new Date().toISOString(), items: items, deleted: {}, days: {} }) };
 const patchBodies = [];
+// 메인 파일(gist.content) 말고 별도 파일(빨간펜 요청)도 PATCH/GET. truncated에 넣은 파일은 잘린 척하고 raw_url로 줌
+const reqFiles = {}, truncated = new Set();
+const fail = { patch: 0, net: false }; // 실패 흉내: PATCH 상태 코드 / 네트워크 끊김
 async function fetchMock(url, opt) {
   const method = (opt && opt.method) || 'GET';
-  const resp = (status, data) => ({ ok: status < 300, status, json: async () => data, text: async () => JSON.stringify(data) });
+  const resp = (status, data) => ({ ok: status < 300, status, json: async () => data, text: async () => typeof data === 'string' ? data : JSON.stringify(data) });
+  if (fail.net && url.indexOf('https://api.github.com/') === 0) throw new TypeError('Failed to fetch');
   if (url.indexOf('https://api.github.com/gists?') === 0) return resp(200, [{ id: 'g1', files: { 'biz-english-data.json': {} } }]);
-  if (url === 'https://api.github.com/gists/g1' && method === 'GET') return resp(200, { id: 'g1', files: { 'biz-english-data.json': { content: gist.content, truncated: false } } });
-  if (url === 'https://api.github.com/gists/g1' && method === 'PATCH') { const b = JSON.parse(opt.body); patchBodies.push(b); gist.content = b.files['biz-english-data.json'].content; return resp(200, {}); }
+  if (url.indexOf('https://gist.githubusercontent.com/raw/') === 0) { const k = decodeURIComponent(url.split('/').pop()); return k in reqFiles ? resp(200, reqFiles[k]) : resp(404, ''); }
+  if (url === 'https://api.github.com/gists/g1' && method === 'GET') {
+    const files = { 'biz-english-data.json': { content: gist.content, truncated: false } };
+    Object.keys(reqFiles).forEach(k => { files[k] = truncated.has(k) ? { content: reqFiles[k].slice(0, 100), truncated: true, raw_url: 'https://gist.githubusercontent.com/raw/' + encodeURIComponent(k) } : { content: reqFiles[k], truncated: false }; });
+    return resp(200, { id: 'g1', files });
+  }
+  if (url === 'https://api.github.com/gists/g1' && method === 'PATCH') {
+    if (fail.patch) return resp(fail.patch, { message: 'fail' });
+    const b = JSON.parse(opt.body); patchBodies.push(b);
+    Object.keys(b.files).forEach(k => { if (k === 'biz-english-data.json') gist.content = b.files[k].content; else reqFiles[k] = b.files[k].content; });
+    return resp(200, {});
+  }
   return resp(404, {});
 }
 
-const win = { addEventListener() {}, scrollTo() {} };
+const prompts = [];
+const win = { addEventListener() {}, scrollTo() {}, prompt(m, s) { prompts.push(s); } };
 const ctx = vm.createContext({
   window: win, document, localStorage, fetch: fetchMock, console, setTimeout, clearTimeout, setInterval, clearInterval,
   alert: (msg) => { ctx.__alerts.push(msg); }, confirm: (msg) => { ctx.__confirms.push(msg); return true; }, __alerts: [], __confirms: [],
@@ -474,7 +494,8 @@ function click(attrs) {
   // 저장
   T.DIARY_UI.draft = '   ';
   click({ act: 'diarysave' });
-  ok(T.diary().entries.length === 0 && /일기를 먼저 써 주세요/.test(els.app.innerHTML), '빈 일기는 저장 안 함');
+  ok(T.diary().entries.length === 0 && /손글씨 사진을 올리거나, 일기를 3~4줄 써 주세요/.test(els.app.innerHTML), '사진도 글도 없으면 저장 안 함 (사진 올리기/글 쓰기 안내)');
+  ok(/✍ 직접 쓰기 <span class="hint">\(3~4줄 · 안 써도 사진만으로 저장돼요\)<\/span>/.test(els.app.innerHTML), '직접 쓰기 라벨: 안 써도 사진만으로 저장된다는 안내');
   listeners.keydown.forEach(f => f({ key: 'Enter', target: { id: 'dyIn', value: 'I go to office  early\nand drinked coffee.', tagName: 'TEXTAREA' }, preventDefault() {} }));
   ok(T.diary().entries.length === 0, 'Enter만 누르면 저장 안 함 (줄바꿈)');
   listeners.keydown.forEach(f => f({ key: 'Enter', ctrlKey: true, target: { id: 'dyIn', value: 'I go to office  early\n\n and drinked coffee.', tagName: 'TEXTAREA' }, preventDefault() {} }));
@@ -484,13 +505,13 @@ function click(attrs) {
   dh = els.app.innerHTML;
   ok(T.diaryStreak() === 1 && /class="tflame on"><span class="tfi" aria-hidden="true">🔥<\/span><span><b class="tfn">1일 연속<\/b>/.test(dh) && /✓ 오늘 일기/.test(dh), '저장하면 1일 연속, 불꽃 켜짐');
   ok((dh.match(/<span class="stamp" aria-hidden="true">일기<\/span>/g) || []).length === 1, '달력에 "일기" 도장 1개');
-  ok(/아직 첨삭 전이에요/.test(dh) && /고쳐서 저장/.test(dh), '첨삭 전 안내 + 고쳐서 저장 버튼');
+  ok(/아직 첨삭 전이에요/.test(dh) && /<button id="dySave" data-act="diarysave" disabled>✓ 저장됨<\/button>/.test(dh) && /이미 저장됐어요\. 고칠 내용이 있을 때만 다시 저장해 주세요\./.test(dh) && !/고쳐서 저장/.test(dh), '첨삭 전 안내 + "✓ 저장됨" 비활성 버튼 + 이미 저장됐다는 안내');
   // 같은 날 고치기 (같은 id, updatedAt만 늘어남)
   const u0 = d0.updatedAt;
   await new Promise(r => setTimeout(r, 5));
   T.DIARY_UI.draft = 'I go to office early\nand drinked coffee.';
   click({ act: 'diarysave' });
-  ok(/바뀐 내용이 없어요/.test(els.app.innerHTML) && T.diary().entries[0].updatedAt === u0, '같은 글이면 그대로');
+  ok(/이미 저장됐어요/.test(els.app.innerHTML) && T.diary().entries[0].updatedAt === u0, '같은 글이면 그대로 (이미 저장됐어요 안내)');
   // 다른 날짜
   listeners.change.forEach(f => f({ target: { id: 'dyDate', value: T.dayStr(1), dataset: {} } }));
   ok(T.DIARY_UI.date === today && /오늘이나 그 전 날짜/.test(els.app.innerHTML), '미래 날짜는 고를 수 없음');
@@ -565,7 +586,7 @@ function click(attrs) {
   ok(/약점 리포트 <span class="duetag new">준비 중<\/span>/.test(dh) && /지금까지 모인 틀린 표현: 4개/.test(dh), '약점 리포트: 준비 중 + 모인 표현 수');
   click({ act: 'dyopen', id: 'dy-' + today });
   const hs9 = (els.app.innerHTML.match(/🗂 일기 아카이브([\s\S]*?)<\/section>/) || ['', ''])[1];
-  ok(hs9.indexOf(yest) >= 0 && hs9.indexOf('<del class="rpdel">') >= 0 && /✏ 미션 완료/.test(hs9) && /class="dythumb"/.test(hs9), '일기 아카이브(펼침): 날짜·사진·빨간 펜·미션 완료 표시');
+  ok(hs9.indexOf(yest) >= 0 && hs9.indexOf('<del class="rpdel">') >= 0 && /✏ 미션 완료/.test(hs9) && !/<img/.test(hs9) && !/dythumb/.test(hs9), '일기 아카이브(펼침): 날짜·빨간 펜·미션 완료 표시, 사진은 안 보임(글만)');
   click({ act: 'dyopen', id: 'dy-' + today });
   // Gist: 앱이 쓴 선택 필드(reviewed·rewrite)만 올라감, 첨삭은 그대로
   await T.syncNow();
@@ -632,7 +653,7 @@ function click(attrs) {
   click({ act: 'dyopen', id: 'dy-' + d3 });
   ah = els.app.innerHTML;
   const r3o = (ah.match(new RegExp('<li class="dyarc open">[\\s\\S]*?</li>')) || [''])[0];
-  ok(r3o.indexOf('Today was a long day. I had three meetings!\nThe budget meeting was hard.') >= 0 && /아직 첨삭 전이에요/.test(r3o) && /📷 사진 없음/.test(r3o) && /접기 ▴/.test(r3o) && r3o.indexOf('data-act="dygo" data-v="' + d3 + '"') >= 0,'펼치면 본문(줄바꿈 그대로)·첨삭 상태·사진 없음·"이 날짜 일기 열기"');
+  ok(r3o.indexOf('Today was a long day. I had three meetings!\nThe budget meeting was hard.') >= 0 && /아직 첨삭 전이에요/.test(r3o) && !/📷 사진/.test(r3o) && !/<img/.test(r3o) && /접기 ▴/.test(r3o) && r3o.indexOf('data-act="dygo" data-v="' + d3 + '"') >= 0,'펼치면 본문(줄바꿈 그대로)·첨삭 상태·"이 날짜 일기 열기" (사진 표시 없음)');
   click({ act: 'dyopen', id: 'dy-' + d3 });
   ok(!/<li class="dyarc open">/.test(els.app.innerHTML), '다시 누르면 접힘');
   // Jenny가 Gist에 1줄 요약을 넣음 → 받아오고(merge 보존), 아카이브에 보임
@@ -684,9 +705,10 @@ function click(attrs) {
   ok(T.diaryArcAll().map(x => x.date).join(',') === [today, yest, d3, d5].join(',') && /📷 손글씨 사진만 있어요/.test(ah), '사진만 올린 날도 아카이브에 (최신순 끝)');
   click({ act: 'dyopen', id: 'ph-' + d5 });
   ah = els.app.innerHTML;
-  ok(/글 없이 사진만 올린 날이에요/.test(ah) && /<img class="dythumb" src="data:image\/jpeg;base64,BBBB"/.test(ah), '펼치면 사진 보임');
+  const arcD5 = (ah.match(/🗂 일기 아카이브([\s\S]*?)<\/section>/) || ['', ''])[1];
+  ok(/글 없이 사진만 올린 날이에요/.test(arcD5) && !/<img/.test(arcD5) && arcD5.indexOf('BBBB') < 0, '펼쳐도 아카이브는 글만 (사진 안 보임)');
   click({ act: 'dygo', v: d5 });
-  ok(T.DIARY_UI.date === d5 && /제니 선생님 첨삭을 받으려면 아래에 3~4줄 옮겨 적어 주세요/.test(els.app.innerHTML) && /📷 다른 사진으로/.test(els.app.innerHTML), '"이 날짜 일기 열기" → 그 날짜 + 옮겨 적기 안내');
+  ok(T.DIARY_UI.date === d5 && /빨간펜 받기를 누르면 제니 선생님이 사진 속 글을 읽고 첨삭해요/.test(els.app.innerHTML) && /data-act="dyreq"/.test(els.app.innerHTML) && !/옮겨 적어 주세요/.test(els.app.innerHTML) && /📷 다른 사진으로/.test(els.app.innerHTML), '"이 날짜 일기 열기" → 그 날짜 + 빨간펜 받기 안내');
   await T.syncNow();
   ok(gist.content.indexOf('data:image') < 0 && !JSON.parse(gist.content).diary.entries.some(e => e.date === d5), '사진만 올린 날은 Gist에 안 올라감');
   await T.phPut(d5, '');
@@ -721,7 +743,7 @@ function click(attrs) {
   ok(e7.mood === 'calm' && e7.updatedAt > u7 && JSON.parse(storage.be_diary_v1).entries.find(e => e.id === 'dy-' + d7).mood === 'calm' && /기분을 저장했어요: 😌 평온 \(Calm\)/.test(els.app.innerHTML), '저장된 일기는 기분만 바꿔도 바로 저장 (updatedAt 갱신)');
   T.DIARY_UI.draft = e7.text;
   click({ act: 'diarysave' });
-  ok(/바뀐 내용이 없어요/.test(els.app.innerHTML), '글·기분 그대로면 "바뀐 내용 없음"');
+  ok(/✓ 저장됨/.test(els.app.innerHTML) && /이미 저장됐어요\. 고칠 내용이 있을 때만 다시 저장해 주세요\./.test(els.app.innerHTML), '글·기분 그대로면 "✓ 저장됨" + 이미 저장 안내');
   // 첨삭 받아 글이 고정된 일기도 기분은 고를 수 있음
   click({ act: 'dytoday' });
   const et = T.diary().entries.find(e => e.id === 'dy-' + today), et0 = JSON.stringify([et.text, et.correction, et.feedback]);
@@ -758,6 +780,566 @@ function click(attrs) {
   click({ act: 'dyfold', v: 'hist' });
   ok(/<p class="tsum">최근: I go to office early and drinked coffee\. 😄 · /.test(els.app.innerHTML), '접힌 아카이브 요약도 1줄 요약이 먼저, 기분 이모지, 날짜는 뒤');
   click({ act: 'dyfold', v: 'hist' });
+
+  console.log('12) 학습지 탭: 사진(이 기기만)·시작 문장·첨삭(빨간 펜)·아카이브·검색·문법 집계·동기화');
+  // 탭
+  const navH = (html.match(/<nav class="tabs">([\s\S]*?)<\/nav>/) || ['', ''])[1];
+  const tabNames = (navH.match(/data-tab="[a-z]+">[^<]+</g) || []).map(s => s.replace(/^.*>/, '').replace(/<$/, ''));
+  ok(tabNames.join(',') === '연습,단어장,회화,일기,학습지,추가,설정' && /data-tab="worksheet">학습지</.test(navH), '아래 탭 7개 순서: ' + tabNames.join(','));
+  ok(/\.tabs\{overflow-x:auto/.test(html) && /@media \(max-width:560px\)\{[\s\S]*?\.tabs button\{flex:1 0 auto;min-width:44px;padding:10px 3px;font-size:12px/.test(html), '탭바: 좁은 화면 글자·간격 줄임 + 모자라면 가로 스크롤');
+  ok(!/@keyframes|animation\s*:/.test(html) && !/\.(ws[a-z]*)[^{]*\{[^}]*(animation|transition)/.test(html), '학습지 탭에 움직이는 효과 없음');
+  ok(!/AIza[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,}|sk-[0-9A-Za-z]{20,}/.test(html) && !/<script[^>]+src=|<img[^>]+src="https?:/.test(html), 'API 키·토큰 없음, 외부 스크립트·이미지 없음');
+  const docBefore12 = JSON.parse(gist.content);
+  const items12 = JSON.stringify(docBefore12.items.map(x => [x.id, x.en, x.ko]));
+  // 첫 화면 (데이터 없음)
+  click({ tab: 'worksheet' });
+  let wh = els.app.innerHTML;
+  ok(T.S.tab === 'worksheet' && /Daniel의 일일 학습지/.test(wh) && wh.indexOf('<b>' + today + ' (') >= 0 && /푼 학습지를 사진으로 올려 주세요/.test(wh), '안내 카드: 오늘 날짜 + "푼 학습지를 사진으로 올려 주세요"');
+  ok(/<ol class="wsflow"><li>[^<]*푼 학습지를 <b>사진으로 올리기<\/b><\/li><li>[^<]*<b>빨간펜 받기<\/b> 누르기<\/li><li>[^<]*제니 선생님 <b>첨삭이 이 화면에 표시<\/b>/.test(wh), '첨삭 흐름 3단계 (사진 올리기 → 빨간펜 받기 → 첨삭 표시)');
+  ok(/<label class="btn dyup" for="wsPhoto">📷 학습지 사진 올리기<small>카메라로 찍거나 앨범에서 골라요<\/small><\/label><input id="wsPhoto" type="file" accept="image\/\*" hidden>/.test(wh), '사진 올리기 큰 버튼 (accept image, 카메라/앨범)');
+  ok(wh.indexOf('id="wsDate" type="date" max="' + today + '" value="' + today + '"') >= 0 && wh.indexOf('빨간펜 받기를 누르면 압축한 사진이 비공개 동기화 공간으로만 가요. 공개되지 않아요.') >= 0 && !/사진은 이 기기에만/.test(wh), '날짜(기본 오늘) + 사진 가는 곳 안내 (비공개 동기화 공간으로만)');
+  ok(wh.indexOf('<p class="wsstart">제니 선생님, 오늘(' + today + ') 학습지 사진 올렸어요. 첨삭해 주세요.</p>') >= 0 && /data-act="wscopy"/.test(wh), '시작 문장(날짜 포함) + 복사 버튼');
+  ok(/📋 빨간펜 받기가 안 될 때: 시작 문장 보내기<\/h3>/.test(wh) && /토큰이 없거나 보내기가 안 될 때 쓰는 방법이에요/.test(wh), '시작 문장 복사 카드는 대안으로 유지 (제목·설명)');
+  ok(/아직 첨삭 전이에요/.test(wh) && /아직 지난 첨삭이 없어요/.test(wh) && /📊 자주 틀리는 문법 <span class="tbadge">0<\/span>/.test(wh) && /아직 모인 문법이 없어요/.test(wh), '데이터 없을 때: 첨삭 전·아카이브·문법 빈 안내');
+  ok(document.body.style.paddingBottom === (68 + 16) + 'px', '학습지 탭에는 아래 버튼 바 없음');
+  // 복사: 클립보드 없으면 창으로, 있으면 복사 + 안내
+  click({ act: 'wscopy' });
+  ok(prompts[prompts.length - 1] === T.wsStartSentence(today), '클립보드가 없으면 문장을 창으로 보여 줌');
+  let copied = null; ctx.navigator.clipboard = { writeText: async s => { copied = s; } };
+  click({ act: 'wscopy' });
+  await new Promise(r => setTimeout(r, 0));
+  ok(copied === '제니 선생님, 오늘(' + today + ') 학습지 사진 올렸어요. 첨삭해 주세요.' && /시작 문장을 복사했어요/.test(els.app.innerHTML), '클립보드로 복사 + 안내');
+  delete ctx.navigator.clipboard;
+  ok(T.wsStartSentence('2026-12-01') === '제니 선생님, 2026-12-01 학습지 사진 올렸어요. 첨삭해 주세요.', '다른 날짜면 그 날짜로');
+  // 날짜
+  listeners.change.forEach(f => f({ target: { id: 'wsDate', value: T.dayStr(1), dataset: {} } }));
+  ok(T.WS_UI.date === today && /오늘이나 그 전 날짜/.test(els.app.innerHTML), '미래 날짜는 고를 수 없음');
+  // 사진: 이 기기에만 (테스트엔 IndexedDB가 없어 localStorage로), 일기 사진과 따로
+  const diaryPhotoBefore = storage.be_diary_photo_v1;
+  await T.wspPut(today, 'data:image/jpeg;base64,WSWS');
+  await T.wspPut(yest, 'data:image/jpeg;base64,WSY');
+  click({ tab: 'worksheet' });
+  wh = els.app.innerHTML;
+  ok(JSON.parse(storage.be_ws_photo_v1)[today] === 'data:image/jpeg;base64,WSWS' && storage.be_diary_photo_v1 === diaryPhotoBefore, '사진은 이 기기(be_ws_photo_v1)에 날짜별 저장, 일기 사진과 따로');
+  ok(/<div class="wsphoto"><img src="data:image\/jpeg;base64,WSWS" alt="[0-9-]+ 학습지 사진">/.test(wh) && /data-act="wsphotodel"/.test(wh) && /📷 다른 사진으로/.test(wh), '미리보기 + 사진 빼기·다른 사진으로');
+  listeners.change.forEach(f => f({ target: { id: 'wsDate', value: yest, dataset: {} } }));
+  ok(T.WS_UI.date === yest && /base64,WSY"/.test(els.app.innerHTML) && /data-act="wstoday"/.test(els.app.innerHTML) && els.app.innerHTML.indexOf('<p class="wsstart">제니 선생님, ' + yest + ' 학습지') >= 0, '어제로 바꾸면 어제 사진·어제 날짜 시작 문장·"오늘로"');
+  click({ act: 'wstoday' });
+  ok(T.WS_UI.date === today, '"오늘로"');
+  // 사진만 올린 날도 아카이브에
+  ok(T.wsArcAll().map(x => x.id).join(',') === 'wsph-' + today + ',wsph-' + yest && (els.app.innerHTML.match(/📷 사진만 올렸어요 · 첨삭 전/g) || []).length === 2, '사진만 올린 날 2개 아카이브에 (최신순)');
+  // Gist: 첨삭이 없으면 worksheet 키도 없음, 사진은 절대 안 올라감
+  await T.syncNow();
+  const g12a = JSON.parse(gist.content);
+  ok(T.SY.state === 'ok' && !('worksheet' in g12a) && gist.content.indexOf('WSWS') < 0 && gist.content.indexOf('be_ws') < 0, 'Gist: 첨삭 없으면 worksheet 없음, 사진 안 올라감');
+  const talk12 = T.talkSig(g12a.talk), diary12 = T.diarySig(g12a.diary);
+  // Jenny가 Gist에 첨삭을 넣음
+  const gw = JSON.parse(gist.content);
+  gw.worksheet = { entries: [
+    { id: 'ws-' + today, date: today, summary: 'Past tense review — 2 mistakes', createdAt: 1, updatedAt: 10, feedbackAt: '2027-01-03T00:00:00Z', by: 'jenny',
+      items: [
+        { q: 'Yesterday I ___ to the bank. (go)', correct: 'went', wrong: 'goed', reason: '<b>go</b>는 불규칙 동사라 과거형이 went예요.', fixed: 'Yesterday I went to the bank.', grammar: '시제' },
+        { q: 'She is ___ honest person.', correct: 'an honest person', wrong: 'a honest person', reason: 'honest는 h가 묵음이라 an을 써요.', fixed: 'She is an honest person.', grammar: ['관사', '시제'] },
+        { q: 'I arrived ___ Berlin.', correct: 'in', reason: '도시 앞에는 in.', grammar: '전치사' },
+        'bad', null
+      ] },
+    { id: 'ws-' + d3, date: d3, createdAt: 1, updatedAt: 5,
+      items: [{ q: 'We met ___ Monday.', correct: 'on', wrong: 'in', reason: '요일 앞에는 on.', fixed: 'We met on Monday.', grammar: '시제, 전치사' }] },
+    { id: 'bad1' }, { id: 'bad2', date: 'nope' }
+  ] };
+  gist.content = JSON.stringify(gw);
+  const patch12 = patchBodies.length;
+  await T.syncNow();
+  ok(T.ws().entries.length === 2 && T.ws().entries[0].id === 'ws-' + today && T.ws().entries[0].by === 'jenny' && patchBodies.length === patch12, 'Gist 첨삭 2개 받아옴 (모양 이상한 것 무시, 모르는 키 유지, 받기만 할 땐 안 올림)');
+  ok(JSON.parse(storage.be_worksheet_v1).entries.length === 2, '받은 첨삭은 이 기기(be_worksheet_v1)에도 저장');
+  // 첨삭 상세 (오늘 날짜 카드)
+  wh = els.app.innerHTML;
+  const photoCard = (wh.match(/📷 학습지 사진<\/h3>([\s\S]*?)<\/section>/) || ['', ''])[1];
+  ok(/✍ 제니 선생님 첨삭/.test(photoCard) && /Past tense review — 2 mistakes/.test(photoCard), '선택한 날짜 첨삭이 사진 카드 아래에 보임 (요약 포함)');
+  ok(/<b class="wsl">빨간 펜<\/b> <del class="rpdel">goed<\/del> <ins class="rpins">went<\/ins>/.test(photoCard), '빨간 펜: 틀린 부분 빨간 줄 + 고친 표현');
+  ok(/<del class="rpdel">a<\/del> <ins class="rpins">an<\/ins> honest person/.test(photoCard), '빨간 펜: 구절은 바뀐 낱말만 표시 (a → an)');
+  ok(/<b class="wsl">정답<\/b> <b class="rpgood">went<\/b>/.test(photoCard) && /<b>바른 문장<\/b> Yesterday I went to the bank\./.test(photoCard), '정답 + 바른 문장');
+  ok(photoCard.indexOf('&lt;b&gt;go&lt;/b&gt;는 불규칙 동사') >= 0 && photoCard.indexOf('<b>go</b>') < 0 && /<b class="wsl">이유<\/b>/.test(photoCard), '이유 (HTML은 글자로만)');
+  ok(/<b class="rpgood">in<\/b> <span class="rpok">✓ 맞았어요<\/span>/.test(photoCard) && /<span class="wstag">#관사<\/span><span class="wstag">#시제<\/span>/.test(photoCard), '맞은 문제는 ✓, 문법 태그 표시');
+  ok((photoCard.match(/<li class="wsitem">/g) || []).length === 3 && !/undefined|NaN/.test(photoCard), '모양 이상한 문제는 빼고 3문제');
+  ok(!/<textarea|data-act="ws(corr|fb|edit)/.test(wh), '첨삭은 읽기 전용');
+  // 아카이브: 날짜 최신순, 날짜 + 1줄 요약 먼저, 접힘 기본
+  ok(T.wsArcAll().map(x => x.date).join(',') === [today, yest, d3].join(','), '아카이브: 첨삭 2 + 사진만 1, 날짜 최신순');
+  let arc12 = (els.app.innerHTML.match(/🗂 지난 첨삭 아카이브([\s\S]*?)<\/section>/) || ['', ''])[1];
+  ok(/<span class="tbadge">3<\/span>/.test(arc12) && arc12.indexOf('aria-expanded="false"><span class="dyarct"><b>' + today + '</b></span><span class="dysum">Past tense review — 2 mistakes <i>· 요약</i></span>') >= 0, '항목: 날짜 + Jenny 1줄 요약');
+  ok(arc12.indexOf('<b>' + d3 + '</b></span><span class="dysum">문제 1개 · 틀린 것 1개</span>') >= 0, '요약이 없으면 "문제 N개 · 틀린 것 M개"');
+  ok(!/class="dyarcbody"/.test(arc12) && (arc12.match(/펼치기 ▾/g) || []).length === 3 && /틀린 것 2/.test(arc12) && /📷 사진/.test(arc12), '처음엔 모두 접힘, 배지(첨삭·틀린 수·사진)');
+  click({ act: 'wsopen', id: 'ws-' + d3 });
+  arc12 = (els.app.innerHTML.match(/🗂 지난 첨삭 아카이브([\s\S]*?)<\/section>/) || ['', ''])[1];
+  const o12 = (arc12.match(/<li class="dyarc open">[\s\S]*?<\/li><\/ol><\/div>[\s\S]*?<\/li>/) || [''])[0];
+  ok(/<del class="rpdel">in<\/del> <ins class="rpins">on<\/ins>/.test(o12) && /We met on Monday\./.test(o12) && /이 기기에는 사진이 없어요/.test(o12) && o12.indexOf('data-act="wsgo" data-v="' + d3 + '"') >= 0 && /접기 ▴/.test(o12), '펼치면 첨삭 상세·사진 유무·"이 날짜로 가기"');
+  click({ act: 'wsopen', id: 'ws-' + d3 });
+  ok(!/<li class="dyarc open">/.test(els.app.innerHTML.split('🗂 지난 첨삭 아카이브')[1]), '다시 누르면 접힘');
+  click({ act: 'wsopen', id: 'wsph-' + yest });
+  ok(/<img class="wsthumb" src="data:image\/jpeg;base64,WSY"/.test(els.app.innerHTML) && /사진만 올린 날이에요/.test(els.app.innerHTML), '사진만 올린 날 펼치면 사진');
+  click({ act: 'wsopen', id: 'wsph-' + yest });
+  click({ act: 'wsgo', v: d3 });
+  ok(T.WS_UI.date === d3 && /We met on Monday\./.test((els.app.innerHTML.match(/📷 학습지 사진<\/h3>([\s\S]*?)<\/section>/) || ['', ''])[1]), '"이 날짜로 가기" → 그 날짜 첨삭이 위 카드에');
+  click({ act: 'wstoday' });
+  // 검색 (날짜·요약·본문, 대소문자 무시, 여러 낱말은 모두)
+  const wsrch = q => { listeners.input.forEach(f => f({ target: { id: 'wsQ', value: q, dataset: {} } })); return T.wsArcFiltered().map(x => x.date); };
+  ok(wsrch('PAST TENSE').join(',') === today, '요약으로 검색 (대소문자 무시)');
+  ok(wsrch('monday').join(',') === d3 && wsrch('묵음').join(',') === today && wsrch('goed').join(',') === today, '본문(문제·이유·틀린 부분)으로 검색');
+  ok(wsrch(d3).join(',') === d3, '날짜로 검색');
+  ok(wsrch('전치사').join(',') === [today, d3].join(','), '문법 태그로 검색');
+  ok(wsrch('honest bank').join(',') === today && wsrch('honest monday').length === 0, '여러 낱말: 모두 들어 있어야');
+  ok(/"honest monday"에 맞는 첨삭이 없어요/.test(els.app.innerHTML) && T.WS_UI.q === 'honest monday', '없으면 안내');
+  wsrch('monday');
+  ok(/찾은 첨삭 1개/.test(els.app.innerHTML), '찾은 수 표시');
+  wsrch('');
+  ok(T.wsArcFiltered().length === 3, '검색어 지우면 전체');
+  // 자주 틀리는 문법: 틀린 문제의 태그만 셈
+  const gs12 = T.wsGrammarStats();
+  ok(gs12.map(g => g.tag + ':' + g.n).join(',') === '시제:3,관사:1,전치사:1', '문법 집계: 시제 3 · 관사 1 · 전치사 1 (맞은 문제의 태그는 안 셈, 같으면 최근 것 먼저)');
+  wh = els.app.innerHTML;
+  ok(/📊 자주 틀리는 문법 <span class="tbadge">3<\/span>/.test(wh) && /data-act="wstag" data-v="시제"[^>]*>#시제<\/button><span class="wsbar" aria-hidden="true"><i style="width:100%"><\/i><\/span><b>3번<\/b>/.test(wh), '문법 카드: 태그·막대·횟수');
+  click({ act: 'wstag', v: '관사' });
+  ok(T.WS_UI.q === '관사' && T.wsArcFiltered().map(x => x.date).join(',') === today && /value="관사"/.test(els.app.innerHTML), '문법을 누르면 아카이브에서 그 문법 찾기');
+  wsrch('');
+  ok(T.wsItems({ items: [{ q: 'x', grammar: 'A， B、C' }] })[0].grammar.join('|') === 'A|B|C', '문법 태그: 쉼표(전각·、)로 여러 개');
+  // 기존 데이터 보존 + Gist
+  await T.syncNow();
+  const g12 = JSON.parse(gist.content);
+  ok(g12.version === 5 && g12.app === 'biz-english' && Object.keys(g12).sort().join(',') === 'app,days,deleted,diary,items,talk,updatedAt,version,worksheet', 'Gist: version 5, 최상위 키 = 기존 + worksheet(선택)');
+  ok(JSON.stringify(g12.items.map(x => [x.id, x.en, x.ko])) === items12 && T.talkSig(g12.talk) === talk12 && T.diarySig(g12.diary) === diary12, '단어장·회화·일기 데이터 그대로');
+  ok(orig.every(o => g12.items.some(x => x.id === o.id && x.en === o.en)), '기존 85개 그대로');
+  ok(gist.content.indexOf('data:image') < 0, '사진은 Gist 메인 파일에 없음');
+  // 예전 기기가 worksheet 없이 덮어써도 다시 올림
+  const oldW = JSON.parse(gist.content); delete oldW.worksheet; gist.content = JSON.stringify(oldW);
+  await T.syncNow();
+  const g12b = JSON.parse(gist.content);
+  ok(g12b.worksheet && g12b.worksheet.entries.length === 2 && g12b.worksheet.entries.find(e => e.id === 'ws-' + today).items.length === 5 && g12b.version === 5, '예전 기기가 worksheet를 빼고 올려도 다음 동기화에서 복구 (원래 모양 그대로)');
+  // Jenny가 첨삭을 고침 (updatedAt 늘림) → 새 것으로
+  const gfix = JSON.parse(gist.content);
+  gfix.worksheet.entries.find(e => e.id === 'ws-' + d3).summary = 'Prepositions of time'; gfix.worksheet.entries.find(e => e.id === 'ws-' + d3).updatedAt = 20;
+  gist.content = JSON.stringify(gfix);
+  await T.syncNow();
+  ok(T.ws().entries.find(e => e.id === 'ws-' + d3).summary === 'Prepositions of time' && /<span class="dysum">Prepositions of time <i>· 요약<\/i>/.test(els.app.innerHTML), 'Jenny가 고친 첨삭이 반영됨');
+  // 합치기 규칙
+  const WA = { entries: [{ id: 'a', date: '2026-12-01', summary: 'local new', updatedAt: 9, x: 1 }, { id: 'l', date: '2026-12-02', updatedAt: 1 }] };
+  const WB = { entries: [{ id: 'a', date: '2026-12-01', summary: 'gist old', updatedAt: 3 }, { id: 'r', date: '2026-12-03', updatedAt: 1 }, { id: 'z' }, 7] };
+  const WM = T.mergeWorksheet(WA, WB);
+  ok(WM.entries.map(e => e.id).join(',') === 'r,l,a' && WM.entries.find(e => e.id === 'a').summary === 'local new' && WM.entries.find(e => e.id === 'a').x === 1, '합치기: 양쪽 첨삭 모두, 같은 id는 updatedAt 늦은 쪽, 모양 이상한 것 무시, 날짜 최신순');
+  ok(T.mergeWorksheet({ entries: [{ id: 'a', date: '2026-12-01', summary: 'L', updatedAt: 1 }] }, { entries: [{ id: 'a', date: '2026-12-01', summary: 'G', updatedAt: 1 }] }).entries[0].summary === 'G', '합치기: updatedAt 같으면 Gist 쪽');
+  ok(T.mergeWorksheet(null, null).entries.length === 0 && T.worksheetSig({ entries: [{ id: 'b', date: '2026-12-01' }, { id: 'a', date: '2026-12-01', k: 1 }] }) === T.worksheetSig({ entries: [{ k: 1, date: '2026-12-01', id: 'a' }, { id: 'b', date: '2026-12-01' }] }), '빈 데이터도 받음, 지문은 순서와 상관없음');
+  ok(T.wsSummary({ summary: '  ', items: [] }).t === '첨삭 내용 없음' && T.wsSummary({ items: [{ q: 'a' }, { q: 'b', wrong: 'x' }] }).t === '문제 2개 · 틀린 것 1개', '요약 기본값');
+  // 백업
+  let exp12 = null; ctx.Blob = function (p) { exp12 = JSON.parse(p[0]); };
+  T.exportData();
+  ok(exp12 && exp12.worksheet && exp12.worksheet.entries.length === 2 && JSON.stringify(exp12).indexOf('data:image') < 0 && exp12.diary && exp12.talk && exp12.items.length === 86, '내보내기: worksheet 포함, 사진은 빠짐, 기존 데이터 그대로');
+  const ip12 = T.importPlan({ items: [], worksheet: { entries: [{ id: 'ws-' + today, date: today }, { id: 'ws-2026-10-01', date: '2026-10-01', items: [] }, { id: 'ws-bad', date: 'x' }] } });
+  ok(ip12 && ip12.wsAdd.length === 1 && ip12.wsAdd[0].id === 'ws-2026-10-01', '가져오기: 없는 학습지 첨삭만 더할 예정');
+  // 사진 빼기
+  click({ act: 'wsphotodel' });
+  await new Promise(r => setTimeout(r, 0));
+  ok(!JSON.parse(storage.be_ws_photo_v1)[today] && !T.WSP.map[today] && /사진을 뺐어요/.test(els.app.innerHTML), '사진 빼기 (그날 첨삭은 그대로)');
+  ok(T.ws().entries.some(e => e.id === 'ws-' + today), '사진을 빼도 첨삭은 남음');
+  await T.wspPut(yest, '');
+
+  console.log('13) 학습지 빨간펜 받기: 별도 Gist 파일 전송·압축 단계·상태(보냈어요→첨삭 중→완료)·실패 안내');
+  const d2 = T.dayStr(-2), d4 = T.dayStr(-4), d6 = T.dayStr(-6);
+  const reqCard = () => (els.app.innerHTML.match(/<div class="wsreq">([\s\S]*?)<\/div>/) || ['', ''])[1];
+  const reqBtn = () => (reqCard().match(/<button class="primary wsreqbtn[^"]*" data-act="wsreq"[^>]*>[^<]*<\/button>/) || [''])[0];
+  const mainBefore13 = gist.content;
+  // 압축 단계 (순수 함수, canvas 없이)
+  ok(JSON.stringify(T.wsReqSteps()) === JSON.stringify([{ dim: 1400, q: 0.72 }, { dim: 1200, q: 0.65 }, { dim: 1000, q: 0.58 }, { dim: 850, q: 0.5 }]), '압축 단계: 1400/0.72 → 1200/0.65 → 1000/0.58 → 850/0.5');
+  ok(T.WSREQ_MAX === 650000 && T.wsReqFits('x'.repeat(650000)) && !T.wsReqFits('x'.repeat(650001)) && !T.wsReqFits(null), '길이 판정: 650000자 이하만 통과');
+  ok(T.wsReqFileName('2026-12-28') === 'worksheet-request-2026-12-28.json', '요청 파일 이름 worksheet-request-YYYY-MM-DD.json');
+  const PFX = 'data:image/jpeg;base64,';
+  const fakeJpeg = n => PFX + 'A'.repeat(Math.max(0, n - PFX.length));
+  let encCalls = [];
+  const encBy = per => st => { encCalls.push(st.dim + '/' + st.q); return Promise.resolve(fakeJpeg(st.dim * per)); };
+  const c1 = await T.wsReqCompress(encBy(600)); // 1400→840000, 1200→720000, 1000→600000(통과)
+  ok(c1.step === 2 && c1.photo.length === 600000 && encCalls.join(',') === '1400/0.72,1200/0.65,1000/0.58', '압축: 650000자 이하가 되는 첫 단계에서 멈춤 (3단계)');
+  encCalls = [];
+  let bigErr = null; try { await T.wsReqCompress(encBy(1000)); } catch (e) { bigErr = e; }
+  ok(bigErr && bigErr.wsreq === 'big' && encCalls.length === 4, '마지막 단계(850)도 넘으면 big (4단계 모두 시도)');
+  let encErr = null; try { await T.wsReqCompress(() => Promise.resolve('not-an-image')); } catch (e) { encErr = e; }
+  ok(encErr && encErr.wsreq === 'enc', 'JPEG가 아니면 압축 실패로 처리');
+  // 사진 없을 때: 버튼 비활성 + 안내
+  listeners.change.forEach(f => f({ target: { id: 'wsDate', value: d2, dataset: {} } }));
+  ok(T.WS_UI.date === d2 && /<button class="primary wsreqbtn" data-act="wsreq" disabled>빨간펜 받기<\/button>/.test(reqCard()) && /먼저 학습지 사진을 올려 주세요/.test(reqCard()), '사진 없으면 "빨간펜 받기" 버튼 비활성 + 안내');
+  const patch13 = patchBodies.length;
+  await T.wsReqSend(d2);
+  ok(patchBodies.length === patch13 && !T.wsReqStatus(d2), '사진 없이 보내기 시도해도 전송 안 함');
+  // 사진 있을 때: 큰 버튼 활성, 용량 한계·예상 시간 안내
+  await T.wspPut(d2, 'data:image/jpeg;base64,ORIG2');
+  click({ tab: 'worksheet' });
+  ok(reqBtn() === '<button class="primary wsreqbtn" data-act="wsreq">빨간펜 받기</button>' && /button\.wsreqbtn\{display:block;width:100%[^}]*font-size:18px/.test(html), '사진 있으면 큰 "빨간펜 받기" 버튼 (이름 정확히)');
+  ok(els.app.innerHTML.indexOf('<div class="wsreq">') > els.app.innerHTML.indexOf('📷 학습지 사진</h3>') && els.app.innerHTML.indexOf('<div class="wsreq">') < els.app.innerHTML.indexOf('📋 빨간펜 받기가 안 될 때'), '버튼은 학습지 사진 카드 안');
+  ok(/약 480KB 이하로 줄여 보내요/.test(reqCard()) && reqCard().indexOf('제니가 주기적으로 확인해요. 보통 몇 시간 안에, 늦어도 다음 날 아침 학습지 전까지 첨삭이 와요.') >= 0, '용량 한계(약 480KB)·예상 시간 안내');
+  ok(!/wssteps/.test(reqCard()), '보내기 전에는 단계 표시 없음');
+  // 토큰 없을 때: 비활성 + 설정 안내 + 시작 문장 대안 유지
+  T.SY.token = '';
+  click({ tab: 'worksheet' });
+  ok(/data-act="wsreq" disabled>빨간펜 받기/.test(reqCard()) && /설정 탭에서 동기화 토큰을 먼저 넣어 주세요/.test(reqCard()) && /data-tab="settings"/.test(reqCard()) && /data-act="wscopy"/.test(els.app.innerHTML), '토큰 없으면 비활성 + 설정에서 토큰 넣으라는 안내 + 시작 문장 복사 유지');
+  await T.wsReqSend(d2);
+  ok(patchBodies.length === patch13 && !T.wsReqStatus(d2), '토큰 없으면 전송 안 함');
+  T.SY.token = 'fake';
+  // 전송: gistId가 없으면 찾아서, 별도 파일 PATCH, 보내는 중 비활성·중복 방지
+  T.SY.gistId = '';
+  T.WSR.enc = encBy(600);
+  click({ tab: 'worksheet' });
+  const sendP = T.wsReqSend(d2);
+  ok(T.WSR.busy === d2 && reqBtn() === '<button class="primary wsreqbtn" data-act="wsreq" disabled>보내는 중…</button>', '보내는 중: 버튼 비활성 "보내는 중…"');
+  await T.wsReqSend(d2);
+  await sendP;
+  const reqName = 'worksheet-request-' + d2 + '.json';
+  const reqPatches = patchBodies.slice(patch13);
+  ok(reqPatches.length === 1 && Object.keys(reqPatches[0].files).join(',') === reqName, '중복 전송 없이 PATCH 1번, 별도 파일만 올림 (' + reqName + ')');
+  ok(T.SY.gistId === 'g1' && storage.be_gistid === 'g1', 'gistId 없으면 findOrCreateGist로 찾음');
+  const rq = JSON.parse(reqFiles[reqName]);
+  ok(Object.keys(rq).sort().join(',') === 'date,kind,photo,requestedAt,status' && rq.kind === 'worksheet-request' && rq.date === d2 && rq.status === 'sent' && /^\d{4}-\d{2}-\d{2}T.*Z$/.test(rq.requestedAt), '요청 파일 내용: kind·date·requestedAt(ISO)·status sent·photo');
+  ok(rq.photo.indexOf(PFX) === 0 && rq.photo.length === 600000 && rq.photo.length <= 650000, '압축한 사진(650000자 이하)이 요청 파일에');
+  ok(gist.content === mainBefore13 && gist.content.indexOf('data:image') < 0 && gist.content.indexOf('worksheet-request') < 0, '메인 JSON(biz-english-data.json)은 그대로, 사진·요청 없음');
+  ok(T.wsReqStatus(d2) === 'sent' && JSON.parse(storage.be_ws_req_v1)[d2].status === 'sent' && JSON.parse(storage.be_ws_req_v1)[d2].requestedAt === rq.requestedAt, '상태 sent를 이 기기(be_ws_req_v1)에 저장');
+  let rc = reqCard();
+  ok(/<span class="wsstep on" aria-current="step">보냈어요<\/span><span class="wsarr" aria-hidden="true">→<\/span><span class="wsstep">첨삭 중<\/span><span class="wsarr" aria-hidden="true">→<\/span><span class="wsstep">완료<\/span>/.test(rc), '단계 표시: 보냈어요(강조) → 첨삭 중 → 완료');
+  ok(/빨간펜 요청을 보냈어요/.test(rc) && reqBtn() === '<button class="primary wsreqbtn reqlock" data-act="wsreq" disabled>✓ 요청 보냈어요</button>' && !/다시 누르면/.test(rc) && /다른 사진으로 바꾸면 다시 보낼 수 있어요/.test(rc), '보낸 뒤: 버튼 회색·비활성 "✓ 요청 보냈어요" + 새 사진이면 다시 보낼 수 있다는 안내');
+  ok(/button\.wsreqbtn:disabled\{background:#e5e7eb;color:#9ca3af/.test(html), '비활성 빨간펜 버튼은 회색');
+  // 새로고침해도 유지: 이 기기(be_ws_req_v1)에 보낸 사진 표시(sig)까지 저장, 다시 읽어도 그대로
+  const wsSaved = JSON.parse(storage.be_ws_req_v1)[d2];
+  ok(wsSaved.sig === T.phSig('data:image/jpeg;base64,ORIG2') && wsSaved.sig.length > 0 && wsSaved.sig.indexOf('ORIG2') < 0, '보낸 사진 표시(sig) 저장 (사진 내용은 저장 안 함)');
+  const wsReload = T.wsReqClean(JSON.parse(storage.be_ws_req_v1));
+  ok(JSON.stringify(wsReload[d2]) === JSON.stringify(wsSaved), '새로고침(다시 읽기)해도 상태·sig 유지');
+  const patchLock = patchBodies.length;
+  await T.wsReqSend(d2);
+  ok(patchBodies.length === patchLock && /이미 빨간펜 요청을 보냈어요/.test(reqCard()), '같은 사진으로는 다시 보내지 않음 (안내만)');
+  ok(T.WSR.timer !== null && T.wsReqPending().join(',') === d2, '보낸 날짜가 있으면 60초 폴링 시작');
+  // 첨삭 중: 요청 파일 status가 reviewing (파일이 잘려 있으면 raw_url로)
+  const r1 = JSON.parse(reqFiles[reqName]); r1.status = 'reviewing'; reqFiles[reqName] = JSON.stringify(r1); truncated.add(reqName);
+  await T.wsReqTick();
+  ok(T.wsReqStatus(d2) === 'reviewing' && /<span class="wsstep past">✓ 보냈어요<\/span>[\s\S]*<span class="wsstep on" aria-current="step">첨삭 중<\/span>/.test(reqCard()), '요청 파일 status reviewing → "첨삭 중" 강조 (truncated면 raw_url로 읽음)');
+  ok(reqBtn() === '<button class="primary wsreqbtn reqlock" data-act="wsreq" disabled>✓ 첨삭 중</button>', '첨삭 중: 버튼 회색·비활성 "✓ 첨삭 중"');
+  truncated.clear();
+  // 예전 요청 파일(requestedAt 다름)의 done은 무시
+  const rOld = JSON.parse(reqFiles[reqName]); reqFiles[reqName] = JSON.stringify(Object.assign({}, rOld, { status: 'done', requestedAt: '2000-01-01T00:00:00.000Z' }));
+  await T.wsReqTick();
+  ok(T.wsReqStatus(d2) === 'reviewing', '다른 요청(requestedAt 다름)의 status는 무시');
+  reqFiles[reqName] = JSON.stringify(rOld);
+  // 완료: 그날 첨삭 entry(items 있음, feedbackAt이 requestedAt 이후)가 메인 파일로 들어옴
+  const gd = JSON.parse(gist.content);
+  gd.worksheet.entries.push({ id: 'ws-' + d2, date: d2, createdAt: 1, updatedAt: 1, feedbackAt: new Date(Date.parse(rq.requestedAt) + 500).toISOString(),
+    items: [{ q: 'He ___ late yesterday.', correct: 'was', wrong: 'is', reason: '어제라서 과거.', fixed: 'He was late yesterday.', grammar: '시제' }] });
+  gist.content = JSON.stringify(gd);
+  await T.wsReqTick();
+  rc = reqCard();
+  ok(T.wsReqStatus(d2) === 'done' && /<span class="wsstep past">✓ 보냈어요<\/span>[\s\S]*<span class="wsstep past">✓ 첨삭 중<\/span>[\s\S]*<span class="wsstep on" aria-current="step">완료<\/span>/.test(rc), '첨삭 도착 → "완료" 강조');
+  ok(reqBtn() === '<button class="primary wsreqbtn reqlock" data-act="wsreq" disabled>✓ 빨간펜 완료</button>' && JSON.parse(storage.be_ws_req_v1)[d2].status === 'done', '완료: 버튼 회색·비활성 "✓ 빨간펜 완료" (이 기기에 저장)');
+  ok(/He was late yesterday\./.test((els.app.innerHTML.match(/📷 학습지 사진<\/h3>([\s\S]*?)<\/section>/) || ['', ''])[1]), '도착한 첨삭이 사진 카드에 보임');
+  ok(T.wsReqPending().length === 0 && T.WSR.timer === null, '완료되면 폴링 중단');
+  // 다시 보내기: 같은 파일 덮어씀, requestedAt 갱신, 예전 첨삭으로는 완료가 안 됨 → 파일 status done이면 완료
+  await new Promise(r => setTimeout(r, 1100));
+  // 완료 뒤 같은 사진: 비활성 그대로 / 새 사진: 다시 활성 "빨간펜 받기"
+  await T.wspPut(d2, 'data:image/jpeg;base64,NEW2');
+  click({ tab: 'worksheet' });
+  ok(reqBtn() === '<button class="primary wsreqbtn" data-act="wsreq">빨간펜 받기</button>' && /다시 누르면 이 날짜 요청을 지금 사진으로 바꿔 보내요/.test(reqCard()), '새 사진을 올리면 버튼 다시 활성 + 다시 보내기 안내');
+  await T.wsReqSend(d2);
+  const rq2 = JSON.parse(reqFiles[reqName]);
+  ok(rq2.requestedAt > rq.requestedAt && rq2.status === 'sent' && T.wsReqStatus(d2) === 'sent' && Object.keys(reqFiles).filter(k => k.indexOf('worksheet-request-' + d2) === 0).length === 1, '다시 보내기: 같은 날짜 파일 덮어씀, requestedAt 갱신, 상태 sent');
+  ok(/<span class="wsstep on" aria-current="step">보냈어요<\/span>/.test(reqCard()), '다시 보내면 단계가 "보냈어요"로');
+  rq2.status = 'done'; reqFiles[reqName] = JSON.stringify(rq2);
+  await T.wsReqTick();
+  ok(T.wsReqStatus(d2) === 'done' && /aria-current="step">완료</.test(reqCard()), '요청 파일 status done → 완료');
+  // 실패: 토큰(401)·권한(403)·네트워크 → syncReason + 채팅 대안, sent로 표시 안 함
+  await T.wspPut(d4, 'data:image/jpeg;base64,ORIG4');
+  listeners.change.forEach(f => f({ target: { id: 'wsDate', value: d4, dataset: {} } }));
+  fail.patch = 401;
+  await T.wsReqSend(d4);
+  rc = reqCard();
+  ok(!T.wsReqStatus(d4) && !/wssteps/.test(rc) && rc.indexOf('GitHub 토큰이 올바르지 않거나 만료됐어요') >= 0 && rc.indexOf('급하면 제니와의 채팅으로 학습지 사진을 보내 주세요.') >= 0 && /class="msg err"/.test(rc), '토큰 실패: 이유 + 채팅 대안, sent 아님');
+  fail.patch = 403;
+  await T.wsReqSend(d4);
+  ok(!T.wsReqStatus(d4) && reqCard().indexOf('Gists를 &quot;Read and write&quot;로') >= 0 && reqCard().indexOf('급하면 제니와의 채팅으로') >= 0, '권한 실패: 이유 + 채팅 대안');
+  fail.patch = 0; fail.net = true;
+  await T.wsReqSend(d4);
+  ok(!T.wsReqStatus(d4) && reqCard().indexOf('GitHub에 연결하지 못했어요') >= 0 && reqCard().indexOf('급하면 제니와의 채팅으로') >= 0 && T.WSR.busy === '' && /data-act="wsreq">빨간펜 받기</.test(reqCard()), '네트워크 실패: 이유 + 채팅 대안, 버튼 다시 누를 수 있음');
+  fail.net = false;
+  ok(!reqFiles['worksheet-request-' + d4 + '.json'], '실패하면 요청 파일도 없음');
+  // 폴링 중 실패는 조용히 (상태 그대로)
+  await T.wsReqSend(d4);
+  ok(T.wsReqStatus(d4) === 'sent', '다시 누르면 성공');
+  fail.net = true;
+  await T.wsReqTick();
+  fail.net = false;
+  ok(T.wsReqStatus(d4) === 'sent' && !/msg err/.test(reqCard()), '폴링 실패는 조용히 넘어감 (상태 그대로, 오류 문구 없음)');
+  // 예전 기록(sig 없음): 지금 사진을 보낸 사진으로 보고 잠금 → 새 사진이면 다시 활성
+  delete T.wsreq()[d4].sig;
+  click({ tab: 'worksheet' });
+  ok(reqBtn() === '<button class="primary wsreqbtn reqlock" data-act="wsreq" disabled>✓ 요청 보냈어요</button>' && JSON.parse(storage.be_ws_req_v1)[d4].sig === T.phSig('data:image/jpeg;base64,ORIG4'), '예전 기록(sig 없음)도 비활성 "✓ 요청 보냈어요" (지금 사진을 보낸 사진으로 저장)');
+  await T.wspPut(d4, 'data:image/jpeg;base64,ORIG4b');
+  click({ tab: 'worksheet' });
+  ok(reqBtn() === '<button class="primary wsreqbtn" data-act="wsreq">빨간펜 받기</button>', '예전 기록도 새 사진이면 다시 활성');
+  // 다른 날짜는 따로: 요청 없는 새 날짜는 활성
+  await T.wspPut(d6, 'data:image/jpeg;base64,ORIG6');
+  listeners.change.forEach(f => f({ target: { id: 'wsDate', value: d6, dataset: {} } }));
+  ok(reqBtn() === '<button class="primary wsreqbtn" data-act="wsreq">빨간펜 받기</button>', '새 날짜는 버튼 활성 (날짜별 상태)');
+  // 용량 초과: 마지막 단계도 크면 보내지 않고 안내
+  await T.wspPut(d6, 'data:image/jpeg;base64,ORIG6');
+  listeners.change.forEach(f => f({ target: { id: 'wsDate', value: d6, dataset: {} } }));
+  const patchBig = patchBodies.length;
+  T.WSR.enc = encBy(1000);
+  await T.wsReqSend(d6);
+  ok(patchBodies.length === patchBig && !T.wsReqStatus(d6) && !reqFiles['worksheet-request-' + d6 + '.json'] && reqCard().indexOf('사진이 너무 커요. 밝은 곳에서 한 장만 다시 찍거나, 제니와의 채팅으로 사진을 보내 주세요.') >= 0, '용량 초과: 전송 안 함 + 다시 찍기/채팅 안내');
+  // canvas 없는 환경에서 기본(브라우저) 압축을 쓰면 실패 안내로 끝남
+  T.WSR.enc = null;
+  await T.wsReqSend(d6);
+  ok(!T.wsReqStatus(d6) && /사진을 줄이지 못했어요/.test(reqCard()) && reqCard().indexOf('급하면 제니와의 채팅으로') >= 0, 'Image/canvas 없으면 압축 실패 안내 (실제 압축은 브라우저 전용)');
+  // 메인 JSON·기존 데이터 보존
+  await T.syncNow();
+  const g13 = JSON.parse(gist.content);
+  ok(g13.version === 5 && Object.keys(g13).sort().join(',') === 'app,days,deleted,diary,items,talk,updatedAt,version,worksheet' && gist.content.indexOf('data:image') < 0 && gist.content.indexOf('worksheet-request') < 0 && gist.content.indexOf('be_ws_req') < 0, '메인 JSON: version 5·최상위 키 그대로, 사진·요청 상태 없음');
+  ok(orig.every(o => g13.items.some(x => x.id === o.id && x.en === o.en)) && g13.worksheet.entries.some(e => e.id === 'ws-' + d2), '기존 85개·첨삭 그대로');
+  let exp13 = null; ctx.Blob = function (p) { exp13 = JSON.parse(p[0]); };
+  T.exportData();
+  ok(exp13 && JSON.stringify(exp13).indexOf('data:image') < 0 && JSON.stringify(exp13).indexOf('worksheet-request') < 0, '백업 파일에도 사진·요청 없음');
+  ok(!/@keyframes|animation\s*:/.test(html) && !/\.(wsreq|wsstep|wssteps|wsarr)[^{]*\{[^}]*(animation|transition)/.test(html), '빨간펜 단계 표시에 움직이는 효과 없음');
+  ok(!/ghp_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,}/.test(html) && !/@gmail\.com/.test(html), '토큰·개인 메일 없음');
+  if (T.WSR.timer) { clearTimeout(T.WSR.timer); T.WSR.timer = null; }
+  [d2, d4, d6].forEach(d => T.wspPut(d, ''));
+
+  console.log('14) 일기: 손글씨 사진만으로 저장·도장·아카이브·Gist(사진 없음)·글+사진 회귀');
+  const goDy = d => listeners.change.forEach(f => f({ target: { id: 'dyDate', value: d, dataset: {} } }));
+  const arc14 = () => els.app.innerHTML.split('🗂 일기 아카이브')[1] || '';
+  click({ tab: 'diary' });
+  const p2 = T.dayStr(-2), p11 = T.dayStr(-11), p13 = T.dayStr(-13);
+  // 사진도 글도 없으면 안내만
+  goDy(p11);
+  const n14 = T.diary().entries.length;
+  T.DIARY_UI.draft = '  \n ';
+  click({ act: 'diarysave' });
+  ok(T.diary().entries.length === n14 && /손글씨 사진을 올리거나, 일기를 3~4줄 써 주세요/.test(els.app.innerHTML), '사진·글 모두 없으면 저장 안 함 + 안내');
+  // 사진만 저장 (기분도 같이)
+  const st14 = T.diaryStreak();
+  await T.phPut(p2, 'data:image/jpeg;base64,PHOTO2');
+  goDy(p2);
+  click({ act: 'dymood', v: 'good' });
+  T.DIARY_UI.draft = '';
+  click({ act: 'diarysave' });
+  const e14 = T.diary().entries.find(e => e.id === 'dy-' + p2);
+  ok(e14 && e14.text === '' && e14.photo === true && e14.date === p2 && e14.mood === 'good' && typeof e14.qid === 'string', '사진만 저장: 빈 text + photo:true + 기분 저장');
+  ok(/📷 손글씨 사진만으로 저장했어요\. /.test(els.app.innerHTML) && els.app.innerHTML.indexOf(p2 + ' 일기 도장 ✓') >= 0, '저장 메시지: 사진만 저장했음 + 도장');
+  ok(JSON.parse(storage.be_diary_v1).entries.some(e => e.id === 'dy-' + p2 && e.photo === true) && storage.be_diary_v1.indexOf('data:image') < 0, '이 기기 일기 저장소에도 사진 데이터는 없음 (표시만)');
+  ok(T.diaryStreak() > st14 && T.diaryStreak() >= 4, '사진만 저장한 날도 연속 기록에 반영 (' + st14 + '→' + T.diaryStreak() + ')');
+  ok(!/아직 첨삭 전이에요/.test(els.app.innerHTML) && !/옮겨 적어 주세요/.test(els.app.innerHTML) && /빨간펜 받기를 누르면 제니 선생님이 사진 속 글을 읽고 첨삭해요/.test(els.app.innerHTML) && /data-act="dyreq"/.test(els.app.innerHTML), '사진만 저장한 날: 옮겨 적기 대신 빨간펜 받기 안내 + 버튼');
+  ok(/<button id="dySave" data-act="diarysave" disabled>✓ 저장됨<\/button>/.test(els.app.innerHTML), '사진만 저장해도 "✓ 저장됨" 비활성');
+  // 같은 상태로 다시 저장하면 그대로
+  const u14 = e14.updatedAt;
+  T.DIARY_UI.draft = '';
+  click({ act: 'diarysave' });
+  ok(/이미 저장됐어요/.test(els.app.innerHTML) && e14.updatedAt === u14, '사진만 그대로 다시 저장하면 "이미 저장됐어요"');
+  // 저장된 사진만 일기도 기분은 바로 저장
+  await new Promise(r => setTimeout(r, 5));
+  click({ act: 'dymood', v: 'calm' });
+  ok(e14.mood === 'calm' && e14.updatedAt > u14 && /기분을 저장했어요/.test(els.app.innerHTML), '사진만 일기: 기분만 바꿔도 바로 저장');
+  // 도장: 이번 달이면 달력에 그날 도장
+  const p2d = new Date(); p2d.setDate(p2d.getDate() - 2);
+  if (p2d.getMonth() === new Date().getMonth()) ok(els.app.innerHTML.indexOf('aria-label="' + (p2d.getMonth() + 1) + '월 ' + p2d.getDate() + '일 일기"') >= 0, '달력: 사진만 저장한 날 "일기" 도장');
+  else ok(true, '달력: (지난달이라 연속 기록으로 확인)');
+  // 아카이브
+  let ar14 = arc14();
+  const row14 = (ar14.match(new RegExp('data-id="dy-' + p2 + '"[\\s\\S]*?</li>')) || [''])[0];
+  ok(row14.indexOf('<span class="dysum">📷 손글씨 사진만 있어요</span>') >= 0 && /😌 평온/.test(row14) && !/📷 사진<\/span>/.test(row14) && !/첨삭 전/.test(row14) && !/undefined|NaN/.test(row14), '아카이브: "📷 손글씨 사진만 있어요" + 기분 (사진 배지 없음)');
+  ok(T.diaryArcAll().filter(x => x.date === p2).length === 1, '아카이브: 같은 날이 두 번 나오지 않음');
+  click({ act: 'dyopen', id: 'dy-' + p2 });
+  ar14 = arc14();
+  ok(/글 없이 사진만 올린 날이에요/.test(ar14) && !/<img/.test(ar14) && ar14.indexOf('PHOTO2') < 0, '펼쳐도 사진은 안 보임 (글만)');
+  click({ act: 'dyopen', id: 'dy-' + p2 });
+  // Gist: 사진 데이터 없음, version 5·최상위 키 그대로, 기존 일기·첨삭·요약 보존
+  const before14 = JSON.parse(gist.content).diary.entries.filter(e => e.id !== 'dy-' + p2);
+  await T.syncNow();
+  const g14 = JSON.parse(gist.content), ge14 = g14.diary.entries.find(e => e.id === 'dy-' + p2);
+  ok(ge14 && ge14.text === '' && ge14.photo === true && ge14.mood === 'calm', 'Gist: 사진만 일기는 빈 text + photo:true 로 올라감');
+  ok(gist.content.indexOf('data:image') < 0 && gist.content.indexOf('PHOTO2') < 0, 'Gist에 사진 데이터 없음');
+  ok(g14.version === 5 && Object.keys(g14).sort().join(',') === 'app,days,deleted,diary,items,talk,updatedAt,version,worksheet', 'Gist: version 5·최상위 키 그대로');
+  ok(before14.every(b => { const g = g14.diary.entries.find(e => e.id === b.id); return g && g.text === b.text && g.correction === b.correction && g.summary === b.summary && g.title === b.title; }), 'Gist: 기존 일기·첨삭·요약 보존');
+  // 다른 기기(사진 없음)에서: 합치기·아카이브·도장이 깨지지 않음
+  const MP = T.mergeDiary({ entries: [] }, { entries: [ge14] }).entries[0];
+  ok(MP && MP.text === '' && MP.photo === true, '합치기: 빈 text 일기도 그대로 받음');
+  await T.phPut(p2, '');
+  click({ tab: 'diary' });
+  ar14 = arc14();
+  const row14b = (ar14.match(new RegExp('data-id="dy-' + p2 + '"[\\s\\S]*?</li>')) || [''])[0];
+  ok(row14b.indexOf('📷 손글씨 사진만 있어요') >= 0 && !/📷 사진<\/span>/.test(row14b) && T.diaryStreak() >= 4, '사진이 없는 기기: 아카이브 표시·연속 기록 그대로');
+  click({ act: 'dyopen', id: 'dy-' + p2 });
+  ok(/글 없이 사진만 올린 날이에요/.test(arc14()) && !/<img/.test(arc14()), '사진이 없는 기기: 펼치면 글 안내만');
+  click({ act: 'dyopen', id: 'dy-' + p2 });
+  // 백업: 사진만 일기 포함, 사진 데이터는 없음 / 가져오기도 받음
+  await T.phPut(p2, 'data:image/jpeg;base64,PHOTO2');
+  let exp14 = null; ctx.Blob = function (p) { exp14 = JSON.parse(p[0]); };
+  T.exportData();
+  ok(exp14 && exp14.diary.entries.some(e => e.id === 'dy-' + p2 && e.photo === true && e.text === '') && JSON.stringify(exp14).indexOf('data:image') < 0, '백업: 사진만 일기 포함, 사진 데이터 없음');
+  const ip14 = T.importPlan({ items: [], diary: { entries: [{ id: 'dy-2026-09-01', date: '2026-09-01', text: '', photo: true }, { id: 'dy-2026-09-02', date: '2026-09-02', text: '' }] } });
+  ok(ip14 && ip14.diaryAdd.length === 1 && ip14.diaryAdd[0].id === 'dy-2026-09-01', '가져오기: 사진만 일기는 받고, 표시 없는 빈 일기는 건너뜀');
+  // 첨삭 받은 일기는 잠금 (사진이 있어도 빈 글로 못 덮음)
+  click({ act: 'dytoday' });
+  await T.phPut(today, 'data:image/jpeg;base64,TODAY');
+  const lk = T.diary().entries.find(e => e.id === 'dy-' + today), lk0 = JSON.stringify([lk.text, lk.correction, lk.feedback, lk.photo]);
+  T.DIARY_UI.draft = '';
+  click({ act: 'diarysave' });
+  ok(JSON.stringify([lk.text, lk.correction, lk.feedback, lk.photo]) === lk0 && lk.text && /첨삭을 받은 일기는 고칠 수 없어요/.test(els.app.innerHTML), '첨삭 받은 일기: 사진이 있어도 빈 글로 덮지 못함');
+  await T.phPut(today, '');
+  // 회귀: 글 + 사진 (기존 흐름)
+  await T.phPut(p13, 'data:image/jpeg;base64,PHOTO13');
+  goDy(p13);
+  T.DIARY_UI.draft = 'I wrote it by hand.\nThen I typed it here.';
+  click({ act: 'diarysave' });
+  const e13 = T.diary().entries.find(e => e.id === 'dy-' + p13);
+  ok(e13 && e13.text === 'I wrote it by hand.\nThen I typed it here.' && !('photo' in e13) && /저장했어요\. /.test(els.app.innerHTML) && !/사진만으로 저장했어요/.test(els.app.innerHTML) && /제니 선생님이 첨삭하면/.test(els.app.innerHTML), '글+사진: 예전처럼 글로 저장 (photo 표시 없음)');
+  const r13 = (arc14().match(new RegExp('data-id="dy-' + p13 + '"[\\s\\S]*?</li>')) || [''])[0];
+  ok(r13.indexOf('<span class="dysum">I wrote it by hand.</span>') >= 0 && /첨삭 전/.test(r13) && !/📷 사진<\/span>/.test(r13) && !/<img/.test(r13), '글+사진 아카이브: 요약·첨삭 전 (사진 배지·사진 없음)');
+  // 사진만 일기에 나중에 글을 옮겨 적으면 일반 일기로
+  goDy(p2);
+  T.DIARY_UI.draft = 'I copied my handwriting here.';
+  click({ act: 'diarysave' });
+  ok(e14.text === 'I copied my handwriting here.' && !('photo' in e14) && e14.mood === 'calm' && /다시 저장했어요\./.test(els.app.innerHTML) && !/고쳐서 저장/.test(els.app.innerHTML), '사진만 일기에 글을 더하면 일반 일기 (photo 표시 빠짐, 기분 유지)');
+  await T.syncNow();
+  const g14b = JSON.parse(gist.content);
+  ok(g14b.diary.entries.find(e => e.id === 'dy-' + p2).text === 'I copied my handwriting here.' && !('photo' in g14b.diary.entries.find(e => e.id === 'dy-' + p2)) && gist.content.indexOf('data:image') < 0 && g14b.version === 5, 'Gist: 옮겨 적은 글 올라감, 사진 데이터 없음');
+  [p2, p13].forEach(d => T.phPut(d, ''));
+
+  console.log('15) 일기: 저장 버튼 라벨(저장→✓ 저장됨→다시 저장)·빨간펜 받기(별도 Gist 파일·자동 저장·단계·완료·재전송 막기·실패 안내)');
+  const q1 = T.dayStr(-25), q2 = T.dayStr(-26), q3 = T.dayStr(-27);
+  const dyCard = () => (els.app.innerHTML.match(/<div class="wsreq dyreq">([\s\S]*?)<\/div>/) || ['', ''])[1];
+  const dySaveBtn = () => (els.app.innerHTML.match(/<button id="dySave"[^>]*>[^<]*<\/button>/) || [''])[0];
+  const dyIn = v => listeners.input.forEach(f => f({ target: { id: 'dyIn', value: v, dataset: {} } }));
+  ok(![q1, q2, q3].some(d => T.diary().entries.some(e => e.date === d)), '테스트 날짜(25~27일 전)는 비어 있음');
+  // 라벨 상태 전이
+  goDy(q1);
+  ok(dySaveBtn() === '<button id="dySave" data-act="diarysave">저장</button>' && !/이미 저장됐어요/.test(els.app.innerHTML), '처음: "저장" 버튼 (활성)');
+  ok(!/data-act="dyreq"/.test(els.app.innerHTML) && /손글씨 사진을 올리면 <b>빨간펜 받기<\/b>/.test(dyCard()), '사진 없으면 빨간펜 버튼 없이 사진 올리라는 안내');
+  const patch15 = patchBodies.length;
+  await T.dyReqSend(q1);
+  ok(patchBodies.length === patch15 && !T.dyReqStatus(q1) && /먼저 손글씨 일기 사진을 올려 주세요/.test(dyCard()) && !T.diary().entries.some(e => e.date === q1), '사진 없이 빨간펜: 전송·자동 저장 안 하고 안내');
+  T.DIARY_UI.draft = 'I read a book.';
+  click({ act: 'diarysave' });
+  ok(dySaveBtn() === '<button id="dySave" data-act="diarysave" disabled>✓ 저장됨</button>' && /<p id="dySaveHint"[^>]*>이미 저장됐어요\. 고칠 내용이 있을 때만 다시 저장해 주세요\.<\/p>/.test(els.app.innerHTML) && T.dySaveState(T.diary().entries.find(e => e.date === q1)) === 'saved', '저장 후: "✓ 저장됨" 비활성 + 이미 저장됐다는 안내');
+  els.dySave = makeEl('dySave'); els.dySaveHint = makeEl('dySaveHint'); els.dySave.disabled = true;
+  const html15 = els.app.innerHTML;
+  dyIn('I read a good book.');
+  ok(els.dySave.textContent === '다시 저장' && els.dySave.disabled === false && els.dySaveHint.textContent === '' && els.app.innerHTML === html15, '글을 고치면 버튼만 "다시 저장"으로 활성 (화면 전체 다시 그리지 않음)');
+  dyIn('I read a book.');
+  ok(els.dySave.textContent === '✓ 저장됨' && els.dySave.disabled === true && /이미 저장됐어요/.test(els.dySaveHint.textContent), '원래 글로 되돌리면 다시 "✓ 저장됨" 비활성');
+  dyIn('I read a good book.');
+  delete els.dySave; delete els.dySaveHint;
+  click({ act: 'diarysave' });
+  ok(T.diary().entries.find(e => e.date === q1).text === 'I read a good book.' && /다시 저장했어요\./.test(els.app.innerHTML) && !/고쳐서 저장/.test(els.app.innerHTML) && /disabled>✓ 저장됨</.test(dySaveBtn()), '다시 저장: "다시 저장했어요." 후 다시 "✓ 저장됨"');
+  T.DIARY_UI.draft = 'I read a good book!';
+  click({ tab: 'diary' });
+  ok(dySaveBtn() === '<button id="dySave" data-act="diarysave">다시 저장</button>', '고친 내용이 남아 있으면 다시 그려도 "다시 저장"');
+  // 빨간펜 받기: 사진 있음 → 큰 버튼
+  await T.phPut(q2, 'data:image/jpeg;base64,DYPH2');
+  goDy(q2);
+  ok(/<button class="primary wsreqbtn" data-act="dyreq">빨간펜 받기<\/button>/.test(dyCard()) && dyCard().indexOf('제니가 1시간마다 확인해요. 보통 1시간 안팎이면 첨삭이 와요.') >= 0 && /공개되지 않아요/.test(dyCard()) && /약 480KB/.test(dyCard()), '사진 있으면 "빨간펜 받기" 버튼 + 예상 시간·용량·비공개 안내');
+  ok(!/wssteps/.test(dyCard()) && !/옮겨 적어 주세요/.test(els.app.innerHTML), '보내기 전에는 단계 표시 없음, 옮겨 적기 안내 없음');
+  // 토큰 없음
+  T.SY.token = '';
+  click({ tab: 'diary' });
+  ok(/data-act="dyreq" disabled>빨간펜 받기/.test(dyCard()) && /설정 탭에서 동기화 토큰을 먼저 넣어 주세요/.test(dyCard()) && /data-tab="settings"/.test(dyCard()) && /제니와의 채팅으로 일기 사진을 보내 주세요/.test(dyCard()), '토큰 없으면 비활성 + 설정 안내 + 채팅 대안');
+  await T.dyReqSend(q2);
+  ok(patchBodies.length === patch15 && !T.dyReqStatus(q2) && !T.diary().entries.some(e => e.date === q2), '토큰 없으면 전송·자동 저장 안 함');
+  T.SY.token = 'fake';
+  // 전송: 저장 안 된 날 → 사진만으로 자동 저장 후 별도 파일 PATCH
+  click({ tab: 'diary' });
+  click({ act: 'dymood', v: 'tired' });
+  T.DYR.enc = encBy(600);
+  const main15 = gist.content, st15 = T.diaryStreak();
+  const sendDy = T.dyReqSend(q2);
+  ok(T.DYR.busy === q2 && /data-act="dyreq" disabled>보내는 중…/.test(dyCard()), '보내는 중: 버튼 비활성 "보내는 중…"');
+  await T.dyReqSend(q2);
+  await sendDy;
+  const dyName = 'diary-request-' + q2 + '.json';
+  const dyPatches = patchBodies.slice(patch15);
+  ok(T.dyReqFileName('2026-12-28') === 'diary-request-2026-12-28.json' && dyPatches.length === 1 && Object.keys(dyPatches[0].files).join(',') === dyName, '중복 없이 PATCH 1번, 별도 파일 diary-request-YYYY-MM-DD.json만');
+  const dq = JSON.parse(reqFiles[dyName]);
+  ok(Object.keys(dq).sort().join(',') === 'date,kind,mood,photo,qid,requestedAt,status' && dq.kind === 'diary-request' && dq.date === q2 && dq.status === 'sent' && dq.mood === 'tired' && dq.qid === T.diaryQFor(q2).id && /^\d{4}-\d{2}-\d{2}T.*Z$/.test(dq.requestedAt), '요청 내용: kind·date·requestedAt(ISO)·status sent·photo·mood·qid (글 없으면 text 없음)');
+  ok(dq.photo.indexOf(PFX) === 0 && dq.photo.length === 600000, '압축한 사진(650000자 이하)이 요청 파일에');
+  const a15 = T.diary().entries.find(e => e.id === 'dy-' + q2);
+  ok(a15 && a15.text === '' && a15.photo === true && a15.mood === 'tired' && T.diaryStreak() >= st15 && /사진만으로 일기를 저장하고/.test(dyCard()) && dyCard().indexOf(q2 + ' 일기 도장 ✓') >= 0 && /빨간펜 요청을 보냈어요/.test(dyCard()), '저장 안 된 날: 사진만으로 자동 저장(도장·기분) 후 전송');
+  ok(/disabled>✓ 저장됨</.test(dySaveBtn()), '자동 저장 뒤 저장 버튼은 "✓ 저장됨"');
+  ok(gist.content === main15 && gist.content.indexOf('data:image') < 0 && gist.content.indexOf('diary-request') < 0, '메인 JSON은 전송으로 바뀌지 않음, 사진·요청 없음');
+  ok(T.dyReqStatus(q2) === 'sent' && JSON.parse(storage.be_dy_req_v1)[q2].requestedAt === dq.requestedAt && !(storage.be_ws_req_v1 || '').includes(q2 + '"'), '상태 sent를 이 기기(be_dy_req_v1, 학습지와 따로)에 저장');
+  ok(/<span class="wsstep on" aria-current="step">보냈어요<\/span><span class="wsarr" aria-hidden="true">→<\/span><span class="wsstep">첨삭 중<\/span>/.test(dyCard()), '단계 표시: 보냈어요(강조) → 첨삭 중 → 완료 (학습지와 같은 UI)');
+  ok(/<button class="primary wsreqbtn reqlock" data-act="dyreq" disabled>✓ 요청 보냈어요<\/button>/.test(dyCard()) && !/다시 누르면/.test(dyCard()) && /다른 사진으로 바꾸면 다시 보낼 수 있어요/.test(dyCard()), '일기: 보낸 뒤 버튼 회색·비활성 "✓ 요청 보냈어요"');
+  ok(JSON.parse(storage.be_dy_req_v1)[q2].sig === T.phSig('data:image/jpeg;base64,DYPH2') && JSON.stringify(T.wsReqClean(JSON.parse(storage.be_dy_req_v1))[q2]) === JSON.stringify(T.dyreq()[q2]), '일기: 상태·보낸 사진 표시를 이 기기에 저장 (새로고침해도 유지)');
+  const patchDyLock = patchBodies.length;
+  await T.dyReqSend(q2);
+  ok(patchBodies.length === patchDyLock && /이미 빨간펜 요청을 보냈어요/.test(dyCard()), '일기: 같은 사진으로는 다시 보내지 않음');
+  // 새 사진으로 바꾸면 다시 활성 → 원래 사진으로 되돌리면 다시 비활성
+  await T.phPut(q2, 'data:image/jpeg;base64,DYPH2NEW');
+  click({ tab: 'diary' });
+  ok(/<button class="primary wsreqbtn" data-act="dyreq">빨간펜 받기<\/button>/.test(dyCard()) && /다시 누르면 이 날짜 요청을 지금 사진으로 바꿔 보내요/.test(dyCard()), '일기: 새 사진이면 버튼 다시 활성');
+  await T.phPut(q2, 'data:image/jpeg;base64,DYPH2');
+  click({ tab: 'diary' });
+  ok(/data-act="dyreq" disabled>✓ 요청 보냈어요</.test(dyCard()), '일기: 보낸 사진 그대로면 비활성');
+  ok(T.DYR.timer !== null && T.dyReqPending().join(',') === q2, '60초 폴링 시작');
+  ok(/dyReqPollStart\(\); \/\/ 일기 빨간펜 요청도/.test(html), '페이지를 열면 남은 일기 요청 폴링 재개');
+  // 첨삭 중
+  const dr1 = JSON.parse(reqFiles[dyName]); dr1.status = 'reviewing'; reqFiles[dyName] = JSON.stringify(dr1);
+  await T.dyReqTick();
+  ok(T.dyReqStatus(q2) === 'reviewing' && /<span class="wsstep past">✓ 보냈어요<\/span>[\s\S]*<span class="wsstep on" aria-current="step">첨삭 중<\/span>/.test(dyCard()), '요청 파일 status reviewing → "첨삭 중"');
+  ok(/<button class="primary wsreqbtn reqlock" data-act="dyreq" disabled>✓ 첨삭 중<\/button>/.test(dyCard()) && T.PH.map[q2], '일기: 첨삭 중 버튼 회색·비활성 "✓ 첨삭 중", 사진은 아직 남아 있음');
+  // 완료: Jenny가 사진을 읽어 text(옮긴 글)·correction·feedback을 넣음 (updatedAt은 그대로여도 빈 글을 채움)
+  const gd15 = JSON.parse(gist.content), je = gd15.diary.entries.find(e => e.id === 'dy-' + q2);
+  ok(je && je.text === '' && je.photo === true && gist.content.indexOf('DYPH2') < 0, '동기화된 메인 JSON엔 사진만 일기 표시만 (사진 데이터 없음)');
+  je.text = 'I walk to work today.\nIt was cold.'; je.correction = 'I walked to work today.\nIt was cold.'; je.feedback = 'Past tense!'; je.feedbackAt = new Date(Date.parse(dq.requestedAt) + 500).toISOString();
+  gist.content = JSON.stringify(gd15);
+  await T.dyReqTick();
+  const a15b = T.diary().entries.find(e => e.id === 'dy-' + q2);
+  ok(T.dyReqStatus(q2) === 'done' && /<span class="wsstep past">✓ 첨삭 중<\/span>[\s\S]*<span class="wsstep on" aria-current="step">완료<\/span>/.test(dyCard()), '첨삭 도착 → "완료"');
+  ok(T.dyReqPending().length === 0 && T.DYR.timer === null, '완료되면 폴링 중단');
+  ok(a15b.text === 'I walk to work today.\nIt was cold.' && a15b.correction && /<del class="rpdel">walk<\/del> <ins class="rpins">walked<\/ins>/.test(els.app.innerHTML) && /Past tense!/.test(els.app.innerHTML), '옮긴 글이 들어와 빨간 펜(원문 vs 고친 문장)·한마디 표시');
+  await new Promise(r => setTimeout(r, 0));
+  click({ tab: 'diary' });
+  ok(/<button class="primary wsreqbtn reqlock" data-act="dyreq" disabled>✓ 빨간펜 완료<\/button>/.test(dyCard()) && !/data-act="dyreq">/.test(els.app.innerHTML) && /첨삭을 받은 일기예요/.test(dyCard()), '첨삭 받은 일기: 버튼 회색·비활성 "✓ 빨간펜 완료" + 안내');
+  ok(!T.PH.map[q2] && !(storage.be_diary_photo_v1 || '').includes(q2) && els.app.innerHTML.indexOf('DYPH2') < 0, '첨삭 완료 → 이 기기의 그날 일기 사진 정리(삭제), 화면에도 없음');
+  ok(a15b.text && a15b.correction && T.diary().entries.find(e => e.id === 'dy-' + q2).correction === a15b.correction, '사진을 지워도 원문·교정문 글은 그대로');
+  ok(T.diaryRwList().some(e => e.date === q2) && T.diaryWrongAll().some(x => x.e.date === q2 && x.w.from === 'walk' && x.w.to === 'walked'), '다시 쓰기 미션·복습(틀린 표현)에 들어감');
+  T.DIARY_UI.more = true; T.DIARY_UI.q = ''; click({ tab: 'diary' });
+  const r15 = (arc14().match(new RegExp('data-id="dy-' + q2 + '"[\\s\\S]*?</li>')) || [''])[0];
+  ok(r15.indexOf('<span class="dysum">I walk to work today.</span>') >= 0 && /✍ 첨삭/.test(r15) && !/사진만 있어요/.test(r15) && !/📷 사진<\/span>/.test(r15), '아카이브: 옮긴 글 요약 + 첨삭 배지 (사진 배지 없음)');
+  click({ act: 'dyopen', id: 'dy-' + q2 });
+  const r15o = (arc14().match(new RegExp('data-id="dy-' + q2 + '"[\\s\\S]*?</li>')) || [''])[0];
+  ok(/I walk to work today\./.test(r15o) && /<b>고친 문장<\/b> I walked to work today\./.test(r15o) && !/<img/.test(r15o), '아카이브 펼침: 원문·교정문 글만 (사진 없음)');
+  click({ act: 'dyopen', id: 'dy-' + q2 });
+  // 첨삭 끝난 날에 사진을 다시 올려도 다시 보내지 않음
+  await T.phPut(q2, 'data:image/jpeg;base64,DYPH2AGAIN');
+  const patchDone = patchBodies.length;
+  await T.dyReqSend(q2);
+  ok(patchBodies.length === patchDone && /이미 첨삭을 받은 일기예요/.test(dyCard()), '이미 첨삭 받은 일기는 다시 보내기 막고 안내');
+  // 실패 안내: 너무 큼 / 토큰 실패 (자동 저장도 전송도 안 함)
+  await T.phPut(q3, 'data:image/jpeg;base64,DYPH3');
+  goDy(q3);
+  T.DYR.enc = encBy(1000);
+  await T.dyReqSend(q3);
+  ok(!T.dyReqStatus(q3) && !reqFiles['diary-request-' + q3 + '.json'] && !T.diary().entries.some(e => e.date === q3) && dyCard().indexOf('사진이 너무 커요. 밝은 곳에서 한 장만 다시 찍거나, 제니와의 채팅으로 사진을 보내 주세요.') >= 0, '용량 초과: 전송 안 함 + 다시 찍기/채팅 안내');
+  T.DYR.enc = null;
+  await T.dyReqSend(q3);
+  ok(!T.dyReqStatus(q3) && /사진을 줄이지 못했어요\. 사진을 다시 찍어 올리거나/.test(dyCard()), '압축 실패: 다시 찍기/채팅 안내');
+  T.DYR.enc = encBy(600); fail.patch = 401;
+  await T.dyReqSend(q3);
+  fail.patch = 0;
+  ok(!T.dyReqStatus(q3) && dyCard().indexOf('GitHub 토큰이 올바르지 않거나 만료됐어요') >= 0 && dyCard().indexOf('급하면 제니와의 채팅으로 일기 사진을 보내 주세요.') >= 0 && T.DYR.busy === '' && /data-act="dyreq">빨간펜 받기</.test(dyCard()), '토큰 실패: 이유 + 채팅 대안, 다시 누를 수 있음');
+  // 직접 쓴 글이 있으면 text도 같이
+  T.DIARY_UI.draft = 'I drank green tea.';
+  click({ act: 'diarysave' });
+  await T.dyReqSend(q3);
+  const dq3 = JSON.parse(reqFiles['diary-request-' + q3 + '.json']);
+  ok(dq3.text === 'I drank green tea.' && dq3.kind === 'diary-request' && !('mood' in dq3) && T.dyReqStatus(q3) === 'sent', '직접 쓴 글이 있으면 요청에 text 포함');
+  // 메인 JSON·백업: 사진·요청 없음, version 5
+  await T.syncNow();
+  const g15 = JSON.parse(gist.content);
+  ok(g15.version === 5 && Object.keys(g15).sort().join(',') === 'app,days,deleted,diary,items,talk,updatedAt,version,worksheet' && gist.content.indexOf('data:image') < 0 && gist.content.indexOf('diary-request') < 0 && gist.content.indexOf('be_dy_req') < 0, '메인 JSON: version 5·최상위 키 그대로, 사진·요청 상태 없음');
+  let exp15 = null; ctx.Blob = function (p) { exp15 = JSON.parse(p[0]); };
+  T.exportData();
+  ok(exp15 && JSON.stringify(exp15).indexOf('data:image') < 0 && JSON.stringify(exp15).indexOf('diary-request') < 0 && exp15.diary.entries.some(e => e.id === 'dy-' + q2 && e.correction), '백업 파일에도 사진·요청 없음 (첨삭은 포함)');
+  if (T.DYR.timer) { clearTimeout(T.DYR.timer); T.DYR.timer = null; }
+  [q2, q3].forEach(d => T.phPut(d, ''));
 
   console.log('\n결과: PASS ' + passes + ' / FAIL ' + fails);
   process.exit(fails ? 1 : 0);
