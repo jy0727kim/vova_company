@@ -276,7 +276,7 @@ body.hasbar{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .stat b{font-size:20px;font-weight:800}
 .stat span{font-size:12px;font-weight:600;margin-top:2px}
 div.stat{background:#ffedd5;color:#c2410c;border:2px solid #fdba74}
-/* 회화 탭 (움직이는 효과 없음) */
+/* 전화영어 탭 (움직이는 효과 없음) */
 .ttopic{margin:0;font-size:16px}
 .ttopic b{color:var(--title);font-size:18px}
 .tscene{margin:8px 0 0;padding:10px 12px;background:var(--cream);border-radius:10px}
@@ -305,7 +305,7 @@ div.stat{background:#ffedd5;color:#c2410c;border:2px solid #fdba74}
 .tday .tdn{position:absolute;top:1px;left:4px;font-size:10px;line-height:1}
 .stamp{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:2px solid #dc2626;border-radius:50%;
   color:#dc2626;font-size:10px;font-weight:800;letter-spacing:-.5px;transform:rotate(-12deg);background:rgba(255,255,255,.6)}
-/* 학습지 도장: 세 글자라 글씨만 조금 작게 (동그라미 크기는 회화·일기와 같음) */
+/* 학습지 도장: 세 글자라 글씨만 조금 작게 (동그라미 크기는 전화영어·일기와 같음) */
 .stamp.stampws{font-size:8px;letter-spacing:-1px;white-space:nowrap;overflow:hidden}
 /* 연속 출석 불꽃 (고정 아이콘, 흔들림 없음) */
 .tflame{display:flex;align-items:center;gap:12px;margin:0 0 8px;padding:10px 12px;border-radius:12px;background:#f3f4f6}
@@ -331,11 +331,6 @@ div.stat{background:#ffedd5;color:#c2410c;border:2px solid #fdba74}
 .lvdue{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:#f3f6f9;color:var(--navy);font-size:14px}
 .lvdue.now{background:#fee2e2;color:#991b1b;border:2px solid #dc2626;font-weight:700}
 .lvnow-top{margin:0 0 10px}
-/* 녹음 */
-.trecbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.trecbar .rectime{font-weight:700;color:#dc2626;font-variant-numeric:tabular-nums}
-.trec audio{display:block;width:100%;margin-top:6px}
-a.btn{text-decoration:none}
 .tlabel{margin:10px 0 4px;font-size:13px;font-weight:700;color:var(--navy)}
 .tseg button{flex:0 1 auto}
 .tgoal{margin:10px 0 0;font-size:14px}
@@ -511,7 +506,7 @@ main{overflow-wrap:break-word}
   <button data-tab="practice">연습</button>
   <button data-tab="list">단어장</button>
   <button data-tab="add">추가</button>
-  <button data-tab="talk">회화</button>
+  <button data-tab="talk">전화영어</button>
   <button data-tab="diary">일기</button>
   <button data-tab="worksheet">학습지</button>
   <button data-tab="settings">설정</button>
@@ -1676,7 +1671,7 @@ main{overflow-wrap:break-word}
     if (!r.ok) throw { sync: r.status === 401 ? 'token' : (r.status === 403 || r.status === 404) ? 'perm' : 'other', status: r.status };
     return data;
   }
-  // talk(회화)는 선택 필드: 내용이 있을 때만 넣음 (version은 5 그대로. 예전 기기는 talk를 모르고 지나감)
+  // talk(전화영어)는 선택 필드: 내용이 있을 때만 넣음 (version은 5 그대로. 예전 기기는 talk를 모르고 지나감)
   // diary(일기)도 같은 방식의 선택 필드 (일기가 하나라도 있을 때만)
   // worksheet(학습지 첨삭)도 같은 방식의 선택 필드 (첨삭이 하나라도 있을 때만, 사진은 절대 안 넣음)
   function remoteDoc(items, del, days, talk, diary, worksheet) {
@@ -1765,7 +1760,7 @@ main{overflow-wrap:break-word}
       var m = mergeData(S.items, deleted, remote.items, remote.deleted);
       var mSig = sig(m.items, m.deleted);
       var mDays = mergeDays(ACT, remote.days), dSig = canonDays(mDays); // 연속 학습일 기록도 합침
-      var mTalk = mergeTalk(TALK, remote.talk), tSig = talkSig(mTalk); // 회화 문장·Jenny 피드백·출석도 합침
+      var mTalk = mergeTalk(TALK, remote.talk), tSig = talkSig(mTalk); // 전화영어 문장·Jenny 피드백·출석도 합침
       var mDiary = mergeDiary(DIARY, remote.diary), ySig = diarySig(mDiary); // 일기·Jenny 첨삭·복습 체크도 합침
       var mWs = mergeWorksheet(WS, remote.worksheet), wSig = worksheetSig(mWs); // 학습지 첨삭도 합침
       if (mSig !== sig(S.items, deleted) || dSig !== canonDays(ACT) || tSig !== talkSig(TALK) || ySig !== diarySig(DIARY) || wSig !== worksheetSig(WS)) { // 다른 기기에서 바뀐 게 들어옴
@@ -2182,7 +2177,7 @@ main{overflow-wrap:break-word}
       '<label class="f chk"><input type="checkbox" data-set="freezeOn"' + (S.settings.freezeOn === false ? '' : ' checked') + '> 쉬는 날 허용 (주 1회 하루 빠져도 연속 기록 유지)</label>' +
       '</section>' + viewMaskSettings() + viewSyncSettings() + viewGemSettings() +
       '<section class="card"><h3>백업</h3>' +
-      '<p class="hint" style="margin-top:0">내보내기를 누르면 단어장 전체(' + S.items.length + '개)와 연습 기록, 회화 문장·피드백·출석이 JSON 파일로 내려받아져. 기기 연동을 안 쓸 때는 이 파일을 다른 기기에서 가져오면 옮겨져. 원래 회사 단어장 백업 파일도 가져올 수 있어.</p>' +
+      '<p class="hint" style="margin-top:0">내보내기를 누르면 단어장 전체(' + S.items.length + '개)와 연습 기록, 전화영어 문장·피드백·출석이 JSON 파일로 내려받아져. 기기 연동을 안 쓸 때는 이 파일을 다른 기기에서 가져오면 옮겨져. 원래 회사 단어장 백업 파일도 가져올 수 있어.</p>' +
       '<p class="hint">가져오기는 파일 모양을 먼저 확인하고, 몇 개를 더할지 물어본 뒤에만 넣어. 지금 있는 항목은 고치거나 지우지 않아. GitHub 토큰·Gemini 키는 파일에 들어가지 않아.</p>' +
       '<p class="hint">마지막 내보내기: ' + (S.settings.lastExport ? esc(S.settings.lastExport) : '아직 없음') + '</p>' +
       '<div class="row"><button data-act="export">⬇ 내보내기 (JSON)</button>' +
@@ -2510,10 +2505,11 @@ main{overflow-wrap:break-word}
   }
 
   // =====================================================================
-  // ===== 회화 (Daniel) =====
-  // 오늘의 상황(날짜로 돌아감) · 녹음 · 예습 표현 · 출석 · Jenny 피드백·복습·기록(접힘) · 레벨 테스트(맨 밑, 월 1회 알림)
-  // 문장은 앱에서 쓰지 않음 (Jenny가 Gist에 넣은 문장·피드백을 보여 줌). 출석은 녹음 저장·시간 재기 끝에 찍힘
-  // 이 기기 저장: be_talk_v1 = { entries: [...], att: { 'YYYY-MM-DD': 그날 출석 횟수(예전: 저장한 문장 수, 지금: 녹음 저장·시간 재기 끝) }, levels: [레벨 테스트 결과] }
+  // ===== 전화영어 (Daniel) — 내부 코드명 talk =====
+  // 오늘의 상황(날짜로 돌아감) · 예습 표현 · 출석 · Jenny 피드백·복습·기록(접힘) · 레벨 테스트(맨 밑, 월 1회 알림)
+  // 문장은 앱에서 쓰지 않음 (수업이 끝나면 Jenny가 Gist에 문장·피드백을 넣어 줌). 출석은 시간 재기 끝에 찍힘
+  // (예전 버전의 음성 녹음 기능은 뺐음. 예전 기기의 IndexedDB be_talk_rec는 지우지 않고 그대로 둠)
+  // 이 기기 저장: be_talk_v1 = { entries: [...], att: { 'YYYY-MM-DD': 그날 출석 횟수(예전: 저장한 문장 수·녹음, 지금: 시간 재기 끝) }, levels: [레벨 테스트 결과] }
   //   entry = { id, date, topic, text, createdAt, updatedAt, feedback?, feedbackAt?,
   //             cat?, level?, mins?, corrected?, said?, fbHidden? }  (? = 선택 필드, 예전 기기는 모르고 그대로 둠)
   //   feedback·feedbackAt·corrected(고친 문장)는 Jenny(제니 선생님)가 Gist에 적는 칸. 앱은 읽기만 하고 고치지 않음
@@ -2658,11 +2654,11 @@ main{overflow-wrap:break-word}
   // fold: 누적 기록 카드 펼침 상태 (기본 접힘, 이 화면에서만 기억)
   var TALK_UI = { msg: '', msgType: 'ok', month: 0, more: false, pref: loadTalkPref(),
     open: {}, delArm: null, fbMore: false, tEnd: 0, tDone: false, minOther: false,
-    fold: { fb: false, rev: false, hist: false, rec: false } };
+    fold: { fb: false, rev: false, hist: false } };
   var talkTimer = null;
   function talkHasData(t) { return !!(t && (t.entries.length || Object.keys(t.att).length || (t.levels && t.levels.length))); }
   function saveTalk() {
-    if (!store(LS_TALK, TALK)) alert('저장 공간이 부족해서 회화 문장을 저장하지 못했어. 백업을 먼저 해 줘.');
+    if (!store(LS_TALK, TALK)) alert('저장 공간이 부족해서 전화영어 문장을 저장하지 못했어. 백업을 먼저 해 줘.');
     scheduleSync();
   }
   // 피드백 시각 (숫자 밀리초 또는 날짜 글자 둘 다 받음)
@@ -2726,7 +2722,7 @@ main{overflow-wrap:break-word}
     var byId = function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; };
     return canonJSON({ e: t.entries.slice().sort(byId), a: t.att, l: t.levels.slice().sort(byId) });
   }
-  // 출석: 회화 문장을 저장한 날. 오늘 아직 안 했으면 어제까지 이어진 날 수
+  // 출석: 전화영어를 한 날. 오늘 아직 안 했으면 어제까지 이어진 날 수
   function talkStreak() {
     var n = 0, i = TALK.att[dayStr()] ? 0 : 1;
     for (; i < 800; i++) { if (TALK.att[dayStr(-i)]) n++; else break; }
@@ -2753,7 +2749,7 @@ main{overflow-wrap:break-word}
   }
   function talkPrepHTML() {
     var p = talkPrep();
-    var h = '<section class="card' + (TALK_UI.tEnd ? ' tprep-on' : '') + '"><h3>📚 예습 표현' + (TALK_UI.tEnd ? ' ⭐ 지금 회화에 써 보세요' : '') + '</h3>';
+    var h = '<section class="card' + (TALK_UI.tEnd ? ' tprep-on' : '') + '"><h3>📚 예습 표현' + (TALK_UI.tEnd ? ' ⭐ 지금 전화영어에서 써 보세요' : '') + '</h3>';
     if (!p.list.length) return h + '<p class="hint" style="margin:0">단어장이 비어 있어. 추가 탭에서 표현을 넣으면 여기에 나와.</p></section>';
     h += '<p class="hint" style="margin:0 0 6px">' + (p.kind === 'today'
       ? '오늘 연습에 나올 표현이야. 문장을 쓸 때 하나라도 넣어 봐.'
@@ -2784,13 +2780,13 @@ main{overflow-wrap:break-word}
     var sn = talkStreak(), best = talkBest();
     return '<section class="card"><h3>🗓 출석 도장</h3>' +
       '<div class="tflame' + (TALK.att[today] ? ' on' : '') + '"><span class="tfi" aria-hidden="true">🔥</span>' +
-        '<span><b class="tfn">' + sn + '일 연속</b><br><span class="hint">' + (TALK.att[today] ? '오늘도 왔네요! ' : sn ? '오늘 한 번 녹음하면 ' + (sn + 1) + '일째예요. ' : '오늘부터 시작해요. ') + '최고 ' + best + '일</span></span></div>' +
+        '<span><b class="tfn">' + sn + '일 연속</b><br><span class="hint">' + (TALK.att[today] ? '오늘도 왔네요! ' : sn ? '오늘 전화영어를 하면 ' + (sn + 1) + '일째예요. ' : '오늘부터 시작해요. ') + '최고 ' + best + '일</span></span></div>' +
       '<p class="tstreak"><b>' + (TALK.att[today] ? '✓ 오늘 출석' : '오늘 아직') + '</b> · ' + (m + 1) + '월 도장 ' + cnt + '개</p>' +
       '<div class="tcalhead"><button class="small" data-act="talkmon" data-v="-1" aria-label="이전 달">◀</button>' +
       '<span>' + y + '년 ' + (m + 1) + '월</span>' +
       '<button class="small" data-act="talkmon" data-v="1" aria-label="다음 달"' + (TALK_UI.month >= 0 ? ' disabled' : '') + '>▶</button></div>' +
       '<div class="tcal">' + ['월', '화', '수', '목', '금', '토', '일'].map(function (n) { return '<span class="tday dow">' + n + '</span>'; }).join('') + cells + '</div>' +
-      '<p class="hint" style="margin:8px 0 0">녹음을 저장하거나 시간 재기를 끝까지 하면 그날 달력에 출석 도장이 찍혀요.</p></section>';
+      '<p class="hint" style="margin:8px 0 0">시간 재기를 끝까지 하면 그날 달력에 출석 도장이 찍혀요.</p></section>';
   }
   // 문장 정보 한 줄: 날짜 · 묶음 · 주제 · 난이도 · 시간 (예전 기록은 있는 것만)
   function talkMeta(e) {
@@ -2815,6 +2811,8 @@ main{overflow-wrap:break-word}
         : '<div class="tfb empty-fb">💬 아직 피드백 전이에요. 제니 선생님이 읽고 나면 여기에 피드백이 보여요.</div>') + '</li>';
   }
   // ----- 최근 피드백 (펼치면 고친 문장, 지우기는 이 목록에서만 숨김) -----
+  // 피드백은 수업 뒤 Jenny가 Gist에 직접 넣음 (앱에 붙여넣기 없음)
+  var TALK_FB_AUTO = '수업이 끝나면 제니가 피드백을 자동으로 넣어 드려요. 붙여넣기 하지 않으셔도 돼요. 새로고침하면 보여요.';
   function talkFbList() {
     return TALK.entries.filter(function (e) { return hasFbAny(e) && !e.fbHidden; })
       .sort(function (a, b) { return (fbTime(b) - fbTime(a)) || ((b.createdAt || 0) - (a.createdAt || 0)); });
@@ -2822,10 +2820,10 @@ main{overflow-wrap:break-word}
   function talkFbHTML() {
     var list = talkFbList(), shown = TALK_UI.fbMore ? list : list.slice(0, 5);
     var top = list[0], topText = top ? (typeof top.feedback === 'string' && top.feedback.trim() ? top.feedback : '고친 문장이 있어요.') : '';
-    var h = foldHead('fb', '💬 최근 피드백', list.length, list.length ? '최근: ' + esc(clip(topText, 60)) : '아직 받은 피드백이 없어요.');
+    var h = foldHead('fb', '💬 최근 피드백', list.length, list.length ? '최근: ' + esc(clip(topText, 60)) : '아직 받은 피드백이 없어요. ' + TALK_FB_AUTO);
     if (!TALK_UI.fold.fb) return h + '</section>';
     h += '<div class="tfoldbody">';
-    if (!list.length) return h + '<p class="hint" style="margin:0">아직 받은 피드백이 없어요. 제니 선생님이 피드백을 남기면 여기에 모여요.</p></div></section>';
+    if (!list.length) return h + '<p class="hint tfbauto" style="margin:0">아직 받은 피드백이 없어요. ' + TALK_FB_AUTO + '</p></div></section>';
     h += '<ul class="tlist">';
     shown.forEach(function (e) {
       var fb = typeof e.feedback === 'string' ? e.feedback.trim() : '', cor = corrOf(e), open = !!TALK_UI.open[e.id], armed = TALK_UI.delArm === e.id;
@@ -2903,19 +2901,16 @@ main{overflow-wrap:break-word}
     if (TALK_UI.tEnd) return '⏱ 남은 시간 ' + mmss(TALK_UI.tEnd - Date.now());
     return TALK_UI.tDone ? '⏱ 시간 끝! 수고했어요. 오늘 출석 도장 ✓' : '⏱ ' + TALK_UI.pref.mins + '분';
   }
-  // 오늘 출석 +1 (녹음 저장, 시간 재기 끝)
+  // 오늘 출석 +1 (시간 재기 끝)
   function talkAttend() {
     var d = dayStr();
     TALK.att[d] = (TALK.att[d] || 0) + 1;
     saveTalk();
   }
-  // 회화 탭을 다시 그려도 되는지 (분 입력 중이거나 녹음을 듣는 중이면 그대로 둠)
+  // 전화영어 탭을 다시 그려도 되는지 (분 입력 중이면 그대로 둠)
   function talkBusy() {
     var a = document.activeElement;
-    if (a && a.id === 'talkMinIn') return true;
-    var au = document.querySelectorAll ? document.querySelectorAll('audio') : [];
-    for (var i = 0; i < au.length; i++) if (!au[i].paused) return true;
-    return false;
+    return !!(a && a.id === 'talkMinIn');
   }
   function talkRerender() { if (S.tab === 'talk' && !talkBusy()) render(); }
   function talkTick() {
@@ -2928,9 +2923,9 @@ main{overflow-wrap:break-word}
   function talkStartSentence() {
     var pf = TALK_UI.pref, cat = talkCat(pf.cat), lv = talkLevel(pf.level);
     var tp = talkTopicFor(dayStr(), cat.id);
-    return '제니 선생님, ' + cat.ko + ' 주제로 ' + lv.ko + ' 난이도 ' + pf.mins + '분 회화 시작해요. 오늘 주제는 "' + tp.ko + '"예요.';
+    return '제니 선생님, ' + cat.ko + ' 주제로 ' + lv.ko + ' 난이도 ' + pf.mins + '분 전화영어 시작해요. 오늘 주제는 "' + tp.ko + '"예요.';
   }
-  // 제니에게 보낼 문장 복사 (회화·학습지 탭 공용). 클립보드를 못 쓰면 직접 복사할 수 있게 창으로 보여 줌
+  // 제니에게 보낼 문장 복사 (전화영어·학습지 탭 공용). 클립보드를 못 쓰면 직접 복사할 수 있게 창으로 보여 줌
   function copyForJenny(s, done) {
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(done, function () { window.prompt('아래 문장을 복사해 제니에게 보내 주세요.', s); });
     else window.prompt('아래 문장을 복사해 제니에게 보내 주세요.', s);
@@ -3024,211 +3019,11 @@ main{overflow-wrap:break-word}
     return TALK_UI.msg && (TALK_UI.msgAt || '') === at ? '<p class="msg ' + TALK_UI.msgType + '">' + esc(TALK_UI.msg) + '</p>' : '';
   }
 
-  // ----- 녹음: 이 기기에만 (IndexedDB). Gist·백업 파일에는 넣지 않음 -----
-  //   rec = { id, date, createdAt, topic, cat, level, mins, dur(초), mime, size(바이트), blob }
-  //   IndexedDB를 못 쓰면 이 화면에서만 들고 있음 (앱을 닫으면 사라지므로 내려받기 안내)
-  var REC_DB = 'be_talk_rec', REC_STORE = 'recs', REC_MAX_SEC = 30 * 60;
-  var REC = { list: [], loaded: false, loading: false, db: null, mem: false, urls: {}, state: 'idle', mr: null, stream: null,
-    chunks: [], start: 0, timer: null, msg: '', msgType: 'ok', delArm: null, est: null };
-  function recDB() {
-    return new Promise(function (res) {
-      if (REC.db) return res(REC.db);
-      if (REC.mem || typeof indexedDB === 'undefined' || !indexedDB) { REC.mem = true; return res(null); }
-      var rq;
-      try { rq = indexedDB.open(REC_DB, 1); } catch (e) { REC.mem = true; return res(null); }
-      rq.onupgradeneeded = function () { var db = rq.result; if (!db.objectStoreNames.contains(REC_STORE)) db.createObjectStore(REC_STORE, { keyPath: 'id' }); };
-      rq.onsuccess = function () { REC.db = rq.result; res(REC.db); };
-      rq.onerror = function () { REC.mem = true; res(null); };
-    });
-  }
-  // fn(store)이 돌려준 요청의 결과로 끝남. DB가 없으면 null
-  function recTx(mode, fn) {
-    return recDB().then(function (db) {
-      if (!db) return null;
-      return new Promise(function (res, rej) {
-        var tx = db.transaction(REC_STORE, mode), rq = fn(tx.objectStore(REC_STORE));
-        tx.oncomplete = function () { res(rq ? rq.result : null); };
-        tx.onerror = tx.onabort = function () { rej(tx.error || (rq && rq.error) || new Error('IndexedDB')); };
-      });
-    });
-  }
-  function recOk(r) { return r && typeof r.id === 'string' && r.blob && typeof r.createdAt === 'number'; }
-  function recLoad() {
-    if (REC.loaded || REC.loading) return;
-    REC.loading = true;
-    recTx('readonly', function (s) { return s.getAll(); }).then(function (list) {
-      REC.list = (list || []).filter(recOk).concat(REC.list.filter(function (r) { return r.mem; }))
-        .sort(function (a, b) { return b.createdAt - a.createdAt; });
-    }, function () { REC.mem = true; }).then(function () {
-      REC.loaded = true; REC.loading = false;
-      recEstimate();
-      talkRerender();
-    });
-  }
-  // 이 사이트가 쓸 수 있는 저장 공간 (브라우저가 알려 줄 때만)
-  function recEstimate() {
-    try {
-      if (navigator.storage && typeof navigator.storage.estimate === 'function') {
-        navigator.storage.estimate().then(function (e) { REC.est = e && e.quota ? e : null; talkRerender(); }, function () {});
-      }
-    } catch (e) {}
-  }
-  function fmtSize(b) { b = +b || 0; return b >= 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(b / 1024)) + 'KB'; }
-  function recSupported() {
-    return typeof navigator !== 'undefined' && !!navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function' && typeof MediaRecorder !== 'undefined';
-  }
-  function recPickMime() {
-    var c = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
-    if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
-    for (var i = 0; i < c.length; i++) { try { if (MediaRecorder.isTypeSupported(c[i])) return c[i]; } catch (e) {} }
-    return '';
-  }
-  function recExt(mime) { return /mp4|m4a|aac/.test(mime || '') ? 'm4a' : /ogg/.test(mime || '') ? 'ogg' : 'webm'; }
-  function stopTracks(st) { try { if (st) st.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} }
-  function recMsg(m, type) { REC.msg = m; REC.msgType = type || 'ok'; talkRerender(); }
-  // 마이크 오류 → 알기 쉬운 안내
-  function recErrText(err) {
-    var n = err && err.name;
-    if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError')
-      return '마이크 권한이 거부됐어요. 주소창 왼쪽 자물쇠(또는 ⓘ) → 사이트 설정 → 마이크를 "허용"으로 바꾼 뒤 다시 눌러 주세요. 휴대폰은 설정 앱에서 브라우저의 마이크 권한도 켜 주세요.';
-    if (n === 'NotFoundError' || n === 'DevicesNotFoundError') return '마이크를 찾지 못했어요. 마이크(이어폰)가 연결돼 있는지 확인해 주세요.';
-    if (n === 'NotReadableError' || n === 'TrackStartError') return '다른 앱이 마이크를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.';
-    return '녹음을 시작하지 못했어요' + (n ? ' (' + n + ')' : '') + '. 다시 눌러 주세요.';
-  }
-  function recStart() {
-    if (REC.state !== 'idle') return;
-    if (!recSupported()) { recMsg('이 브라우저에서는 녹음을 쓸 수 없어요. 최신 Chrome·Safari·Edge에서 https 주소로 열어 주세요.', 'err'); return; }
-    REC.state = 'asking'; REC.msg = ''; REC.delArm = null; talkRerender();
-    var p;
-    try { p = navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { p = Promise.reject(e); }
-    Promise.resolve(p).then(function (stream) {
-      if (REC.state !== 'asking') { stopTracks(stream); return; }
-      var mime = recPickMime(), mr;
-      try { mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
-      catch (e) { try { mr = new MediaRecorder(stream); } catch (e2) { stopTracks(stream); REC.state = 'idle'; recMsg(recErrText(e2), 'err'); return; } }
-      REC.stream = stream; REC.mr = mr; REC.chunks = []; REC.start = Date.now(); REC.state = 'rec';
-      mr.ondataavailable = function (ev) { if (ev.data && ev.data.size) REC.chunks.push(ev.data); };
-      mr.onstop = recFinish;
-      mr.start(1000);
-      REC.timer = setInterval(recTick, 1000);
-      talkRerender();
-    }, function (err) {
-      REC.state = 'idle';
-      recMsg(recErrText(err), 'err');
-    });
-  }
-  function recTick() {
-    var sec = (Date.now() - REC.start) / 1000;
-    var el = document.getElementById('recTime');
-    if (el) el.textContent = '● 녹음 중 ' + mmss(sec * 1000);
-    if (sec >= REC_MAX_SEC) { REC.msg = '녹음은 한 번에 ' + (REC_MAX_SEC / 60) + '분까지예요. 여기까지 저장해요.'; REC.msgType = 'ok'; recStop(); }
-  }
-  function recStop() {
-    if (REC.state !== 'rec') return;
-    REC.state = 'saving'; clearInterval(REC.timer); REC.timer = null;
-    try { REC.mr.stop(); } catch (e) { recFinish(); }
-    talkRerender();
-  }
-  function recFinish() {
-    if (REC.state !== 'saving') return;
-    var mr = REC.mr, chunks = REC.chunks, dur = Math.max(1, Math.round((Date.now() - REC.start) / 1000));
-    stopTracks(REC.stream); REC.stream = null; REC.mr = null; REC.chunks = [];
-    var type = (mr && mr.mimeType) || (chunks[0] && chunks[0].type) || 'audio/webm';
-    var blob = chunks.length ? new Blob(chunks, { type: type }) : null;
-    if (!blob || !blob.size) { REC.state = 'idle'; recMsg('녹음된 소리가 없어요. 다시 해 볼까요?', 'err'); return; }
-    var d = dayStr(), pf = TALK_UI.pref;
-    var r = { id: uid(), date: d, createdAt: Date.now(), topic: talkTopicFor(d, pf.cat).id, cat: pf.cat, level: pf.level, mins: pf.mins,
-      dur: dur, mime: type, size: blob.size, blob: blob };
-    var keep = REC.msg && REC.msgType === 'ok' ? REC.msg + ' ' : '';
-    recTx('readwrite', function (s) { return s.put(r); }).then(function () {
-      if (REC.mem) r.mem = true;
-      REC.list.unshift(r); REC.state = 'idle';
-      talkAttend();
-      TALK_UI.fold.rec = true; // 방금 녹음한 걸 바로 들을 수 있게 펼침
-      recEstimate();
-      recMsg(keep + '녹음을 저장했어요 (' + mmss(dur * 1000) + '). 오늘 출석 도장 ✓' + (REC.mem ? ' 이 브라우저는 녹음을 오래 보관하지 못해요. 꼭 내려받아 두세요.' : ''), 'ok');
-    }, function (err) {
-      // 저장 못 해도 지금 화면에서는 듣고 내려받을 수 있게
-      r.mem = true; REC.list.unshift(r); REC.state = 'idle'; TALK_UI.fold.rec = true;
-      talkAttend();
-      recMsg((err && err.name === 'QuotaExceededError' ? '저장 공간이 부족해서' : '오류로') + ' 녹음을 이 기기에 저장하지 못했어요. 앱을 닫기 전에 내려받아 두세요. 오래된 녹음을 지우면 공간이 생겨요.', 'err');
-    });
-  }
-  function recUrl(r) { return REC.urls[r.id] || (REC.urls[r.id] = URL.createObjectURL(r.blob)); }
-  function recDel(id) {
-    if (REC.delArm !== id) {
-      REC.delArm = id; talkRerender();
-      setTimeout(function () { if (REC.delArm === id) { REC.delArm = null; talkRerender(); } }, 3000);
-      return;
-    }
-    REC.delArm = null;
-    var r = REC.list.find(function (x) { return x.id === id; });
-    if (!r) { render(); return; }
-    var drop = function () {
-      REC.list = REC.list.filter(function (x) { return x.id !== id; });
-      if (REC.urls[id]) { try { URL.revokeObjectURL(REC.urls[id]); } catch (e) {} delete REC.urls[id]; }
-      recEstimate();
-      recMsg('녹음을 지웠어요.', 'ok');
-    };
-    if (r.mem) { drop(); return; }
-    recTx('readwrite', function (s) { return s.delete(id); }).then(drop, function () { recMsg('녹음을 지우지 못했어요. 다시 눌러 주세요.', 'err'); });
-  }
-  function recFileName(r) {
-    var t = new Date(r.createdAt), tp = talkTopicById(r.topic);
-    return 'talk-' + r.date + '-' + pad(t.getHours()) + pad(t.getMinutes()) + (tp ? '-' + tp.en.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() : '') + '.' + recExt(r.mime);
-  }
-  // 녹음 정보 한 줄: 날짜 시각 · 묶음 · 주제 · 길이 · 크기
-  function recMeta(r) {
-    var t = new Date(r.createdAt), tp = talkTopicById(r.topic), cat = talkCatOfTopic(r.topic);
-    return [r.date + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes()), cat ? cat.ko : '', tp ? tp.ko : '', r.dur ? mmss(r.dur * 1000) : '', fmtSize(r.size || (r.blob && r.blob.size))]
-      .filter(Boolean).map(esc).join(' · ');
-  }
-  // 녹음 버튼 카드 (첫 카드 바로 아래)
-  function recBarHTML() {
-    var h = '<section class="card"><h3>🎙 말하기 녹음</h3>';
-    if (REC.state === 'rec') {
-      h += '<div class="trecbar"><span class="rectime" id="recTime" aria-live="off">● 녹음 중 ' + mmss(Date.now() - REC.start) + '</span>' +
-        '<button class="small" data-act="recstop">■ 정지하고 저장</button></div>';
-    } else if (REC.state === 'asking') {
-      h += '<div class="trecbar"><span class="hint">마이크 권한을 묻는 중이에요. 브라우저 창에서 "허용"을 눌러 주세요.</span></div>';
-    } else if (REC.state === 'saving') {
-      h += '<div class="trecbar"><span class="hint">저장하는 중…</span></div>';
-    } else {
-      h += '<div class="trecbar"><button data-act="recstart">● 녹음 시작</button>' +
-        '<span class="hint">오늘 주제로 소리 내어 말해 봐요. 녹음은 이 기기에만 저장돼요.</span></div>';
-    }
-    if (REC.msg) h += '<p class="msg ' + REC.msgType + '" role="status">' + esc(REC.msg) + '</p>';
-    return h + '</section>';
-  }
-  // 녹음 목록 (누적 기록이라 접고 폄)
-  function recListHTML() {
-    var list = REC.list, total = list.reduce(function (s, r) { return s + (+r.size || 0); }, 0);
-    var sum = !REC.loaded ? '불러오는 중…' : list.length ? '총 ' + fmtSize(total) + ' · 최근: ' + recMeta(list[0]) : '아직 녹음이 없어요.';
-    var h = foldHead('rec', '🎧 내 녹음', list.length, sum);
-    if (!TALK_UI.fold.rec) return h + '</section>';
-    h += '<div class="tfoldbody">';
-    if (REC.mem) h += '<p class="hint" style="margin:0 0 6px">이 브라우저는 녹음을 오래 보관하지 못해요. 앱을 닫으면 사라지니 꼭 내려받아 두세요.</p>';
-    if (!list.length) h += '<p class="hint" style="margin:0">아직 녹음이 없어요. 위에서 "녹음 시작"을 눌러 봐요.</p>';
-    else {
-      h += '<ul class="tlist">';
-      list.forEach(function (r) {
-        var url = recUrl(r), armed = REC.delArm === r.id;
-        h += '<li class="tentry trec"><p class="meta">' + recMeta(r) + (r.mem ? ' · <b class="danger">저장 안 됨</b>' : '') + '</p>' +
-          '<audio controls preload="metadata" src="' + esc(url) + '"></audio>' +
-          '<div class="btnrow tfbbtns"><a class="btn small" href="' + esc(url) + '" download="' + esc(recFileName(r)) + '">⬇ 내려받기</a>' +
-          '<button class="small' + (armed ? ' danger' : '') + '" data-act="recdel" data-id="' + esc(r.id) + '">' + (armed ? '한 번 더 누르면 지워져요' : '지우기') + '</button></div></li>';
-      });
-      h += '</ul>';
-    }
-    h += '<p class="hint" style="margin:8px 0 0">녹음은 이 기기 브라우저에만 저장돼요 (Gist·백업 파일에는 안 들어가요). 다른 기기로 옮기려면 내려받아 두세요.' +
-      (REC.est ? ' 이 사이트 저장 공간: ' + fmtSize(REC.est.usage) + ' 사용 / 약 ' + fmtSize(REC.est.quota) + '까지.' : '') + '</p>';
-    return h + '</div></section>';
-  }
   function viewTalk() {
     var pf = TALK_UI.pref, lv = talkLevel(pf.level), cat = talkCat(pf.cat);
     var today = dayStr(), tp = talkTopicFor(today, cat.id), next = talkTopicFor(dayStr(1), cat.id);
     var other = TALK_UI.minOther || TALK_MINS.indexOf(pf.mins) < 0;
-    var h = '<section class="card"><h2 class="ttl">Daniel의 영어 회화</h2>' +
+    var h = '<section class="card"><h2 class="ttl">Daniel의 영어 전화영어</h2>' +
       '<p class="tlabel">주제</p><div class="seg tseg" role="group" aria-label="주제">' +
         TALK_CATS.map(function (c) { return segBtn('talkcat', c.id, pf.cat, c.icon + ' ' + c.ko); }).join('') + '</div>' +
       '<p class="tlabel">난이도</p><div class="seg tseg" role="group" aria-label="난이도">' +
@@ -3236,7 +3031,7 @@ main{overflow-wrap:break-word}
       '<p class="tlabel">시간</p><div class="seg tseg" role="group" aria-label="시간">' +
         TALK_MINS.map(function (m) { return segBtn('talkmin', String(m), other ? '' : String(pf.mins), m + '분'); }).join('') +
         '<button data-act="talkminother" class="' + (other ? 'on' : '') + '">기타</button></div>' +
-      (other ? '<div class="row" style="margin-top:8px"><input id="talkMinIn" type="number" min="1" max="' + TALK_MIN_MAX + '" inputmode="numeric" value="' + pf.mins + '" aria-label="회화 시간 직접 입력(분)" style="max-width:110px">' +
+      (other ? '<div class="row" style="margin-top:8px"><input id="talkMinIn" type="number" min="1" max="' + TALK_MIN_MAX + '" inputmode="numeric" value="' + pf.mins + '" aria-label="전화영어 시간 직접 입력(분)" style="max-width:110px">' +
         '<span class="hint">분</span><button class="small" data-act="talkminapply">적용</button></div>' : '') +
       talkMsgHTML('time') +
       '<p class="ttopic" style="margin-top:12px"><span class="duetag">오늘의 주제</span> <b>' + esc(tp.ko) + '</b> · ' + esc(tp.en) + '</p>' +
@@ -3245,15 +3040,16 @@ main{overflow-wrap:break-word}
       (lv.starters ? '<p class="hint" style="margin:6px 0 0">이렇게 시작해 봐: ' + tp.starters.map(function (s) { return '<i>' + esc(s) + '</i>'; }).join(' · ') + '</p>' : '') +
       '<div class="ttimer"><span id="talkTimer" aria-live="polite">' + esc(talkTimerText()) + '</span>' +
         '<button class="small" data-act="talktimer">' + (TALK_UI.tEnd ? '멈추기' : pf.mins + '분 시작') + '</button></div>' +
-      (TALK_UI.tEnd ? '<div class="tstart" id="talkStartPanel"><p><b>▶ 회화 시작!</b> ' + esc(cat.ko) + ' · ' + esc(lv.ko) + ' · ' + pf.mins + '분</p>' +
+      (TALK_UI.tEnd ? '<div class="tstart" id="talkStartPanel"><p><b>▶ 전화영어 시작!</b> ' + esc(cat.ko) + ' · ' + esc(lv.ko) + ' · ' + pf.mins + '분</p>' +
         '<p>1) 아래 시작 문장을 복사해 제니에게 보내 주세요.</p>' +
         '<p><b>' + esc(talkStartSentence()) + '</b></p>' +
         '<button data-act="talkcopystart">📋 시작 문장 복사</button>' + talkMsgHTML('start') +
-        '<p>2) 예습 표현이 강조돼 있어요. 회화에서 하나라도 써 보세요.</p>' +
-        '<p>3) 녹음하려면 아래 "말하기 녹음"에서 녹음 시작을 눌러 주세요.</p>' +
+        '<p>2) 예습 표현이 강조돼 있어요. 전화영어에서 하나라도 써 보세요.</p>' +
+        '<p>3) 전화영어팀 방에서 📞 전화 버튼을 눌러 제니와 통화를 시작해 주세요.</p>' +
+        '<p class="hint tfbauto">' + esc(TALK_FB_AUTO) + '</p>' +
         '<p class="hint">이 사이트는 정적 페이지라 제니를 직접 불러올 수는 없어요. 복사한 문장을 보내 주시면 제니가 바로 시작해요.</p></div>' : '') +
       '<p class="hint" style="margin:6px 0 0">내일 주제: ' + esc(next.ko) + '</p></section>' +
-      talkPrepHTML() + recBarHTML() + recListHTML() + talkCalHTML() +
+      talkPrepHTML() + talkCalHTML() +
       talkFbHTML() + talkReviewHTML() + talkHistoryHTML() + levelCardHTML();
     return h;
   }
@@ -4640,7 +4436,7 @@ main{overflow-wrap:break-word}
     out.forEach(function (it, k) { if (must[it.id]) planned = k + 1; });
     return { order: out.map(id), planned: planned };
   }
-  // 새 항목 순서: 오늘 넣은 것 먼저(최근 것부터) → 그다음 예전 것은 넣은 순서대로 (연습·회화 예습 표현이 같이 씀)
+  // 새 항목 순서: 오늘 넣은 것 먼저(최근 것부터) → 그다음 예전 것은 넣은 순서대로 (연습·전화영어 예습 표현이 같이 씀)
   function newOrder(allNew) {
     var todayStart = new Date(); todayStart.setHours(0, 0, 0, 0); todayStart = todayStart.getTime();
     var newToday = allNew.filter(function (it) { return (it.createdAt || 0) >= todayStart; }).sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
@@ -5192,7 +4988,7 @@ main{overflow-wrap:break-word}
   // 내보내기: 항목 전체 + 연속 학습일 기록(days)을 JSON 파일로 내려받음 (토큰·API 키는 넣지 않음)
   function exportData() {
     var data = { app: 'biz-english', version: 7, exportedAt: new Date().toISOString(), count: S.items.length, items: S.items, days: ACT };
-    if (talkHasData(TALK)) data.talk = TALK; // 회화 문장·피드백·출석 (선택 필드)
+    if (talkHasData(TALK)) data.talk = TALK; // 전화영어 문장·피드백·출석 (선택 필드)
     if (diaryHasData(DIARY)) data.diary = DIARY; // 일기·첨삭·복습 체크 (선택 필드, 사진은 안 넣음)
     if (wsHasData(WS)) data.worksheet = WS; // 학습지 첨삭 (선택 필드, 사진은 안 넣음)
     var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -5243,7 +5039,7 @@ main{overflow-wrap:break-word}
       if (x.lastWrongAt && num(x.lastWrongAt, 0) > 0) fields.lastWrongAt = num(x.lastWrongAt, 0);
       add.push({ type: type, fields: fields });
     });
-    // 회화: 지금 없는 문장(id 기준)만 더함. 있는 문장은 고치지 않음
+    // 전화영어: 지금 없는 문장(id 기준)만 더함. 있는 문장은 고치지 않음
     var have = {}, talkAdd = [], tk = d && !Array.isArray(d) && d.talk ? cleanTalk(d.talk) : null;
     TALK.entries.forEach(function (e) { have[e.id] = 1; });
     if (tk) tk.entries.forEach(function (e) { if (!have[e.id] && typeof e.text === 'string' && str(e.text)) { have[e.id] = 1; talkAdd.push(e); } });
@@ -5272,7 +5068,7 @@ main{overflow-wrap:break-word}
       if (!plan.add.length && !tn && !ln && !yn && !wn) { alert('가져올 새 항목이 없어. 파일의 ' + plan.total + '개는 이미 있거나 쓸 수 없어서 건너뛰었어.'); return; }
       // 실제로 넣기 전에 확인 (기존 항목은 고치거나 지우지 않고 새 항목만 더함)
       if (!confirm('파일에서 ' + plan.total + '개를 읽었어.\n새로 더할 항목: ' + plan.add.length + '개\n이미 있거나 쓸 수 없어서 건너뛸 항목: ' + plan.skipped + '개' +
-        (tn ? '\n새로 더할 회화 문장: ' + tn + '개' : '') + (ln ? '\n새로 더할 레벨 테스트 기록: ' + ln + '개' : '') + (yn ? '\n새로 더할 일기: ' + yn + '개' : '') + (wn ? '\n새로 더할 학습지 첨삭: ' + wn + '개' : '') + '\n\n지금 단어장 ' + S.items.length + '개는 그대로 두고 더할게. 가져올까?')) return;
+        (tn ? '\n새로 더할 전화영어 문장: ' + tn + '개' : '') + (ln ? '\n새로 더할 레벨 테스트 기록: ' + ln + '개' : '') + (yn ? '\n새로 더할 일기: ' + yn + '개' : '') + (wn ? '\n새로 더할 학습지 첨삭: ' + wn + '개' : '') + '\n\n지금 단어장 ' + S.items.length + '개는 그대로 두고 더할게. 가져올까?')) return;
       plan.add.forEach(function (a) { S.items.push(newItem(a.type, a.fields)); });
       if (plan.days) { ACT = mergeDays(ACT, plan.days); store(LS_DAYS, ACT); }
       if (tn || ln || plan.talkAtt) {
@@ -5282,7 +5078,7 @@ main{overflow-wrap:break-word}
       if (yn) { DIARY = mergeDiary(DIARY, { entries: plan.diaryAdd }); store(LS_DIARY, DIARY); }
       if (wn) { WS = mergeWorksheet(WS, { entries: plan.wsAdd }); store(LS_WS, WS); }
       persist();
-      alert(plan.add.length + '개를 가져왔어.' + (tn ? ' 회화 문장 ' + tn + '개도 더했어.' : '') + (ln ? ' 레벨 테스트 기록 ' + ln + '개도 더했어.' : '') + (yn ? ' 일기 ' + yn + '개도 더했어.' : '') + (wn ? ' 학습지 첨삭 ' + wn + '개도 더했어.' : '') + (plan.skipped ? ' ' + plan.skipped + '개는 건너뛰었어.' : ''));
+      alert(plan.add.length + '개를 가져왔어.' + (tn ? ' 전화영어 문장 ' + tn + '개도 더했어.' : '') + (ln ? ' 레벨 테스트 기록 ' + ln + '개도 더했어.' : '') + (yn ? ' 일기 ' + yn + '개도 더했어.' : '') + (wn ? ' 학습지 첨삭 ' + wn + '개도 더했어.' : '') + (plan.skipped ? ' ' + plan.skipped + '개는 건너뛰었어.' : ''));
       render();
     };
     rd.readAsText(file);
@@ -5359,7 +5155,7 @@ main{overflow-wrap:break-word}
         break;
       // 설정 화면
       case 'export': exportData(); break;
-      // 회화
+      // 전화영어 (talk)
       case 'talksave': talkSave(); break;
       case 'talkmon': TALK_UI.month = Math.min(0, TALK_UI.month + Number(v)); render(); break;
       case 'talkmore': TALK_UI.more = true; render(); break;
@@ -5396,9 +5192,6 @@ main{overflow-wrap:break-word}
       case 'wsgo': wsSetDate(v); try { window.scrollTo(0, 0); } catch (err) {} break;
       case 'wstag': WS_UI.q = v || ''; WS_UI.more = false; WS_UI.open = {}; render(); break;
       case 'wsphotodel': wspPut(WS_UI.date, '').then(function () { wsMsg('사진을 뺐어요.', 'ok', 'photo'); }, function () { wsMsg('사진을 빼지 못했어요. 다시 눌러 주세요.', 'err', 'photo'); }); break;
-      case 'recstart': recStart(); break;
-      case 'recstop': recStop(); break;
-      case 'recdel': recDel(id); break;
       case 'talkfbopen': TALK_UI.open[id] = !TALK_UI.open[id]; render(); break;
       case 'talkfbdel': talkFbDel(id); break;
       case 'talkfbmore': TALK_UI.fbMore = true; render(); break;
