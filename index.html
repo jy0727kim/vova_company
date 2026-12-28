@@ -305,6 +305,8 @@ div.stat{background:#ffedd5;color:#c2410c;border:2px solid #fdba74}
 .tday .tdn{position:absolute;top:1px;left:4px;font-size:10px;line-height:1}
 .stamp{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:2px solid #dc2626;border-radius:50%;
   color:#dc2626;font-size:10px;font-weight:800;letter-spacing:-.5px;transform:rotate(-12deg);background:rgba(255,255,255,.6)}
+/* 학습지 도장: 세 글자라 글씨만 조금 작게 (동그라미 크기는 회화·일기와 같음) */
+.stamp.stampws{font-size:8px;letter-spacing:-1px;white-space:nowrap;overflow:hidden}
 /* 연속 출석 불꽃 (고정 아이콘, 흔들림 없음) */
 .tflame{display:flex;align-items:center;gap:12px;margin:0 0 8px;padding:10px 12px;border-radius:12px;background:#f3f4f6}
 .tflame.on{background:#ffedd5}
@@ -478,6 +480,7 @@ main{overflow-wrap:break-word}
   .redpen{font-size:14px}
   .tday{min-height:30px;font-size:12px}
   .stamp{width:24px;height:24px;font-size:9px}
+  .stamp.stampws{font-size:7px}
   .tday .tdn{font-size:9px;left:2px}
   .tseg button{padding:7px 9px;font-size:13px}
   .tfoldbtn{font-size:16px}
@@ -507,10 +510,10 @@ main{overflow-wrap:break-word}
 <nav class="tabs">
   <button data-tab="practice">연습</button>
   <button data-tab="list">단어장</button>
+  <button data-tab="add">추가</button>
   <button data-tab="talk">회화</button>
   <button data-tab="diary">일기</button>
   <button data-tab="worksheet">학습지</button>
-  <button data-tab="add">추가</button>
   <button data-tab="settings">설정</button>
 </nav>
 
@@ -3973,7 +3976,7 @@ main{overflow-wrap:break-word}
   }
 
   // ----- 화면 -----
-  var WS_UI = { date: dayStr(), msg: '', msgType: 'ok', msgAt: 'photo', q: '', open: {}, more: false };
+  var WS_UI = { date: dayStr(), msg: '', msgType: 'ok', msgAt: 'photo', q: '', open: {}, more: false, month: 0 };
   function wsMsg(m, type, at) { WS_UI.msg = m; WS_UI.msgType = type || 'ok'; WS_UI.msgAt = at || 'photo'; wsRerender(); }
   function wsMsgHTML(at) { return WS_UI.msg && WS_UI.msgAt === at ? '<p class="msg ' + WS_UI.msgType + '" role="status">' + esc(WS_UI.msg) + '</p>' : ''; }
   function wsBusy() { var a = document.activeElement; return !!(a && a.id === 'wsQ'); }
@@ -4439,7 +4442,48 @@ main{overflow-wrap:break-word}
   function viewWorksheet() {
     wsReqRefresh(); // 첨삭이 도착했으면 완료로
     wspLoad();
-    return wsGuideHTML() + wsPhotoHTML() + wsStartHTML() + wsArcHTML() + wsGrammarHTML();
+    return wsGuideHTML() + wsPhotoHTML() + wsCalHTML() + wsStartHTML() + wsArcHTML() + wsGrammarHTML();
+  }
+  // ----- 학습지 도장: 첨삭이 온 날 또는 빨간펜 받기로 제출한 날 (사진만 올린 날은 아님) -----
+  function wsDays() {
+    var o = {};
+    WS.entries.forEach(function (e) { if (isDay(e.date)) o[e.date] = 1; });
+    Object.keys(WSRQ).forEach(function (d) { var r = WSRQ[d]; if (isDay(d) && r && WSREQ_ORDER[r.status]) o[d] = 1; });
+    return o;
+  }
+  // 연속 학습지 (오늘 아직이면 어제까지)
+  function wsStreak() {
+    var on = wsDays(), n = 0, i = on[dayStr()] ? 0 : 1;
+    for (; i < 800; i++) { if (on[dayStr(-i)]) n++; else break; }
+    return n;
+  }
+  function wsBest() {
+    var days = Object.keys(wsDays()).sort(), best = 0, run = 0, prev = '';
+    days.forEach(function (d) { run = prev && daysBetween(prev, d) === 1 ? run + 1 : 1; prev = d; if (run > best) best = run; });
+    return best;
+  }
+  function wsCalHTML() {
+    var now = new Date(), base = new Date(now.getFullYear(), now.getMonth() + WS_UI.month, 1);
+    var y = base.getFullYear(), m = base.getMonth(), days = new Date(y, m + 1, 0).getDate(), lead = (base.getDay() + 6) % 7;
+    var today = dayStr(), on = wsDays(), cnt = 0, cells = '';
+    for (var i = 0; i < lead; i++) cells += '<span class="tday blank"></span>';
+    for (var d = 1; d <= days; d++) {
+      var ds = y + '-' + pad(m + 1) + '-' + pad(d), hit = !!on[ds];
+      if (hit) cnt++;
+      cells += '<span class="tday' + (hit ? ' on' : '') + (ds === today ? ' today' : '') + (ds > today ? ' future' : '') + '"' +
+        (hit ? ' aria-label="' + (m + 1) + '월 ' + d + '일 학습지"' : '') + '>' +
+        (hit ? '<small class="tdn">' + d + '</small><span class="stamp stampws" aria-hidden="true">학습지</span>' : d) + '</span>';
+    }
+    var sn = wsStreak(), best = wsBest(), done = !!on[today];
+    return '<section class="card"><h3>🗓 학습지 도장</h3>' +
+      '<div class="tflame' + (done ? ' on' : '') + '"><span class="tfi" aria-hidden="true">🔥</span>' +
+        '<span><b class="tfn">' + sn + '일 연속</b><br><span class="hint">' + (done ? '오늘 학습지 완료! ' : sn ? '오늘 제출하면 ' + (sn + 1) + '일째예요. ' : '오늘부터 시작해요. ') + '최고 ' + best + '일</span></span></div>' +
+      '<p class="tstreak"><b>' + (done ? '✓ 오늘 학습지' : '오늘 아직') + '</b> · ' + (m + 1) + '월 도장 ' + cnt + '개</p>' +
+      '<div class="tcalhead"><button class="small" data-act="wsmon" data-v="-1" aria-label="이전 달">◀</button>' +
+      '<span>' + y + '년 ' + (m + 1) + '월</span>' +
+      '<button class="small" data-act="wsmon" data-v="1" aria-label="다음 달"' + (WS_UI.month >= 0 ? ' disabled' : '') + '>▶</button></div>' +
+      '<div class="tcal">' + ['월', '화', '수', '목', '금', '토', '일'].map(function (n) { return '<span class="tday dow">' + n + '</span>'; }).join('') + cells + '</div>' +
+      '<p class="hint" style="margin:6px 0 0">빨간펜 받기로 제출하거나 첨삭이 오면 그날 도장이 찍혀요.</p></section>';
   }
 
   // =====================================================================
@@ -5348,6 +5392,7 @@ main{overflow-wrap:break-word}
       case 'wstoday': wsSetDate(dayStr()); break;
       case 'wsopen': if (id) { WS_UI.open[id] = !WS_UI.open[id]; render(); } break;
       case 'wsmore': WS_UI.more = true; render(); break;
+      case 'wsmon': WS_UI.month = Math.min(0, WS_UI.month + Number(v)); render(); break;
       case 'wsgo': wsSetDate(v); try { window.scrollTo(0, 0); } catch (err) {} break;
       case 'wstag': WS_UI.q = v || ''; WS_UI.more = false; WS_UI.open = {}; render(); break;
       case 'wsphotodel': wspPut(WS_UI.date, '').then(function () { wsMsg('사진을 뺐어요.', 'ok', 'photo'); }, function () { wsMsg('사진을 빼지 못했어요. 다시 눌러 주세요.', 'err', 'photo'); }); break;
