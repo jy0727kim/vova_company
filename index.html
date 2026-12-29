@@ -421,6 +421,11 @@ ins.rpins{text-decoration:none;font-weight:700;border-bottom:2px solid #dc2626}
 .dyrwrow input{flex:3;text-align:left}
 .dyrwrow button{flex:0 0 auto}
 /* 학습지 탭 (움직이는 효과 없음, 일기 탭과 같은 톤) */
+.twhead{margin:6px 0 0}
+.twfiles{list-style:none;margin:6px 0 0;padding:0;color:var(--sub);font-size:14px;overflow-wrap:anywhere}
+.twbtns button{font-weight:700}
+.twaudio{margin-top:10px}
+.twaudio audio{display:block;width:100%}
 .wsflow{margin:8px 0 0;padding-left:22px}
 .wsflow li{margin:3px 0}
 .wsphoto img{display:block;max-width:100%;max-height:420px;border-radius:10px;border:2px solid var(--line);object-fit:contain;background:#fff}
@@ -499,7 +504,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>제니영어</h1><span class="ver">v28</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>제니영어</h1><span class="ver">v29</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -1829,6 +1834,7 @@ main{overflow-wrap:break-word}
     else if (S.tab === 'worksheet') html = viewWorksheet();
     else html = viewPractice();
     $app.innerHTML = html;
+    twMount(); // 오늘 학습지 음성 플레이어를 같은 요소로 다시 끼움 (재생 위치 유지)
     var tabs = document.querySelectorAll('.tabs button');
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i].dataset.tab === S.tab);
     if (S.tab === 'list') renderListBody();
@@ -4235,10 +4241,155 @@ main{overflow-wrap:break-word}
     var el = document.getElementById('wsArcBody');
     if (el) el.innerHTML = wsArcBodyHTML(); else render(); // 검색칸은 그대로 두고 목록만 다시 그림
   }
+  // ----- 오늘 학습지 받기: 같은 비공개 Gist의 별도 파일 today-worksheet.json (제니 쪽에서 매일 덮어씀) -----
+  //   내용 { date:'YYYY-MM-DD', day, pdfName, pdfB64, mp3Name, mp3B64 } (base64 본문, data: 접두사 없음)
+  //   읽기만 함. 받은 base64는 메모리(TW)에만 두고 localStorage·메인 Gist 파일·백업에는 절대 넣지 않음
+  //   음성 플레이어(<audio>)는 한 번 만들어 계속 재사용 → 화면을 다시 그려도 같은 요소를 다시 끼워서 재생 위치 유지
+  var TW_FILE = 'today-worksheet.json', TW_HASH = '#worksheet-audio';
+  var TW = { st: 'idle', err: '', data: null, busy: null, audio: null, url: '', key: '', playMsg: '' };
+  function twClean(j) {
+    if (!j || typeof j !== 'object' || !isDay(j.date)) return null;
+    var b64 = function (v) { return typeof v === 'string' ? v.replace(/^data:[^,]*,/, '').replace(/\s+/g, '') : ''; };
+    var o = { date: j.date, day: num(j.day, 0), pdfName: typeof j.pdfName === 'string' && j.pdfName ? j.pdfName : j.date + ' 학습지.pdf', pdfB64: b64(j.pdfB64),
+      mp3Name: typeof j.mp3Name === 'string' && j.mp3Name ? j.mp3Name : j.date + ' 학습지.mp3', mp3B64: b64(j.mp3B64) };
+    return o.pdfB64 || o.mp3B64 ? o : null;
+  }
+  function twBlob(b64, type) {
+    var bin = atob(b64), n = bin.length, u = new Uint8Array(n);
+    for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i);
+    return new Blob([u], { type: type });
+  }
+  function twRerender() { if (S.tab === 'worksheet') wsRerender(); }
+  // Gist에서 today-worksheet.json 읽기 (force가 아니면 이미 받은 건 다시 안 받음)
+  function twLoad(force) {
+    if (TW.busy) return TW.busy;
+    if (!SY.token) { TW.st = 'notoken'; twRerender(); return Promise.resolve(); }
+    if (TW.data && !force) return Promise.resolve();
+    TW.st = 'busy'; TW.err = ''; twRerender();
+    TW.busy = (async function () {
+      try {
+        if (!SY.gistId) { SY.gistId = await findOrCreateGist(); try { localStorage.setItem(LS_GISTID, SY.gistId); } catch (e) {} }
+        var g = await gh('GET', '/gists/' + SY.gistId), f = g && g.files && g.files[TW_FILE];
+        if (!f) { TW.st = 'none'; return; }
+        var text = f.content;
+        if (f.truncated && f.raw_url) { // 약 550KB라 잘려 오면 원본 주소로 다시 받음
+          var r;
+          try { r = await fetch(f.raw_url, { cache: 'no-store' }); } catch (e) { throw { sync: 'net' }; }
+          if (r.status === 404) { TW.st = 'none'; return; }
+          if (!r.ok) throw { sync: 'other' };
+          text = await r.text();
+        }
+        var j = null;
+        try { j = JSON.parse(text || ''); } catch (e) {}
+        var d = twClean(j);
+        if (!d) { TW.st = 'err'; TW.err = 'parse'; return; }
+        TW.data = d; TW.st = 'ok';
+        if (TW.audio) twPrepAudio(); // 플레이어가 있으면: 같은 음성이면 그대로, 새 음성이면 바꿔 끼움
+      } catch (e) {
+        if (e && e.status === 404) TW.st = 'none';
+        else { TW.st = 'err'; TW.err = (e && e.sync) || 'other'; }
+      } finally { TW.busy = null; twRerender(); }
+    })();
+    return TW.busy;
+  }
+  // 탭을 열 때 한 번만 자동으로 (이미 받았거나 받는 중이면 그대로)
+  function twAuto() { if (SY.token && !TW.data && !TW.busy) twLoad(false); }
+  // 음성 플레이어 준비: 같은 음성이면 objectURL·<audio>를 그대로 재사용
+  function twPrepAudio() {
+    var d = TW.data;
+    if (!d || !d.mp3B64) return false;
+    var key = d.date + '|' + d.mp3Name + '|' + d.mp3B64.length + '|' + d.mp3B64.slice(0, 64) + d.mp3B64.slice(-64);
+    if (TW.audio && TW.key === key) return true;
+    var url;
+    try { url = URL.createObjectURL(twBlob(d.mp3B64, 'audio/mpeg')); } catch (e) { TW.playMsg = '음성 파일을 열지 못했어요. 다시 확인을 눌러 주세요.'; return false; }
+    if (TW.url) { try { URL.revokeObjectURL(TW.url); } catch (e) {} } // 예전 음성은 해제
+    if (!TW.audio) {
+      TW.audio = document.createElement('audio');
+      TW.audio.controls = true; TW.audio.preload = 'auto'; TW.audio.className = 'twplayer';
+      try { TW.audio.setAttribute('aria-label', '오늘 학습지 스크립트 음성'); } catch (e) {}
+    }
+    TW.audio.src = url; TW.url = url; TW.key = key;
+    return true;
+  }
+  // 화면을 다시 그린 뒤 같은 <audio>를 카드 안 자리에 다시 끼움 (같은 틱이라 재생이 멈추지 않음)
+  function twMount() {
+    if (S.tab !== 'worksheet' || !TW || !TW.audio) return;
+    var slot = document.getElementById('twAudioSlot');
+    if (slot && TW.audio.parentNode !== slot) slot.appendChild(TW.audio);
+  }
+  function twScroll() {
+    var c = document.getElementById('twCard');
+    if (c && c.scrollIntoView) { try { c.scrollIntoView({ block: 'start' }); } catch (e) {} }
+  }
+  // 재생: 자동재생이 막히면 오류가 아니라 "▶ 버튼을 눌러 주세요" 안내
+  function twPlay(fromLink) {
+    TW.playMsg = '';
+    if (!twPrepAudio()) { twRerender(); return Promise.resolve(false); }
+    twRerender(); twScroll();
+    var blocked = function () { TW.playMsg = fromLink ? '음성이 준비됐어요. 브라우저가 자동 재생을 막았어요. 아래 플레이어의 ▶ 버튼을 눌러 주세요.' : '아래 플레이어의 ▶ 버튼을 눌러 주세요.'; twRerender(); return false; };
+    try {
+      var p = TW.audio.play && TW.audio.play();
+      if (p && typeof p.then === 'function') return p.then(function () { return true; }, blocked);
+      return Promise.resolve(true);
+    } catch (e) { return Promise.resolve(blocked()); }
+  }
+  // PDF 다운로드: base64 → Blob(application/pdf) → 파일 이름 그대로, 쓰고 나서 objectURL 해제
+  function twPdf() {
+    var d = TW.data;
+    if (!d || !d.pdfB64) return;
+    var url;
+    try { url = URL.createObjectURL(twBlob(d.pdfB64, 'application/pdf')); } catch (e) { TW.playMsg = 'PDF 파일을 열지 못했어요. 다시 확인을 눌러 주세요.'; twRerender(); return; }
+    var a = document.createElement('a');
+    a.href = url; a.download = d.pdfName;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
+  }
+  // #worksheet-audio 로 들어오면: 학습지 탭 → 오늘 학습지 받기 → 음성 준비 + 재생 시도
+  function twFromHash() {
+    var h = typeof location !== 'undefined' && location ? location.hash : '';
+    if (h !== TW_HASH) return Promise.resolve(false);
+    if (S.tab !== 'worksheet') {
+      stopLoop();
+      S.tab = 'worksheet'; S.msg = ''; S.editId = null; S.edit = null; S.delArm = null; TALK_UI.msg = ''; DIARY_UI.msg = ''; WS_UI.msg = '';
+      render();
+    }
+    twScroll();
+    return twLoad(false).then(function () { return TW.data ? twPlay(true) : (twScroll(), false); });
+  }
+  function twCardHTML() {
+    var d = TW.data, busy = TW.st === 'busy' || !!TW.busy, h = '<section class="card twcard" id="twCard"><h3>📥 오늘 학습지 받기</h3>';
+    if (!SY.token) {
+      h += '<p class="msg info">설정 탭에서 동기화 토큰을 먼저 넣어 주세요. 토큰이 있어야 오늘 학습지 PDF와 스크립트 음성을 받을 수 있어요. <button class="small" data-tab="settings">설정으로 가기</button></p>';
+    } else if (d) {
+      var today = dayStr(), label = esc(d.date) + (d.day ? ' · Day ' + d.day : '');
+      h += d.date === today
+        ? '<p class="twhead"><span class="duetag">오늘</span> <b>' + label + '</b></p>'
+        : '<p class="msg err twold">⚠ 오늘 학습지가 아직 안 올라왔어요. 아래는 ' + esc(d.date) + (d.day ? ' (Day ' + d.day + ')' : '') + ' 구버전이에요.</p><p class="twhead"><b>' + label + '</b> <span class="hint">(구버전)</span></p>';
+      h += '<ul class="twfiles">' + (d.pdfB64 ? '<li>📄 ' + esc(d.pdfName) + '</li>' : '') + (d.mp3B64 ? '<li>🔊 ' + esc(d.mp3Name) + '</li>' : '') + '</ul>';
+    } else if (busy) {
+      h += '<p class="hint" style="margin:6px 0 0">오늘 학습지를 불러오는 중이에요…</p>';
+    } else {
+      h += '<p class="hint" style="margin:6px 0 0">오늘 학습지 PDF와 스크립트 음성을 받을 수 있어요.</p>';
+    }
+    if (SY.token && !busy) {
+      if (TW.st === 'none') h += '<p class="msg info">' + (d ? '새 학습지 파일을 찾지 못했어요. ' : '아직 학습지 파일이 올라오지 않았어요. ') + '조금 뒤 다시 확인을 눌러 주세요.</p>';
+      else if (TW.st === 'err') h += '<p class="msg err">' + (TW.err === 'parse' ? '학습지 파일을 읽지 못했어요. 조금 뒤 다시 확인을 눌러 주세요.'
+        : TW.err === 'token' || TW.err === 'perm' || TW.err === 'net' ? wsReqReason(TW.err) + ' 그 다음 다시 확인을 눌러 주세요.'
+        : '오늘 학습지를 불러오지 못했어요. 잠시 뒤 다시 확인을 눌러 주세요.') + '</p>';
+    }
+    var off = !SY.token || !d;
+    h += '<div class="btnrow twbtns"><button data-act="twpdf"' + (off || !d.pdfB64 ? ' disabled' : '') + '>⬇ 오늘 PDF 다운로드</button>' +
+      '<button data-act="twplay"' + (off || !d.mp3B64 ? ' disabled' : '') + '>▶ 스크립트 음성 듣기</button>' +
+      '<button class="small" data-act="twload"' + (!SY.token || busy ? ' disabled' : '') + '>' + (busy ? '확인하는 중…' : '다시 확인') + '</button></div>';
+    if (TW.audio && d) h += '<div class="twaudio" id="twAudioSlot"></div>';
+    if (TW.playMsg) h += '<p class="msg info">' + esc(TW.playMsg) + '</p>';
+    return h + '</section>';
+  }
   function viewWorksheet() {
     wsReqRefresh(); // 첨삭이 도착했으면 완료로
     wspLoad();
-    return wsGuideHTML() + wsPhotoHTML() + wsCalHTML() + wsStartHTML() + wsArcHTML() + wsGrammarHTML();
+    return twCardHTML() + wsGuideHTML() + wsPhotoHTML() + wsCalHTML() + wsStartHTML() + wsArcHTML() + wsGrammarHTML();
   }
   // ----- 학습지 도장: 첨삭이 온 날 또는 빨간펜 받기로 제출한 날 (사진만 올린 날은 아님) -----
   function wsDays() {
@@ -5092,6 +5243,7 @@ main{overflow-wrap:break-word}
       stopLoop();
       S.tab = t.dataset.tab; S.msg = ''; S.editId = null; S.edit = null; S.delArm = null; TALK_UI.msg = ''; DIARY_UI.msg = ''; WS_UI.msg = '';
       render(); window.scrollTo(0, 0);
+      if (S.tab === 'worksheet') twAuto(); // 오늘 학습지: 탭을 열 때 한 번 자동으로 불러옴
       return;
     }
     var id = t.dataset.id, v = t.dataset.v;
@@ -5193,6 +5345,9 @@ main{overflow-wrap:break-word}
       case 'wsgo': wsSetDate(v); try { window.scrollTo(0, 0); } catch (err) {} break;
       case 'wstag': WS_UI.q = v || ''; WS_UI.more = false; WS_UI.open = {}; render(); break;
       case 'wspaste': pastePhoto('worksheet'); break;
+      case 'twload': TW.playMsg = ''; twLoad(true); break;
+      case 'twpdf': twPdf(); break;
+      case 'twplay': twPlay(false); break;
       case 'wsphotodel': wspPut(WS_UI.date, '').then(function () { wsMsg('사진을 뺐어요.', 'ok', 'photo'); }, function () { wsMsg('사진을 빼지 못했어요. 다시 눌러 주세요.', 'err', 'photo'); }); break;
       case 'talkfbopen': TALK_UI.open[id] = !TALK_UI.open[id]; render(); break;
       case 'talkfbdel': talkFbDel(id); break;
@@ -5446,6 +5601,9 @@ main{overflow-wrap:break-word}
   if (SY.token) syncNow(); // 앱을 열면 다른 기기 데이터를 먼저 받아옴
   wsReqPollStart(); // 빨간펜 요청이 남아 있으면 60초마다 확인
   dyReqPollStart(); // 일기 빨간펜 요청도
+  // #worksheet-audio 딥링크: 열 때와 해시가 바뀔 때 (다른 해시는 무시)
+  if (typeof window.addEventListener === 'function') window.addEventListener('hashchange', function () { twFromHash(); });
+  twFromHash();
 })();
 </script>
 </body>
