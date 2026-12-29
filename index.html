@@ -510,7 +510,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>제니영어</h1><span class="ver">v30</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>제니영어</h1><span class="ver">v31</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -3801,6 +3801,15 @@ main{overflow-wrap:break-word}
   function wsCopyStart() {
     copyForJenny(wsStartSentence(WS_UI.date), function () { wsMsg('시작 문장을 복사했어요. 제니에게 학습지 사진과 함께 붙여넣어 보내 주세요.', 'ok', 'start'); });
   }
+  // 빨간펜 첨삭 메시지 복사 (학습지·일기): 정해진 문장을 복사해 제니에게 붙여넣어 보냄
+  var WS_CORR_MSG = '학습지 빨간펜 첨삭해줘', DY_CORR_MSG = '영어 일기 빨간펜 첨삭해줘';
+  function corrCopyBtnHTML(act) { return '<p style="margin:6px 0 0"><button class="small" data-act="' + act + '">📋 첨삭 메시지 복사</button></p>'; }
+  function wsCopyCorr() {
+    copyForJenny(WS_CORR_MSG, function () { wsMsg('첨삭 메시지를 복사했어요. 제니에게 붙여넣어 보내 주세요.', 'ok', 'req'); });
+  }
+  function dyCopyCorr() {
+    copyForJenny(DY_CORR_MSG, function () { dyMsg('첨삭 메시지를 복사했어요. 제니에게 붙여넣어 보내 주세요.', 'ok', 'req'); });
+  }
 
   // ----- 빨간펜 받기: 압축한 사진을 같은 비공개 Gist의 별도 파일로 보냄 -----
   //   파일 이름 worksheet-request-YYYY-MM-DD.json (메인 biz-english-data.json에는 사진을 절대 안 넣음)
@@ -3970,6 +3979,7 @@ main{overflow-wrap:break-word}
     else if (!ph) h += '<p class="hint" style="margin:6px 0 0">먼저 학습지 사진을 올려 주세요. 사진이 있어야 빨간펜 받기를 누를 수 있어요.</p>';
     else if (!SY.token) h += '<p class="msg info">빨간펜 받기를 쓰려면 설정 탭에서 동기화 토큰을 먼저 넣어 주세요. <button class="small" data-tab="settings">설정으로 가기</button><br>그 전에는 아래 시작 문장을 복사해 제니와의 채팅으로 사진과 함께 보내 주세요.</p>';
     if (!lock) h += '<p class="hint" style="margin:6px 0 0">사진은 약 480KB 이하로 줄여 보내요. ' + WSREQ_ETA + (st ? ' 다시 누르면 이 날짜 요청을 지금 사진으로 바꿔 보내요.' : '') + '</p>';
+    h += corrCopyBtnHTML('wscopycorr');
     h += reqStepsHTML(st);
     return h + wsMsgHTML('req') + '</div>';
   }
@@ -4099,7 +4109,7 @@ main{overflow-wrap:break-word}
     var st = dyReqStatus(d), busy = !!DYR.busy, done = !!(e && (dyCorr(e) || dyFb(e))) || st === 'done', h = '<div class="wsreq dyreq">';
     if (!ph && !st) {
       if (done) return '';
-      return h + '<p class="hint" style="margin:0">📷 손글씨 사진을 올리면 <b>빨간펜 받기</b>로 제니 선생님 첨삭을 받을 수 있어요. 직접 쓴 글은 저장만 하면 돼요.</p>' + dyMsgHTML('req') + '</div>';
+      return h + '<p class="hint" style="margin:0">📷 손글씨 사진을 올리면 <b>빨간펜 받기</b>로 제니 선생님 첨삭을 받을 수 있어요. 직접 쓴 글은 저장만 하면 돼요.</p>' + corrCopyBtnHTML('dycopycorr') + dyMsgHTML('req') + '</div>';
     }
     if (done) { // 첨삭 완료: 회색·비활성 "✓ 빨간펜 완료" (사진은 이 기기에서 정리됨)
       h += '<button class="primary wsreqbtn reqlock" data-act="dyreq" disabled>' + reqLockLabel('done') + '</button>' +
@@ -4113,6 +4123,7 @@ main{overflow-wrap:break-word}
       h += '<p class="hint" style="margin:6px 0 0">누르면 제니 선생님이 사진 속 손글씨를 읽고 빨간 펜으로 첨삭해요. 아직 저장 안 했으면 사진만으로 먼저 저장돼요. 사진은 약 480KB 이하로 줄여 비공개로만 보내요 (공개되지 않아요). ' +
         DYREQ_ETA + (st ? ' 다시 누르면 이 날짜 요청을 지금 사진으로 바꿔 보내요.' : '') + '</p>';
     }
+    h += corrCopyBtnHTML('dycopycorr');
     h += reqStepsHTML(st);
     return h + dyMsgHTML('req') + '</div>';
   }
@@ -5385,6 +5396,8 @@ main{overflow-wrap:break-word}
       case 'dyphotodel': phPut(DIARY_UI.date, '').then(function () { dyMsg('사진을 뺐어요.', 'ok'); render(); }, function () { dyMsg('사진을 빼지 못했어요. 다시 눌러 주세요.', 'err'); render(); }); break;
       // 학습지
       case 'wscopy': wsCopyStart(); break;
+      case 'wscopycorr': wsCopyCorr(); break;
+      case 'dycopycorr': dyCopyCorr(); break;
       case 'wsreq': wsReqSend(WS_UI.date); break;
       case 'wstoday': wsSetDate(dayStr()); break;
       case 'wsopen': if (id) { WS_UI.open[id] = !WS_UI.open[id]; render(); } break;
