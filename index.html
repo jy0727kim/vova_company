@@ -365,6 +365,30 @@ div.stat{background:#ffedd5;color:#c2410c;border:2px solid #fdba74}
 .lvhist{list-style:none;margin:0;padding:0;font-size:13px;color:var(--sub)}
 .lvhist li{padding:4px 0;overflow-wrap:anywhere}
 .lvhist li.cur{color:var(--text);font-weight:700}
+/* v33 전화영어: 대본 미리보기 · 4축 코칭 리포트 · 1·3·7일 복습 퀴즈 (움직이는 효과 없음) */
+.tlvdesc{margin:6px 0 0;font-size:13px;color:var(--sub)}
+.tscript{list-style:none;margin:6px 0 0;padding:0}
+.tscript li{padding:7px 0;border-bottom:1px solid var(--line)}
+.tscript .tcoach{display:flex;align-items:center;gap:8px}
+.tscript .tcoach p{flex:1;min-width:0;margin:0}
+.tscript .tcoach b{color:var(--navy)}
+.tmyturn{margin:3px 0 0 14px;font-size:13px;color:#14532d;overflow-wrap:anywhere}
+.tpairs{width:100%;border-collapse:collapse;margin-top:6px;font-size:13px}
+.tpairs th,.tpairs td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.tpairs th{color:var(--sub);font-weight:600}
+.rpaxes{list-style:none;margin:0;padding:0}
+.rpaxes li{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.rpname{width:56px;flex:none}
+.rpbar{flex:1;height:12px;background:#e5e7eb;border-radius:6px;overflow:hidden}
+.rpbar i{display:block;height:100%;background:var(--navy);border-radius:6px}
+.rpnum{min-width:34px;text-align:right}
+.rptrend{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px;font-variant-numeric:tabular-nums}
+.rptrend th,.rptrend td{padding:4px 3px;text-align:center;border-bottom:1px solid var(--line)}
+.rptrend th:first-child,.rptrend td:first-child{text-align:left}
+.rpup{color:var(--ok)}
+.rpdown{color:var(--red)}
+.tqz .tmine{margin-top:2px}
+.tqzstep{font-size:12px;color:var(--sub);margin:4px 0 0}
 .tday.today{outline:2px solid var(--red);outline-offset:-2px}
 .tday.future{background:#fafbfc;color:#c5cbd3}
 /* 일기 탭 */
@@ -510,7 +534,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>제니영어</h1><span class="ver">v32</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>제니영어</h1><span class="ver">v33</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -2658,17 +2682,113 @@ main{overflow-wrap:break-word}
         starters: ['The tournament is coming up next month.', "I'm really looking forward to…", 'Do you want to watch it together?'] }
     ] }
   ];
-  // 난이도: 보여 줄 과제 수, 시작 표현 보여 줄지, 5분당 목표 문장 수
+  // 난이도 (v33: CEFR A2/B1/B2/C1): 보여 줄 과제 수, 시작 표현 보여 줄지, 5분당 목표 문장 수,
+  //   desc = 화면 설명, speed = 시작 문장에 넣는 통화 속도 지시 (제니가 이 속도로 말함)
+  // 예전 설정·기록의 easy/normal/hard는 지우지 않고 읽을 때만 바꿔 봄: easy=A2, normal=B2 (Daniel이 B2), hard=C1
   var TALK_LEVELS = [
-    { id: 'easy', ko: '쉬움', tasks: 1, starters: true, per5: 2 },
-    { id: 'normal', ko: '보통', tasks: 2, starters: true, per5: 3 },
-    { id: 'hard', ko: '어려움', tasks: 3, starters: false, per5: 4 }
+    { id: 'A2', ko: 'A2 초급', tasks: 1, starters: true, per5: 2,
+      desc: '짧고 쉬운 문장으로 천천히. 질문을 한 번씩 더 풀어서 물어봐요.',
+      speed: '아주 천천히(보통의 약 0.7배), 짧고 쉬운 문장으로, 질문마다 충분히 쉬었다가 말해 주세요' },
+    { id: 'B1', ko: 'B1 중급', tasks: 2, starters: true, per5: 2,
+      desc: '익숙한 주제를 조금 느린 속도로. 모르는 말은 쉬운 말로 바꿔 줘요.',
+      speed: '조금 느리게(보통의 약 0.85배), 또박또박 말하고 어려운 단어는 쉬운 말로 바꿔 말해 주세요' },
+    { id: 'B2', ko: 'B2 중상급', tasks: 2, starters: true, per5: 3,
+      desc: '자연스러운 속도에 가깝게. 이유·경험을 이어 말하도록 되물어요.',
+      speed: '거의 자연스러운 속도(보통의 약 0.95배)로, 실제 회의처럼 말하되 발음은 또렷하게 해 주세요' },
+    { id: 'C1', ko: 'C1 고급', tasks: 3, starters: false, per5: 4,
+      desc: '원어민 보통 속도·관용 표현까지. 힌트 없이 길게 말해 봐요.',
+      speed: '원어민 보통 속도(1배)로, 관용 표현과 빠른 되묻기도 섞어서 말해 주세요' }
   ];
+  // ----- 오늘의 추천 상황 대본 (v33, 미리보기 전용. 저장·Gist와 무관) -----
+  //   q = COACH(제니) 질문 5개: 1번 몸풀기 → 2~4번은 그 주제 과제 1~3 → 5번 마무리
+  //   pairs = [캐주얼, 격식] 표현 쌍
+  var TALK_SCRIPTS = {
+    meeting: { q: ['How was your week so far? Busy with production?', "What's on the agenda for today's meeting?", "Someone suggests overtime to catch up. What if you don't agree?", 'So, what are the next steps, and who owns them?', 'What would you do differently in next week’s meeting?'],
+      pairs: [["Let's start.", "Shall we get started?"], ["I don't think so.", "I'm not sure I agree with that."]] },
+    negotiation: { q: ['How is your relationship with this supplier?', 'They want an 8% increase. What is your position?', 'Can you offer them something in return?', "They want an answer today. How do you respond?", 'What would be a good deal for both sides?'],
+      pairs: [["That's too expensive.", "That's a bit higher than we expected."], ["Let me think about it.", "Let me check internally and get back to you."]] },
+    report: { q: ['How did this month go overall?', 'What is the key result in one sentence?', 'Why was there a gap from the target?', 'What is the plan for next month?', 'What support do you need from headquarters?'],
+      pairs: [["Sales went down.", "Sales were lower than forecast."], ["We'll fix it.", "We are taking steps to address this."]] },
+    email: { q: ['Do you write many emails to customers?', 'What is the first line of your email?', 'How do you explain the delay and apologize?', 'How do you share the new schedule and close?', 'How would you follow up if they don’t reply?'],
+      pairs: [["Sorry for the delay.", "We apologize for any inconvenience this may cause."], ["Any questions?", "Please let me know if you have any questions."]] },
+    presentation: { q: ['How do you feel before presenting to executives?', 'How will you open your presentation?', 'Can you walk me through this graph?', 'How will you wrap up and invite questions?', 'What is the one message you want them to remember?'],
+      pairs: [["Look at this.", "As you can see on this slide, …"], ["Any questions?", "I'm happy to take any questions."]] },
+    call: { q: ['How many people are on the call today?', "The audio keeps cutting out. What do you say?", 'You want to add a point while someone is talking. What do you say?', 'You missed the last part. How do you ask?', 'How do you close the call politely?'],
+      pairs: [["I can't hear you.", "Sorry, you're breaking up."], ["Say that again?", "Could you repeat the last part, please?"]] },
+    schedule: { q: ['How busy is your calendar this month?', 'When are you available for the audit?', "That time doesn't work for them. What do you say?", 'Can you confirm the final schedule?', 'What will you prepare before the audit?'],
+      pairs: [["How about Tuesday?", "Would Tuesday at 10 work for you?"], ["I can't make it.", "Unfortunately, I have a conflict then."]] },
+    issue: { q: ['What happened with the customer?', 'How do you first respond to the complaint?', 'How will you find the root cause?', 'How will you stop it from happening again?', 'How will you keep the customer updated?'],
+      pairs: [["Thanks for telling us.", "Thank you for bringing this to our attention."], ["We're checking.", "We are currently looking into the issue."]] },
+    'd-weekend': { q: ['Good morning! How was your weekend?', 'What did you do?', 'How did you feel about it?', 'Would you like to ask me something back?', 'What are you planning for next weekend?'],
+      pairs: [["It was super chill.", "It was quite a relaxing weekend."], ["What about you?", "How was your weekend, if I may ask?"]] },
+    'd-hobby': { q: ['What do you like to do in your free time?', 'Tell me about a hobby you enjoy these days.', 'When and how often do you do it?', 'Would you invite me to join you?', 'Is there a new hobby you want to try?'],
+      pairs: [["I'm really into hiking.", "I've developed a keen interest in hiking."], ["Wanna join?", "Would you like to join me sometime?"]] },
+    'd-food': { q: ['Have you had lunch yet?', 'What kind of food do you like?', 'Can you recommend a restaurant near the office?', "Let's set a time. When works for you?", 'What is a food from your country I should try?'],
+      pairs: [["It's really good.", "I'd highly recommend it."], ["Lunch Thursday?", "Would you be free for lunch on Thursday?"]] },
+    'd-catchup': { q: ["Long time no see! How have you been?", 'What have you been up to lately?', 'How is your family doing?', 'Shall we meet again soon?', "What's something exciting coming up for you?"],
+      pairs: [["What's up?", "How have you been?"], ["Let's hang out soon.", "Let's catch up again soon."]] },
+    't-airport': { q: ['Where are you flying today?', 'Do you have a seat preference?', 'Your bag is 3 kilos over. What do you ask?', 'Do you know your gate and boarding time?', 'How do you usually spend time at the airport?'],
+      pairs: [["Window seat, please.", "Could I have a window seat, please?"], ["Where's my gate?", "Could you tell me which gate I board from?"]] },
+    't-hotel': { q: ['Welcome! Do you have a reservation?', 'Can you check in with your reservation details?', 'This room is different from what you booked. What do you say?', 'What else would you like to know about the hotel?', 'How was your stay overall?'],
+      pairs: [["This isn't my room.", "I think there might be a mistake with my room."], ["When's breakfast?", "What time is breakfast served?"]] },
+    't-direction': { q: ['You look a little lost. Can I help?', 'Where are you trying to go?', 'Can you ask if it is within walking distance?', 'Can you repeat the directions back to me?', 'What do you want to see in this city?'],
+      pairs: [["Where's the museum?", "Could you tell me how to get to the museum?"], ["Is it far?", "Is it within walking distance?"]] },
+    't-restaurant': { q: ['Hi! Is this your first time here?', 'What would you like to ask about the menu?', 'Do you have any allergies I should know about?', 'How would you like to pay?', 'How was everything today?'],
+      pairs: [["What's good here?", "What would you recommend?"], ["Can we split the bill?", "Could we have separate checks, please?"]] },
+    'i-intro': { q: ['Thanks for coming. How are you today?', 'Can you briefly introduce yourself?', 'What is one achievement you are proud of?', 'Why are you interested in this role?', 'Do you have any questions for us?'],
+      pairs: [["I work in sales.", "I currently work as a sales manager."], ["I want this job because…", "I'm interested in this role because…"]] },
+    'i-strength': { q: ['How would your colleagues describe you?', 'What is your greatest strength? Give an example.', 'What is one weakness you have?', 'What are you doing to improve it?', 'Where do you see yourself in five years?'],
+      pairs: [["I'm good at planning.", "One of my key strengths is planning."], ["I'm bad at saying no.", "To be honest, I sometimes find it hard to say no."]] },
+    'i-pitch': { q: ["What's your idea about?", 'Can you explain the idea in one sentence?', 'Why do we need it now?', 'What should we do next?', 'What risks do you see?'],
+      pairs: [["I've got an idea.", "I'd like to share an idea about…"], ["Let's try it.", "As a next step, I suggest a small pilot."]] },
+    'i-qa': { q: ['Thanks for the presentation. Can I ask a tough question?', 'How do you buy a little time to think?', 'Can you answer with what you know so far?', "What if you don't know the answer?", 'How did the Q&A go, do you think?'],
+      pairs: [["Good question.", "That's a great question."], ["I don't know.", "I'll look into that and get back to you."]] },
+    'n-tech': { q: ['Do you use AI tools at work?', 'Can you summarize the article you read?', 'Do you agree or disagree with it? Why?', 'How might it affect your job?', 'What technology do you want to learn next?'],
+      pairs: [["I think it's cool.", "Personally, I think it's promising."], ["It'll change a lot.", "This could significantly change how we work."]] },
+    'n-economy': { q: ['Have you been following the economic news?', 'What did you hear recently?', 'How could it affect your company or daily life?', 'What do you expect will happen next?', 'How are you preparing for it?'],
+      pairs: [["Prices are going up.", "Prices have been rising steadily."], ["I'm worried.", "I'm a bit concerned that it may affect our costs."]] },
+    'n-env': { q: ['Do you care about environmental issues?', 'Can you explain the new carbon rules?', 'What is one good point and one hard point?', 'What can individuals do?', 'What does your company do for the environment?'],
+      pairs: [["It's a good idea.", "On the one hand, it's a positive step."], ["It's hard for companies.", "On the other hand, it may be challenging for companies."]] },
+    'n-culture': { q: ['Do you enjoy watching sports?', 'Can you tell me about the upcoming tournament?', 'Which game or player are you interested in?', 'Would you like to watch it together?', 'What sport would you like to try yourself?'],
+      pairs: [["Can't wait!", "I'm really looking forward to it."], ["Wanna watch it together?", "Would you like to watch it together?"]] }
+  };
+  // 내 차례 힌트: 1번·5번은 공통, 2~4번은 그 주제 과제 + 시작 표현 (C1은 시작 표현 없이)
+  var TALK_HINT_WARM = '짧게 대답하고 한 문장을 덧붙여 봐요 (예: …, because …).';
+  var TALK_HINT_WRAP = '오늘 예습 표현 하나를 넣어 마무리해 봐요.';
+  function talkScript(tp, lv) {
+    var s = TALK_SCRIPTS[tp.id];
+    if (!s) return null;
+    var turns = s.q.map(function (q, i) {
+      var hint = i === 0 ? TALK_HINT_WARM : i === 4 ? TALK_HINT_WRAP : tp.tasks[i - 1] || '';
+      var starter = i >= 1 && i <= 3 && lv.starters ? tp.starters[i - 1] || '' : '';
+      return { q: q, hint: hint, starter: starter };
+    });
+    return { turns: turns, pairs: s.pairs };
+  }
+  function talkScriptHTML(tp, lv) {
+    var sc = talkScript(tp, lv);
+    var h = '<section class="card tscriptcard"><h3>🎬 오늘의 추천 상황 대본 미리보기</h3>' +
+      '<p class="hint" style="margin:0">' + esc(tp.ko) + ' · ' + esc(lv.ko) + ' — 제니(COACH)가 이렇게 물어볼 거예요. 내 차례 힌트를 보고 미리 말해 봐요.</p>';
+    if (!sc) return h + '<p class="hint">이 주제의 대본은 아직 없어요.</p></section>';
+    h += '<ol class="tscript">';
+    sc.turns.forEach(function (t, i) {
+      h += '<li><div class="tcoach"><p><b>COACH ' + (i + 1) + '</b> ' + esc(t.q) + '</p>' + spkBtn(t.q) + '</div>' +
+        '<p class="tmyturn">🙋 내 차례: ' + esc(t.hint) + (t.starter ? ' → <i>' + esc(t.starter) + '</i>' : '') + '</p></li>';
+    });
+    h += '</ol><h4 class="lvh4">캐주얼 ↔ 격식 표현</h4><table class="tpairs"><thead><tr><th>캐주얼</th><th>격식</th></tr></thead><tbody>' +
+      sc.pairs.map(function (p) { return '<tr><td>' + esc(p[0]) + '</td><td>' + esc(p[1]) + ' ' + spkBtn(p[1]) + '</td></tr>'; }).join('') +
+      '</tbody></table></section>';
+    return h;
+  }
+  var TALK_LV_OLD = { easy: 'A2', normal: 'B2', hard: 'C1' };
+  function talkLevelId(id) { return Object.prototype.hasOwnProperty.call(TALK_LV_OLD, id) ? TALK_LV_OLD[id] : id; }
   // 시간: 버튼은 5분·10분, 그 밖은 '기타'로 직접 입력 (1~120분). 예전 설정·기록의 7/14/21분도 그대로 읽음
   var TALK_MINS = [5, 10], TALK_MIN_MAX = 120;
   function okMins(m) { m = +m; return isFinite(m) && m >= 1 && m <= TALK_MIN_MAX && Math.round(m) === m; }
   function talkCat(id) { return TALK_CATS.find(function (c) { return c.id === id; }) || TALK_CATS[1]; }
-  function talkLevel(id) { return TALK_LEVELS.find(function (l) { return l.id === id; }) || TALK_LEVELS[1]; }
+  // 모르는 값이면 B2 (Daniel 레벨)
+  function talkLevelOrNull(id) { id = talkLevelId(id); return TALK_LEVELS.find(function (l) { return l.id === id; }) || null; }
+  function talkLevel(id) { return talkLevelOrNull(id) || TALK_LEVELS[2]; }
   function talkGoal(lv, mins) { return Math.max(1, Math.round(talkLevel(lv).per5 * mins / 5)); }
   var TALK_EPOCH = '2026-01-05'; // 로테이션 기준일 (월요일). 이날이 각 묶음의 첫 주제
   function talkTopicFor(d, cat) {
@@ -2707,7 +2827,7 @@ main{overflow-wrap:break-word}
   if (!TALK.levels.length) { TALK.levels.push(JSON.parse(JSON.stringify(LEVEL_SEED))); store(LS_TALK, TALK); } // 기록이 하나도 없을 때만 첫 기록
   // fold: 누적 기록 카드 펼침 상태 (기본 접힘, 이 화면에서만 기억)
   var TALK_UI = { msg: '', msgType: 'ok', month: 0, more: false, pref: loadTalkPref(),
-    open: {}, delArm: null, fbMore: false, tEnd: 0, tDone: false, minOther: false,
+    open: {}, delArm: null, fbMore: false, tEnd: 0, tDone: false, minOther: false, qzShow: {},
     fold: { fb: false, rev: false, hist: false } };
   var talkTimer = null;
   function talkHasData(t) { return !!(t && (t.entries.length || Object.keys(t.att).length || (t.levels && t.levels.length))); }
@@ -2747,6 +2867,12 @@ main{overflow-wrap:break-word}
       var said = Math.max(num(le.said, 0), num(re.said, 0));
       if (said > 0 && num(out.said, 0) !== said) { copy(); out.said = said; }
       if ((le.fbHidden || re.fbHidden) && !out.fbHidden) { copy(); out.fbHidden = true; }
+      // 복습 퀴즈 단계(qz): at이 늦은 쪽 (한쪽에만 있으면 그쪽). 둘 다 없으면 만들지 않음
+      var lq = le.qz && typeof le.qz === 'object' ? le.qz : null, rq = re.qz && typeof re.qz === 'object' ? re.qz : null;
+      if (lq || rq) {
+        var wq = !lq ? rq : !rq ? lq : num(rq.at, 0) > num(lq.at, 0) ? rq : lq;
+        if (canonJSON(out.qz) !== canonJSON(wq)) { copy(); out.qz = wq; }
+      }
       map[re.id] = out;
     });
     var att = {};
@@ -2845,7 +2971,7 @@ main{overflow-wrap:break-word}
   // 문장 정보 한 줄: 날짜 · 묶음 · 주제 · 난이도 · 시간 (예전 기록은 있는 것만)
   function talkMeta(e) {
     var tp = talkTopicById(e.topic), cat = talkCatOfTopic(e.topic);
-    var lv = TALK_LEVELS.find(function (l) { return l.id === e.level; });
+    var lv = talkLevelOrNull(e.level); // 예전 easy/normal/hard 기록도 A2/B2/C1로 보임 (저장된 값은 그대로)
     return [e.date || '', cat ? cat.ko : '', tp ? tp.ko : '', lv ? lv.ko : '', okMins(e.mins) ? +e.mins + '분' : ''].filter(Boolean).map(esc).join(' · ');
   }
   // 접고 펴는 카드 머리: 제목 + 건수 배지 + 펼치기 버튼. 접혀 있으면 요약 한 줄
@@ -2977,7 +3103,8 @@ main{overflow-wrap:break-word}
   function talkStartSentence() {
     var pf = TALK_UI.pref, cat = talkCat(pf.cat), lv = talkLevel(pf.level);
     var tp = talkTopicFor(dayStr(), cat.id);
-    return '제니 선생님, ' + cat.ko + ' 주제로 ' + lv.ko + ' 난이도 ' + pf.mins + '분 전화영어 시작해요. 오늘 주제는 "' + tp.ko + '"예요.';
+    return '제니 선생님, ' + cat.ko + ' 주제로 ' + lv.ko + ' 난이도 ' + pf.mins + '분 전화영어 시작해요. 오늘 주제는 "' + tp.ko + '"예요. ' +
+      '난이도 ' + lv.ko + ': ' + lv.desc + ' 통화 속도: ' + lv.speed + '.';
   }
   // 제니에게 보낼 문장 복사 (전화영어·학습지 탭 공용). 클립보드를 못 쓰면 직접 복사할 수 있게 창으로 보여 줌
   function copyForJenny(s, done) {
@@ -3069,6 +3196,113 @@ main{overflow-wrap:break-word}
       list.slice(0, 5).map(function (x, i) { return '<li' + (i === 0 ? ' class="cur"' : '') + '>' + lvSummary(x) + '</li>'; }).join('') + '</ul>';
     return h + '</section>';
   }
+  // ----- 4축 코칭 리포트 (v33): 레벨테스트 점수(0~4)를 4축으로 묶어 막대 + 주차별 추이 -----
+  //   리스닝 = 주고받기(interaction), 정확성 = accuracy, 발화량 = 이어 말하기(fluency), 표현력 = 낱말 폭·연결 평균
+  //   새로 저장하는 데이터 없음 (talk.levels를 읽기만 함)
+  var RP_AXES = [['listen', '리스닝', ['interaction']], ['acc', '정확성', ['accuracy']], ['vol', '발화량', ['fluency']], ['expr', '표현력', ['range', 'coherence']]];
+  function rpAxis(l, keys) {
+    var s = 0, n = 0;
+    keys.forEach(function (k) { var v = lvScore(l, k); if (v != null) { s += v; n++; } });
+    return n ? Math.round(s / n * 10) / 10 : null;
+  }
+  function rpVals(l) { return RP_AXES.map(function (a) { return rpAxis(l, a[2]); }); }
+  // 그 날짜가 든 주의 월요일
+  function weekStart(d) { var t = new Date(d + 'T00:00:00'); t.setDate(t.getDate() - (t.getDay() + 6) % 7); return dayOf(t.getTime()); }
+  // 주마다 가장 최근 레벨테스트 하나 → 오래된 주부터 (최근 6주)
+  function rpWeeks() {
+    var seen = {}, out = [];
+    TALK.levels.slice().sort(levelOrder).forEach(function (l) {
+      if (!isDay(l.date)) return;
+      var vals = rpVals(l);
+      if (vals.every(function (v) { return v == null; })) return;
+      var w = weekStart(l.date);
+      if (seen[w]) return;
+      seen[w] = true; out.push({ week: w, date: l.date, vals: vals });
+    });
+    return out.slice(0, 6).reverse();
+  }
+  function rpNum(v) { return v == null ? '–' : String(v); }
+  function talkReportHTML() {
+    var weeks = rpWeeks();
+    var h = '<section class="card rpcard"><h3>📊 4축 코칭 리포트</h3>';
+    if (!weeks.length) return h + '<p class="hint rpempty" style="margin:0">아직 레벨테스트 점수가 없어요. 레벨테스트를 하면 리스닝·정확성·발화량·표현력 리포트가 여기에 채워져요.</p></section>';
+    var cur = weeks[weeks.length - 1];
+    h += '<p class="meta" style="margin:0 0 6px;font-size:12px;color:var(--sub)">기준: ' + esc(cur.date) + ' 레벨테스트 (각 4점 만점)</p><ul class="rpaxes">';
+    RP_AXES.forEach(function (a, i) {
+      var v = cur.vals[i];
+      h += '<li><span class="rpname">' + a[1] + '</span><span class="rpbar" role="img" aria-label="' + a[1] + ' ' + rpNum(v) + '/4"><i style="width:' + (v == null ? 0 : Math.round(v / 4 * 100)) + '%"></i></span>' +
+        '<b class="rpnum">' + rpNum(v) + '/4</b></li>';
+    });
+    h += '</ul><h4 class="lvh4">주차별 추이</h4>';
+    if (weeks.length < 2) h += '<p class="hint" style="margin:0 0 4px">레벨테스트가 다른 주에 한 번 더 쌓이면 변화가 보여요.</p>';
+    h += '<table class="rptrend"><thead><tr><th>축</th>' + weeks.map(function (w) { return '<th>' + (+w.week.slice(5, 7)) + '/' + (+w.week.slice(8, 10)) + '주</th>'; }).join('') + (weeks.length > 1 ? '<th>변화</th>' : '') + '</tr></thead><tbody>';
+    RP_AXES.forEach(function (a, i) {
+      h += '<tr><td>' + a[1] + '</td>' + weeks.map(function (w) { return '<td>' + rpNum(w.vals[i]) + '</td>'; }).join('');
+      if (weeks.length > 1) {
+        var p = weeks[weeks.length - 2].vals[i], c = cur.vals[i], d = p != null && c != null ? Math.round((c - p) * 10) / 10 : null;
+        h += '<td>' + (d == null || d === 0 ? '–' : d > 0 ? '<span class="rpup">▲' + d + '</span>' : '<span class="rpdown">▼' + (-d) + '</span>') + '</td>';
+      }
+      h += '</tr>';
+    });
+    return h + '</tbody></table></section>';
+  }
+  // ----- 1·3·7일 복습 퀴즈 (v33): 고친 문장을 떠올려 말해 보고 정답 확인 -----
+  //   entry.qz = { st: 마친 단계 0~3, next: 다음 퀴즈 날짜, at: 바꾼 시각 } (선택 필드, 예전 기기는 모르고 그대로 둠)
+  //   첫 퀴즈는 피드백 받은 다음 날. 외웠어요 → 단계+1, 다음은 1·3·7일 간격 (3단계 끝나면 졸업). 다시 볼래요 → 0단계, 내일
+  //   두 기기 합칠 때는 at이 늦은 쪽 qz를 씀
+  var TALK_QZ_IV = [1, 3, 7];
+  function addDays(d, n) { var t = new Date(d + 'T00:00:00'); t.setDate(t.getDate() + n); return dayOf(t.getTime()); }
+  function qzOf(e) {
+    var q = e && e.qz && typeof e.qz === 'object' ? e.qz : null;
+    var st = q && isFinite(+q.st) ? Math.max(0, Math.min(TALK_QZ_IV.length, Math.round(+q.st))) : 0;
+    if (q && isDay(q.next)) return { st: st, next: q.next };
+    var ft = fbTime(e), base = ft ? dayOf(ft) : isDay(e.date) ? e.date : dayStr();
+    return { st: st, next: addDays(base, TALK_QZ_IV[Math.min(st, TALK_QZ_IV.length - 1)]) };
+  }
+  function talkQuizAll() {
+    return TALK.entries.filter(function (e) { return corrOf(e) && qzOf(e).st < TALK_QZ_IV.length; })
+      .sort(function (a, b) { var na = qzOf(a).next, nb = qzOf(b).next; return na !== nb ? (na < nb ? -1 : 1) : (fbTime(b) - fbTime(a)); });
+  }
+  function talkQuizDue() { var t = dayStr(); return talkQuizAll().filter(function (e) { return qzOf(e).next <= t; }); }
+  function talkQuiz(id, ok) {
+    var e = TALK.entries.find(function (x) { return x.id === id; });
+    if (!e || !corrOf(e)) return;
+    var q = qzOf(e), now = Date.now(), today = dayStr(), st, next;
+    if (ok) { st = q.st + 1; next = st >= TALK_QZ_IV.length ? '' : addDays(today, TALK_QZ_IV[st]); }
+    else { st = 0; next = addDays(today, TALK_QZ_IV[0]); }
+    e.qz = { st: st, next: next, at: now }; e.updatedAt = now;
+    delete TALK_UI.qzShow[id];
+    TALK_UI.msg = ok ? (st >= TALK_QZ_IV.length ? '완벽해요! 1·3·7일 3단계를 다 마쳐서 퀴즈에서 뺐어요.' : '외웠어요! ' + st + '/' + TALK_QZ_IV.length + '단계 · ' + TALK_QZ_IV[st] + '일 뒤(' + next + ') 다시 나와요.')
+      : '괜찮아요! 내일(' + next + ') 다시 나와요. 1단계부터 다시 해요.';
+    TALK_UI.msgType = 'ok'; TALK_UI.msgAt = 'quiz';
+    saveTalk(); render();
+  }
+  function talkQuizHTML() {
+    var all = talkQuizAll(), due = talkQuizDue(), today = dayStr();
+    var h = '<section class="card tqzcard"><h3>🧠 복습 퀴즈 (1·3·7일) <span class="tbadge">' + due.length + '</span></h3>';
+    if (!all.length) return h + '<p class="hint" style="margin:0">고친 문장이 생기면 다음 날부터 1·3·7일 간격으로 퀴즈가 나와요.</p>' + talkMsgHTML('quiz') + '</section>';
+    if (!due.length) {
+      return h + '<p class="hint" style="margin:0">오늘 퀴즈는 다 했어요. 다음 퀴즈: ' + esc(qzOf(all[0]).next) + ' · 남은 문장 ' + all.length + '개</p>' + talkMsgHTML('quiz') + '</section>';
+    }
+    h += '<p class="hint" style="margin:0 0 6px">내 문장을 보고 고친 문장을 먼저 소리 내어 말해 본 뒤 정답을 확인해요.</p><ul class="tlist">';
+    due.slice(0, 5).forEach(function (e) {
+      var q = qzOf(e), cor = corrOf(e), show = !!TALK_UI.qzShow[e.id], dots = '';
+      for (var i = 0; i < TALK_QZ_IV.length; i++) dots += '<span class="tsdot' + (i < q.st ? ' on' : '') + '"></span>';
+      h += '<li class="tentry tqz"><p class="meta">' + talkMeta(e) + '</p>' +
+        '<p class="tmine"><b>내 문장</b> ' + esc(e.text || '(내 문장 없음)') + '</p>' +
+        '<p class="tqzstep"><span class="tsdots" style="display:inline-flex" aria-hidden="true">' + dots + '</span> 단계 ' + q.st + '/' + TALK_QZ_IV.length + (q.next < today ? ' · ' + daysBetween(q.next, today) + '일 밀림' : '') + '</p>';
+      if (!show) h += '<button class="small" data-act="talkqzshow" data-id="' + esc(e.id) + '">정답 보기 ▾</button>';
+      else {
+        h += '<div class="tcorrow"><p class="tcor"><b>고친 문장</b> ' + esc(cor) + '</p>' + spkBtn(cor) + '</div>' +
+          '<div class="btnrow tfbbtns"><button class="small" data-act="talkqz" data-v="again" data-id="' + esc(e.id) + '">🔁 다시 볼래요</button>' +
+          '<button class="small" data-act="talkqz" data-v="ok" data-id="' + esc(e.id) + '">✅ 외웠어요</button></div>';
+      }
+      h += '</li>';
+    });
+    h += '</ul>';
+    if (due.length > 5) h += '<p class="hint" style="margin:6px 0 0">오늘 퀴즈 ' + (due.length - 5) + '개가 더 있어요. 위에 것을 끝내면 나와요.</p>';
+    return h + talkMsgHTML('quiz') + '</section>';
+  }
   function talkMsgHTML(at) {
     return TALK_UI.msg && (TALK_UI.msgAt || '') === at ? '<p class="msg ' + TALK_UI.msgType + '">' + esc(TALK_UI.msg) + '</p>' : '';
   }
@@ -3081,7 +3315,8 @@ main{overflow-wrap:break-word}
       '<p class="tlabel">주제</p><div class="seg tseg" role="group" aria-label="주제">' +
         TALK_CATS.map(function (c) { return segBtn('talkcat', c.id, pf.cat, c.icon + ' ' + c.ko); }).join('') + '</div>' +
       '<p class="tlabel">난이도</p><div class="seg tseg" role="group" aria-label="난이도">' +
-        TALK_LEVELS.map(function (l) { return segBtn('talklv', l.id, pf.level, l.ko); }).join('') + '</div>' +
+        TALK_LEVELS.map(function (l) { return segBtn('talklv', l.id, lv.id, l.ko); }).join('') + '</div>' +
+      '<p class="tlvdesc"><b>' + esc(lv.ko) + '</b> · ' + esc(lv.desc) + '<br>📞 통화 속도: ' + esc(lv.speed) + '</p>' +
       '<p class="tlabel">시간</p><div class="seg tseg" role="group" aria-label="시간">' +
         TALK_MINS.map(function (m) { return segBtn('talkmin', String(m), other ? '' : String(pf.mins), m + '분'); }).join('') +
         '<button data-act="talkminother" class="' + (other ? 'on' : '') + '">기타</button></div>' +
@@ -3103,8 +3338,8 @@ main{overflow-wrap:break-word}
         '<p class="hint tfbauto">' + esc(TALK_FB_AUTO) + '</p>' +
         '<p class="hint">이 사이트는 정적 페이지라 제니를 직접 불러올 수는 없어요. 복사한 문장을 보내 주시면 제니가 바로 시작해요.</p></div>' : '') +
       '<p class="hint" style="margin:6px 0 0">내일 주제: ' + esc(next.ko) + '</p></section>' +
-      talkPrepHTML() + talkCalHTML() +
-      talkFbHTML() + talkReviewHTML() + talkHistoryHTML() + levelCardHTML();
+      talkScriptHTML(tp, lv) + talkPrepHTML() + talkCalHTML() + talkQuizHTML() +
+      talkFbHTML() + talkReviewHTML() + talkHistoryHTML() + talkReportHTML() + levelCardHTML();
     return h;
   }
   function talkSave() {
@@ -5457,6 +5692,8 @@ main{overflow-wrap:break-word}
       case 'talkfbdel': talkFbDel(id); break;
       case 'talkfbmore': TALK_UI.fbMore = true; render(); break;
       case 'talksay': talkSay(id); break;
+      case 'talkqzshow': TALK_UI.qzShow[id] = true; render(); break;
+      case 'talkqz': talkQuiz(id, v === 'ok'); break;
       case 'talkpr': // 예습 표현 → 연습 탭 "오늘 공부"
         stopLoop();
         if ((S.settings.prMode || 'today') !== 'today') { S.settings.prMode = 'today'; saveSettings(); prNew(); }
