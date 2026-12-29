@@ -1,8 +1,9 @@
 {
+  "id": "/vova_company/index.html",
   "name": "제니영어",
   "short_name": "제니영어",
-  "start_url": ".",
-  "scope": ".",
+  "start_url": "/vova_company/index.html",
+  "scope": "/vova_company/index.html",
   "display": "standalone",
   "background_color": "#fdf6ec",
   "theme_color": "#2a5f8f",
