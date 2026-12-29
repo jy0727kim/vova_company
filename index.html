@@ -426,6 +426,9 @@ ins.rpins{text-decoration:none;font-weight:700;border-bottom:2px solid #dc2626}
 .twbtns button{font-weight:700}
 .twaudio{margin-top:10px}
 .twaudio audio{display:block;width:100%}
+.twctl{display:contents}
+.twbtns button.twstop{background:var(--red);color:#fff;border-color:var(--red-d);box-shadow:0 3px 0 var(--red-d)}
+.twstate{margin:6px 0 0}
 .wsflow{margin:8px 0 0;padding-left:22px}
 .wsflow li{margin:3px 0}
 .wsphoto img{display:block;max-width:100%;max-height:420px;border-radius:10px;border:2px solid var(--line);object-fit:contain;background:#fff}
@@ -4246,7 +4249,9 @@ main{overflow-wrap:break-word}
   //   읽기만 함. 받은 base64는 메모리(TW)에만 두고 localStorage·메인 Gist 파일·백업에는 절대 넣지 않음
   //   음성 플레이어(<audio>)는 한 번 만들어 계속 재사용 → 화면을 다시 그려도 같은 요소를 다시 끼워서 재생 위치 유지
   var TW_FILE = 'today-worksheet.json', TW_HASH = '#worksheet-audio';
-  var TW = { st: 'idle', err: '', data: null, busy: null, audio: null, url: '', key: '', playMsg: '' };
+  //   반복재생: 재생을 시작하면(▶ 버튼이든 플레이어의 ▶든) audio.loop = true → ⏹ 정지를 누를 때까지 처음부터 계속 반복
+  //   TW.rep = 반복 모드(⏹ 정지 버튼 보임), TW.gen = 정지할 때마다 +1 (정지 뒤에 늦게 끝난 play()가 다시 켜지 않게)
+  var TW = { st: 'idle', err: '', data: null, busy: null, audio: null, url: '', key: '', playMsg: '', rep: false, gen: 0 };
   function twClean(j) {
     if (!j || typeof j !== 'object' || !isDay(j.date)) return null;
     var b64 = function (v) { return typeof v === 'string' ? v.replace(/^data:[^,]*,/, '').replace(/\s+/g, '') : ''; };
@@ -4307,9 +4312,42 @@ main{overflow-wrap:break-word}
       TW.audio = document.createElement('audio');
       TW.audio.controls = true; TW.audio.preload = 'auto'; TW.audio.className = 'twplayer';
       try { TW.audio.setAttribute('aria-label', '오늘 학습지 스크립트 음성'); } catch (e) {}
+      // 플레이어 자체 ▶로 재생해도 반복 모드 켜짐, 일시정지는 반복을 끄지 않음 (상태 표시만 바꿈)
+      // (paused면 무시: ▶ 직후 ⏹ 정지를 눌러 늦게 도착한 play 이벤트가 반복을 다시 켜지 않게)
+      TW.audio.onplay = function () { if (TW.audio.paused) return; TW.audio.loop = true; TW.rep = true; twCtlSync(); };
+      TW.audio.onpause = function () { twCtlSync(); };
     }
+    // 새 음성으로 바꿔 끼우면 재생은 멈추므로 ▶ 버튼으로 돌아감 (자동재생 안 함). 반복 설정(loop)은 그대로 유지
+    if (TW.url) { TW.rep = false; TW.gen++; }
     TW.audio.src = url; TW.url = url; TW.key = key;
     return true;
+  }
+  // ▶ 듣기 / ⏹ 정지 버튼 (반복 모드면 정지 버튼)
+  function twCtlHTML(off) {
+    return TW.rep && TW.audio
+      ? '<button class="twstop" data-act="twstop" aria-label="스크립트 음성 정지">⏹ 정지</button>'
+      : '<button data-act="twplay"' + (off ? ' disabled' : '') + '>▶ 스크립트 음성 듣기</button>';
+  }
+  function twStateHTML() {
+    var s = !TW.rep ? '' : TW.audio && TW.audio.paused ? '⏸ 일시정지 중 (반복은 켜져 있어요. 플레이어의 ▶로 이어서 들을 수 있어요.)' : '🔁 반복 재생 중';
+    return (s ? '<b>' + s + '</b><br>' : '') + '끝나면 자동으로 반복돼요. 멈추려면 ⏹ 정지를 눌러 주세요.';
+  }
+  // 플레이어 자체 ▶/⏸를 눌렀을 때: 화면 전체를 다시 그리지 않고 버튼·상태만 바꿈
+  function twCtlSync() {
+    var c = document.getElementById('twPlayCtl'), s = document.getElementById('twState'), d = TW.data;
+    if (c) c.innerHTML = twCtlHTML(!SY.token || !d || !d.mp3B64);
+    if (s) s.innerHTML = twStateHTML();
+  }
+  // ⏹ 정지: 재생 중단 + 반복 중단 + 처음으로 되감기 → 버튼은 다시 ▶ 스크립트 음성 듣기
+  function twStop() {
+    TW.gen++; TW.rep = false; TW.playMsg = '';
+    var a = TW.audio;
+    if (a) {
+      a.loop = false;
+      try { if (a.pause) a.pause(); } catch (e) {}
+      try { a.currentTime = 0; } catch (e) {}
+    }
+    twRerender();
   }
   // 화면을 다시 그린 뒤 같은 <audio>를 카드 안 자리에 다시 끼움 (같은 틱이라 재생이 멈추지 않음)
   function twMount() {
@@ -4326,11 +4364,18 @@ main{overflow-wrap:break-word}
     TW.playMsg = '';
     if (!twPrepAudio()) { twRerender(); return Promise.resolve(false); }
     twRerender(); twScroll();
-    var blocked = function () { TW.playMsg = fromLink ? '음성이 준비됐어요. 브라우저가 자동 재생을 막았어요. 아래 플레이어의 ▶ 버튼을 눌러 주세요.' : '아래 플레이어의 ▶ 버튼을 눌러 주세요.'; twRerender(); return false; };
+    var gen = TW.gen;
+    TW.audio.loop = true; // 끝나면 처음부터 자동 반복 (⏹ 정지 전까지)
+    var started = function () { if (gen !== TW.gen) return false; TW.rep = true; twRerender(); return true; };
+    var blocked = function () {
+      if (gen !== TW.gen) return false; // 그 사이 ⏹ 정지·새 음성이면 안내하지 않음
+      TW.rep = false;
+      TW.playMsg = fromLink ? '음성이 준비됐어요. 브라우저가 자동 재생을 막았어요. 아래 플레이어의 ▶ 버튼을 눌러 주세요.' : '아래 플레이어의 ▶ 버튼을 눌러 주세요.'; twRerender(); return false;
+    };
     try {
       var p = TW.audio.play && TW.audio.play();
-      if (p && typeof p.then === 'function') return p.then(function () { return true; }, blocked);
-      return Promise.resolve(true);
+      if (p && typeof p.then === 'function') return p.then(started, blocked);
+      return Promise.resolve(started());
     } catch (e) { return Promise.resolve(blocked()); }
   }
   // PDF 다운로드: base64 → Blob(application/pdf) → 파일 이름 그대로, 쓰고 나서 objectURL 해제
@@ -4380,9 +4425,9 @@ main{overflow-wrap:break-word}
     }
     var off = !SY.token || !d;
     h += '<div class="btnrow twbtns"><button data-act="twpdf"' + (off || !d.pdfB64 ? ' disabled' : '') + '>⬇ 오늘 PDF 다운로드</button>' +
-      '<button data-act="twplay"' + (off || !d.mp3B64 ? ' disabled' : '') + '>▶ 스크립트 음성 듣기</button>' +
+      '<span class="twctl" id="twPlayCtl">' + twCtlHTML(off || !d.mp3B64) + '</span>' +
       '<button class="small" data-act="twload"' + (!SY.token || busy ? ' disabled' : '') + '>' + (busy ? '확인하는 중…' : '다시 확인') + '</button></div>';
-    if (TW.audio && d) h += '<div class="twaudio" id="twAudioSlot"></div>';
+    if (TW.audio && d) h += '<div class="twaudio" id="twAudioSlot"></div><p class="hint twstate" id="twState" aria-live="polite">' + twStateHTML() + '</p>';
     if (TW.playMsg) h += '<p class="msg info">' + esc(TW.playMsg) + '</p>';
     return h + '</section>';
   }
@@ -5348,6 +5393,7 @@ main{overflow-wrap:break-word}
       case 'twload': TW.playMsg = ''; twLoad(true); break;
       case 'twpdf': twPdf(); break;
       case 'twplay': twPlay(false); break;
+      case 'twstop': twStop(); break;
       case 'wsphotodel': wspPut(WS_UI.date, '').then(function () { wsMsg('사진을 뺐어요.', 'ok', 'photo'); }, function () { wsMsg('사진을 빼지 못했어요. 다시 눌러 주세요.', 'err', 'photo'); }); break;
       case 'talkfbopen': TALK_UI.open[id] = !TALK_UI.open[id]; render(); break;
       case 'talkfbdel': talkFbDel(id); break;
