@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#2a5f8f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="업무 영어">
-<title>업무 영어</title>
+<meta name="apple-mobile-web-app-title" content="제니영어">
+<title>제니영어</title>
 <style>
 /* ===== 색상 (크림색 바탕, 남색 테두리, 하늘색 입체 버튼, 빨간 선택) ===== */
 :root{
@@ -499,7 +499,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>업무 영어</h1><span class="ver">v27</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>제니영어</h1><span class="ver">v28</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -3453,8 +3453,8 @@ main{overflow-wrap:break-word}
       (d !== today ? '<button class="small" data-act="dytoday">오늘로</button>' : '') + '</div>';
     // 손글씨 1페이지 캡처: 크게 (주로 쓰는 방법)
     h += '<div class="dyupwrap">' + (ph ? '<div class="dyphoto"><img src="' + esc(ph) + '" alt="' + esc(d) + ' 일기 사진"><button class="small" data-act="dyphotodel">사진 빼기</button>' +
-        '<label class="btn small" for="dyPhoto">📷 다른 사진으로</label><input id="dyPhoto" type="file" accept="image/*" hidden></div>'
-      : '<label class="btn dyup" for="dyPhoto">📷 사진으로 올리기<small>손글씨 1페이지를 찍거나 캡처해서 올려요</small></label><input id="dyPhoto" type="file" accept="image/*" hidden>') +
+        '<label class="btn small" for="dyPhoto">📷 다른 사진으로</label><button class="small" data-act="dypaste">📋 붙여넣기</button><input id="dyPhoto" type="file" accept="image/*" hidden></div>'
+      : '<label class="btn dyup" for="dyPhoto">📷 사진으로 올리기<small>손글씨 1페이지를 찍거나 캡처해서 올려요</small></label><input id="dyPhoto" type="file" accept="image/*" hidden><div class="btnrow" style="margin-top:8px"><button data-act="dypaste">📋 클립보드에서 붙여넣기</button></div><p class="hint" style="margin:6px 0 0">패드에서 캡처·복사한 뒤 이 화면에서 Ctrl+V(맥은 ⌘+V)를 눌러도 바로 올라가요.</p>') +
       '<p class="hint" style="margin:6px 0 0">사진은 이 기기에만 저장돼요 (동기화 데이터·백업 파일에는 안 들어가요). 빨간펜 받기를 누를 때만 압축한 사진이 비공개 동기화 공간의 별도 파일로 가요. 공개되지 않아요.' +
       (ph && !dyText(e) && !locked ? ' 글을 옮겨 적지 않아도 빨간펜 받기를 누르면 제니 선생님이 사진 속 글을 읽고 첨삭해요.' : '') + '</p></div>';
     h += diaryMoodHTML();
@@ -4139,8 +4139,8 @@ main{overflow-wrap:break-word}
       (d !== today ? '<button class="small" data-act="wstoday">오늘로</button>' : '') + '</div>';
     h += '<div class="dyupwrap">' + (ph
       ? '<div class="wsphoto"><img src="' + esc(ph) + '" alt="' + esc(d) + ' 학습지 사진"><div class="btnrow"><button class="small" data-act="wsphotodel">사진 빼기</button>' +
-        '<label class="btn small" for="wsPhoto">📷 다른 사진으로</label></div><input id="wsPhoto" type="file" accept="image/*" hidden></div>'
-      : '<label class="btn dyup" for="wsPhoto">📷 학습지 사진 올리기<small>카메라로 찍거나 앨범에서 골라요</small></label><input id="wsPhoto" type="file" accept="image/*" hidden>') +
+        '<label class="btn small" for="wsPhoto">📷 다른 사진으로</label><button class="small" data-act="wspaste">📋 붙여넣기</button></div><input id="wsPhoto" type="file" accept="image/*" hidden></div>'
+      : '<label class="btn dyup" for="wsPhoto">📷 학습지 사진 올리기<small>카메라로 찍거나 앨범에서 골라요</small></label><input id="wsPhoto" type="file" accept="image/*" hidden><div class="btnrow" style="margin-top:8px"><button data-act="wspaste">📋 클립보드에서 붙여넣기</button></div><p class="hint" style="margin:6px 0 0">패드에서 캡처·복사한 뒤 이 화면에서 Ctrl+V(맥은 ⌘+V)를 눌러도 바로 올라가요.</p>') +
       '<p class="hint" style="margin:6px 0 0">빨간펜 받기를 누르면 압축한 사진이 비공개 동기화 공간으로만 가요. 공개되지 않아요.</p></div>';
     h += wsMsgHTML('photo') + wsReqHTML(d, ph) + wsCorrHTML(e);
     return h + '</section>';
@@ -5181,6 +5181,7 @@ main{overflow-wrap:break-word}
       case 'dyrwshow': var rwi = document.getElementById('dyRw'); if (rwi) DIARY_UI.rw = rwi.value; DIARY_UI.rwShow = !DIARY_UI.rwShow; render(); break;
       case 'dyrev': diaryReview(id, t.dataset.k); break;
       case 'dyrevdone': DIARY_UI.showDone = !DIARY_UI.showDone; render(); break;
+      case 'dypaste': pastePhoto('diary'); break;
       case 'dyphotodel': phPut(DIARY_UI.date, '').then(function () { dyMsg('사진을 뺐어요.', 'ok'); render(); }, function () { dyMsg('사진을 빼지 못했어요. 다시 눌러 주세요.', 'err'); render(); }); break;
       // 학습지
       case 'wscopy': wsCopyStart(); break;
@@ -5191,6 +5192,7 @@ main{overflow-wrap:break-word}
       case 'wsmon': WS_UI.month = Math.min(0, WS_UI.month + Number(v)); render(); break;
       case 'wsgo': wsSetDate(v); try { window.scrollTo(0, 0); } catch (err) {} break;
       case 'wstag': WS_UI.q = v || ''; WS_UI.more = false; WS_UI.open = {}; render(); break;
+      case 'wspaste': pastePhoto('worksheet'); break;
       case 'wsphotodel': wspPut(WS_UI.date, '').then(function () { wsMsg('사진을 뺐어요.', 'ok', 'photo'); }, function () { wsMsg('사진을 빼지 못했어요. 다시 눌러 주세요.', 'err', 'photo'); }); break;
       case 'talkfbopen': TALK_UI.open[id] = !TALK_UI.open[id]; render(); break;
       case 'talkfbdel': talkFbDel(id); break;
@@ -5325,9 +5327,43 @@ main{overflow-wrap:break-word}
     if (t.id === 'wsPhoto' && t.files && t.files[0]) { wsPhoto(t.files[0]); try { t.value = ''; } catch (err) {} }
   });
 
+
+  // 클립보드 사진 붙여넣기 (학습지·일기): 복사한 캡처를 파일 없이 바로 올림
+  function clipboardImage(cd) {
+    var i, f = null;
+    for (i = 0; cd && cd.items && i < cd.items.length; i++) {
+      if (cd.items[i].kind === 'file' && /^image\//.test(cd.items[i].type)) { f = cd.items[i].getAsFile(); break; }
+    }
+    if (!f && cd && cd.files && cd.files.length && /^image\//.test(cd.files[0].type)) f = cd.files[0];
+    return f;
+  }
+  async function pastePhoto(kind) {
+    var msg = kind === 'diary'
+      ? function (m, t) { dyMsg(m, t, 'write'); }
+      : function (m, t) { wsMsg(m, t, 'photo'); };
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.read) throw new Error('no-read');
+      var items = await navigator.clipboard.read(), blob = null, i, j;
+      for (i = 0; i < items.length && !blob; i++) {
+        for (j = 0; j < items[i].types.length; j++) {
+          if (/^image\//.test(items[i].types[j])) { blob = await items[i].getType(items[i].types[j]); break; }
+        }
+      }
+      if (!blob) { msg('클립보드에 사진이 없어요. 패드에서 캡처·복사한 뒤 Ctrl+V(맥은 ⌘+V)를 눌러 주세요.', 'err'); return; }
+      var file = (typeof File !== 'undefined') ? new File([blob], 'paste-' + Date.now() + '.png', { type: blob.type || 'image/png' }) : blob;
+      if (kind === 'diary') diaryPhoto(file); else wsPhoto(file);
+    } catch (err) {
+      msg('붙여넣기 버튼으로는 읽지 못했어요. 이 화면에서 Ctrl+V(맥은 ⌘+V)를 눌러 주세요. 그래도 안 되면 사진 파일로 올려 주세요.', 'err');
+    }
+  }
+
   // 표 붙여넣기 칸에 붙여 넣을 때
   document.addEventListener('paste', function (e) {
     var t = e.target;
+    if ((S.tab === 'diary' || S.tab === 'worksheet') && e.clipboardData) {
+      var pf = clipboardImage(e.clipboardData);
+      if (pf) { e.preventDefault(); if (S.tab === 'diary') diaryPhoto(pf); else wsPhoto(pf); return; }
+    }
     var onTable = S.tab === 'add' && S.addType === 'word' && S.wordMode === 'table';
     // 미리보기 칸을 고치는 중이면 보통 붙여넣기
     if (!onTable || !e.clipboardData || (t && t.dataset && t.dataset.tr != null)) return;
