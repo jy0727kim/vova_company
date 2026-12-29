@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1115">
+<title>제니투두</title>
+<style>
+:root{
+  --bg:#0F1115;--card:#1A1D24;--line:#2A2E38;--text:#F2F4F8;--sub:#9AA3B2;
+  --work:#4C8DFF;--fit:#34C759;--self:#A78BFA;--fam:#FF9F43;
+  --coral:#FF5A5A;--shield:#5AC8FA;--carry:#FFD60A;
+  --t-today:#FF5A5A;--t-cal:#4C8DFF;--t-stat:#34C759;--t-set:#A78BFA;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:15px;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+input,select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:15px;min-width:0}
+input:focus{outline:2px solid var(--work);outline-offset:-1px}
+.wrap{max-width:820px;margin:0 auto;padding:0 10px 110px}
+/* header */
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.hdr{max-width:820px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 12px 6px}
+.hdr .date{flex:1;min-width:0}
+.hdr .date b{display:block;font-size:17px}
+.hdr .date span{font-size:13px;color:var(--sub)}
+.ring{position:relative;width:46px;height:46px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+.pill{flex:none;display:flex;align-items:center;gap:3px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 9px;font-size:13px;white-space:nowrap}
+.pill.shield-on{border-color:var(--shield);color:var(--shield)}
+.pill.shield-off{color:var(--sub)}
+.tabs{max-width:820px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:4px 10px 8px}
+.tab{padding:9px 0;border-radius:10px;font-size:14px;font-weight:600;color:var(--sub);border:1px solid var(--line);background:var(--card)}
+.tab.on{color:#0F1115}
+.tab[data-tab=today]{border-color:var(--t-today)} .tab[data-tab=today].on{background:var(--t-today)}
+.tab[data-tab=cal]{border-color:var(--t-cal)} .tab[data-tab=cal].on{background:var(--t-cal)}
+.tab[data-tab=stat]{border-color:var(--t-stat)} .tab[data-tab=stat].on{background:var(--t-stat)}
+.tab[data-tab=set]{border-color:var(--t-set)} .tab[data-tab=set].on{background:var(--t-set)}
+/* day nav */
+.daynav{display:flex;align-items:center;gap:8px;margin:12px 2px 10px}
+.daynav .lbl{flex:1;text-align:center;font-size:15px;font-weight:600}
+.nbtn{min-width:40px;min-height:40px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:15px;padding:0 10px}
+.past{background:#2a2410;border:1px solid var(--carry);color:var(--carry);border-radius:10px;padding:9px 12px;font-size:14px;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.past span{flex:1}
+.past button{border:1px solid var(--carry);border-radius:8px;padding:6px 10px;font-size:13px}
+/* grid */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 8px;min-width:0}
+.chead{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.chead .nm{font-weight:700;font-size:15px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chead .cnt{font-size:13px;color:var(--sub);flex:none}
+.addbtn{flex:none;font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:32px}
+.empty{font-size:13px;color:var(--sub);padding:6px 2px}
+.group{display:flex;flex-direction:column;gap:4px}
+.group+.group{margin-top:4px}
+.item{display:flex;align-items:flex-start;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 4px 6px 6px;position:relative;touch-action:auto}
+.item.done .title{text-decoration:line-through;opacity:.5}
+.item.done{opacity:.75}
+.item.dragging{z-index:5;border-color:var(--work);box-shadow:0 6px 18px rgba(0,0,0,.55);background:#20242d}
+.chk{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--sub);display:flex;align-items:center;justify-content:center;font-size:15px;color:transparent;margin-top:1px}
+.item.done .chk{background:var(--coral);border-color:var(--coral);color:#fff}
+.body{flex:1;min-width:0}
+.title{font-size:14px;line-height:1.35;word-break:break-word;padding-top:5px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:3px;font-size:13px;color:var(--sub)}
+.meta button{font-size:13px;color:var(--sub);padding:2px 0;min-height:24px}
+.badge{font-size:13px;border-radius:6px;padding:1px 5px;background:rgba(255,214,10,.14);color:var(--carry);border:1px solid rgba(255,214,10,.5)}
+.badge.stale{background:rgba(255,214,10,.28)}
+.tag{font-size:13px;color:var(--sub)}
+.prog{font-size:13px;color:var(--text)}
+.handle{flex:none;width:30px;min-height:36px;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--sub);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.subs{margin-top:4px;display:flex;flex-direction:column;gap:2px}
+.sub{display:flex;align-items:center;gap:6px;font-size:13px}
+.schk{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--sub);font-size:13px;color:transparent;display:flex;align-items:center;justify-content:center}
+.sub.done .schk{background:var(--coral);border-color:var(--coral);color:#fff}
+.sub.done .st{text-decoration:line-through;opacity:.5}
+.sub .st{flex:1;min-width:0;word-break:break-word}
+.sub .x{flex:none;color:var(--sub);width:26px;height:26px;font-size:15px}
+.subadd{display:flex;gap:4px;margin-top:4px}
+.subadd input{flex:1;padding:6px 8px;font-size:14px}
+.sbtn{flex:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;min-height:32px}
+.sbtn.pri{background:var(--work);border-color:var(--work);color:#fff;font-weight:600}
+.sbtn.danger{border-color:var(--coral);color:var(--coral)}
+.addf{border:1px dashed var(--line);border-radius:10px;padding:6px;margin-bottom:6px;display:flex;flex-direction:column;gap:6px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;font-size:13px;padding:7px 2px;color:var(--sub)}
+.seg button.on{background:var(--line);color:var(--text);font-weight:600}
+.days{display:flex;flex-wrap:wrap;gap:3px}
+.days button{min-width:28px;height:30px;border-radius:7px;border:1px solid var(--line);font-size:13px;color:var(--sub)}
+.days button.on{background:var(--work);border-color:var(--work);color:#fff}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+/* quick add */
+.quick{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(15,17,21,.97);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+.quick .in{max-width:820px;margin:0 auto}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.chip{flex:none;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:5px 10px;color:var(--sub);display:flex;align-items:center;gap:5px}
+.chip.on{color:var(--text);border-color:currentColor}
+.qrow{display:flex;gap:6px}
+.qrow input{flex:1}
+/* calendar */
+.calhead{display:flex;align-items:center;gap:8px;margin:12px 0}
+.calhead b{flex:1;text-align:center;font-size:17px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .wd{text-align:center;font-size:13px;color:var(--sub);padding:4px 0}
+.cell{aspect-ratio:1/1;background:var(--card);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;font-size:14px;min-height:40px}
+.cell.blank{background:none;border:0}
+.cell .n{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.cell.full .n{background:var(--coral);color:#fff;font-weight:700}
+.cell.half .n{background:rgba(255,90,90,.33);color:#fff}
+.cell .pt{width:6px;height:6px;border-radius:50%;background:var(--coral)}
+.cell.shield{border-color:var(--shield)}
+.cell.shield .sh{position:absolute;top:2px;right:4px;font-size:13px;color:var(--shield);line-height:1}
+.cell.today{outline:2px solid var(--text);outline-offset:-2px}
+.cell.sel{box-shadow:inset 0 0 0 2px var(--carry)}
+.cell.future{opacity:.5}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;font-size:13px;color:var(--sub);align-items:center}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:middle;margin-right:4px}
+/* stats & settings */
+.sec{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0}
+.sec h3{margin:0 0 10px;font-size:16px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+.kpi .v{font-size:24px;font-weight:700}
+.kpi .l{font-size:13px;color:var(--sub)}
+.bars{display:flex;align-items:flex-end;gap:6px;height:120px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.bar .b{width:100%;background:var(--fit);border-radius:6px 6px 2px 2px;min-height:2px}
+.bar .b.none{background:var(--line)}
+.bar .l{font-size:13px;color:var(--sub)}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl td,.tbl th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}
+.tbl th{font-size:13px;color:var(--sub);font-weight:500}
+.tbl td.r,.tbl th.r{text-align:right;white-space:nowrap}
+.heat{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:1fr;gap:3px}
+.hc{aspect-ratio:1/1;border-radius:3px;background:var(--line)}
+.hc.zero{background:#33272a}.hc.dot{background:rgba(255,90,90,.3)}.hc.half{background:rgba(255,90,90,.6)}.hc.full{background:var(--coral)}.hc.fut{background:transparent}
+.hc.shield{outline:2px solid var(--shield);outline-offset:-2px}
+.cbar{height:10px;background:var(--bg);border-radius:6px;overflow:hidden;margin-top:4px}
+.cbar i{display:block;height:100%}
+.crow{margin-bottom:10px;font-size:14px}
+.crow .t{display:flex;justify-content:space-between}
+.note{font-size:13px;color:var(--sub);line-height:1.5}
+.srow{display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.srow input[type=text]{flex:1;min-width:120px}
+.srow input[type=color]{width:40px;height:36px;padding:2px}
+.hrow{padding:10px 0;border-bottom:1px solid var(--line)}
+.hrow .t{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:14px}
+.hrow .t span{flex:1;min-width:0;word-break:break-word}
+.status{font-size:13px;margin-top:8px;color:var(--sub);word-break:break-word}
+.status.err{color:var(--coral)}.status.ok{color:var(--fit)}
+.hidden{display:none}
+@media (max-width:420px){
+  .wrap{padding:0 6px 110px}
+  .grid{gap:6px}
+  .card{padding:8px 5px}
+  .item{gap:4px;padding:5px 2px 5px 4px}
+  .chk{width:28px;height:28px}
+  .handle{width:26px}
+  .hdr{gap:6px;padding:8px 8px 4px}
+  .pill{padding:4px 7px}
+}
+@media (prefers-reduced-motion:no-preference){.tab,.chk,.cell .n{transition:background-color .15s}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="hdr" id="hdr"></div>
+  <nav class="tabs" id="tabs">
+    <button class="tab" data-act="tab" data-tab="today">오늘</button>
+    <button class="tab" data-act="tab" data-tab="cal">달력</button>
+    <button class="tab" data-act="tab" data-tab="stat">통계</button>
+    <button class="tab" data-act="tab" data-tab="set">설정</button>
+  </nav>
+</div>
+<main class="wrap" id="main"></main>
+<div class="quick hidden" id="quick"></div>
+<input type="file" id="importFile" accept="application/json,.json" class="hidden">
+
+<script>
+/*CORE_START*/
+var JT = (function () {
+  'use strict';
+  var TZ = 'Europe/Berlin';
+  var DAY = 86400000;
+  var ALL_DAYS = [1, 2, 3, 4, 5, 6, 0];
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function clone(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
+
+  /* ---------- 날짜 (YYYY-MM-DD 문자열 + UTC 파싱) ---------- */
+  function parseYMD(s) { var p = String(s).split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
+  function fmtUTC(ms) { var d = new Date(ms); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+  function addDays(s, n) { return fmtUTC(parseYMD(s) + n * DAY); }
+  function diffDays(a, b) { return Math.round((parseYMD(b) - parseYMD(a)) / DAY); } /* b - a */
+  function dow(s) { return new Date(parseYMD(s)).getUTCDay(); }
+  function weekStart(s) { return addDays(s, -((dow(s) + 6) % 7)); } /* 월요일 */
+  function monthStart(s) { return s.slice(0, 8) + '01'; }
+  function daysInMonth(y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate(); } /* m: 1~12 */
+  function addMonths(ym, n) { var p = ym.split('-'); var t = (+p[0]) * 12 + (+p[1] - 1) + n; return Math.floor(t / 12) + '-' + pad(t % 12 + 1); }
+  function berlinDate(ms) {
+    var parts = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(ms));
+    var o = {};
+    parts.forEach(function (p) { o[p.type] = p.value; });
+    return o.year + '-' + o.month + '-' + o.day;
+  }
+
+  /* ---------- 데이터 정규화 / 시드 ---------- */
+  function normalize(d) {
+    d = (d && typeof d === 'object') ? d : {};
+    if (!Array.isArray(d.categories)) d.categories = [];
+    if (!Array.isArray(d.habits)) d.habits = [];
+    if (!Array.isArray(d.todos)) d.todos = [];
+    if (!d.checks || typeof d.checks !== 'object' || Array.isArray(d.checks)) d.checks = {};
+    d.todos.forEach(function (t) { if (!Array.isArray(t.sub)) t.sub = []; });
+    d.version = 1;
+    d.seeded = !!d.seeded;
+    d.createdAt = +d.createdAt || 0;
+    return d;
+  }
+
+  function seedInto(d, now) {
+    var cats = [
+      ['c-work', '업무', '#4C8DFF'], ['c-fit', '운동', '#34C759'],
+      ['c-self', '자기계발', '#A78BFA'], ['c-fam', '가족', '#FF9F43']
+    ];
+    var habits = [
+      ['h-squat', 'c-fit', '스쿼트 100개'], ['h-arm', 'c-fit', '팔운동 50개'], ['h-vitamin', 'c-fit', '영양제 먹기'],
+      ['h-diary', 'c-self', '영어일기'], ['h-jenny', 'c-self', '제니영어 학습지'], ['h-phone', 'c-self', '전화영어']
+    ];
+    var at = d.createdAt || now;
+    cats.forEach(function (c, i) {
+      if (!d.categories.some(function (x) { return x.id === c[0]; }))
+        d.categories.push({ id: c[0], name: c[1], color: c[2], order: i, updatedAt: at, deleted: false });
+    });
+    habits.forEach(function (h, i) {
+      if (!d.habits.some(function (x) { return x.id === h[0]; }))
+        d.habits.push({ id: h[0], catId: h[1], title: h[2], days: ALL_DAYS.slice(), order: i, createdAt: at, updatedAt: at, deleted: false });
+    });
+    d.seeded = true;
+    return d;
+  }
+
+  /* 로드/병합 후 항상 호출: 필드 보정 + 최초 1회 시드 */
+  function ensureData(raw, now) {
+    var d = normalize(raw);
+    if (!d.createdAt) d.createdAt = now;
+    if (!d.seeded) seedInto(d, now);
+    return d;
+  }
+
+  /* ---------- 예정/달성률 ---------- */
+  function activeCats(data) {
+    var s = {};
+    data.categories.forEach(function (c) { if (!c.deleted) s[c.id] = true; });
+    return s;
+  }
+  function habitStart(h) { return berlinDate(h.createdAt || 0); }
+  function dataStart(data) { return berlinDate(data.createdAt || 0); }
+  function isScheduled(h, date, cats) {
+    if (!h || h.deleted) return false;
+    if (cats && !cats[h.catId]) return false;
+    if ((h.days || []).indexOf(dow(date)) < 0) return false;
+    return date >= habitStart(h);
+  }
+  function checkKey(hid, date) { return hid + '|' + date; }
+  function isChecked(data, hid, date) { var c = data.checks[checkKey(hid, date)]; return !!(c && c.done); }
+  function setCheck(data, hid, date, done, now) { data.checks[checkKey(hid, date)] = { done: !!done, updatedAt: now }; }
+
+  function dayItems(data, date, catId) {
+    var cats = activeCats(data);
+    var habits = data.habits.filter(function (h) { return isScheduled(h, date, cats) && (!catId || h.catId === catId); });
+    var todos = data.todos.filter(function (t) { return !t.deleted && cats[t.catId] && t.date === date && (!catId || t.catId === catId); });
+    return { habits: habits, todos: todos };
+  }
+  function dayStats(data, date, catId) {
+    var it = dayItems(data, date, catId);
+    var done = 0;
+    it.habits.forEach(function (h) { if (isChecked(data, h.id, date)) done++; });
+    it.todos.forEach(function (t) { if (t.done) done++; });
+    var total = it.habits.length + it.todos.length;
+    return { done: done, total: total, rate: total ? done / total : null };
+  }
+  function dayRate(data, date) { return dayStats(data, date).rate; }
+  function stampLevel(rate) {
+    if (rate == null) return 'none';
+    if (rate >= 1) return 'full';
+    if (rate >= 0.5) return 'half';
+    if (rate > 0) return 'dot';
+    return 'zero';
+  }
+  function rangeStats(data, from, to, catId) {
+    var s = dataStart(data); if (from < s) from = s;
+    var done = 0, total = 0;
+    for (var d = from; d <= to; d = addDays(d, 1)) { var r = dayStats(data, d, catId); done += r.done; total += r.total; }
+    return { done: done, total: total, rate: total ? done / total : null };
+  }
+
+  /* ---------- 연속일수 + 보호권 ----------
+     어제부터 거꾸로. 100%면 +1, 분모 0이면 건너뜀, 100% 미만이면
+     그 주(월~일) 보호권이 남아 있으면 자동 적용(유지, +1 없음), 이미 썼으면 끊김.
+     오늘이 100%면 오늘 포함. 데이터 시작일 이전으로는 가지 않음.
+     끊긴 뒤에도 과거 달력 표시를 위해 같은 규칙으로 보호권 적용일은 계속 계산. */
+  function computeStreak(data, today, rateFn) {
+    rateFn = rateFn || function (d) { return dayRate(data, d); };
+    var start = dataStart(data);
+    var streak = 0, alive = true, shields = {}, used = {};
+    if (today >= start) { var tr = rateFn(today); if (tr != null && tr >= 1) streak++; }
+    for (var d = addDays(today, -1), g = 0; d >= start && g < 20000; d = addDays(d, -1), g++) {
+      var r = rateFn(d);
+      if (r == null) continue;
+      if (r >= 1) { if (alive) streak++; continue; }
+      var w = weekStart(d);
+      if (!used[w]) { used[w] = true; shields[d] = true; }
+      else alive = false;
+    }
+    return { streak: streak, shields: shields, shieldUsedThisWeek: !!used[weekStart(today)] };
+  }
+
+  /* 반복 항목별 현재 연속 / 최고 기록 (예정된 날만 셈, 오늘 미완료는 끊김 아님) */
+  function habitStreaks(data, h, today) {
+    var start = habitStart(h), ds = dataStart(data);
+    if (start < ds) start = ds;
+    var run = 0, best = 0;
+    for (var d = start, g = 0; d <= today && g < 20000; d = addDays(d, 1), g++) {
+      if ((h.days || []).indexOf(dow(d)) < 0) continue;
+      if (isChecked(data, h.id, d)) { run++; if (run > best) best = run; }
+      else if (d !== today) run = 0;
+    }
+    return { current: run, best: best };
+  }
+
+  /* ---------- 자동 이월 ---------- */
+  function carryOver(data, today, now) {
+    var n = 0;
+    data.todos.forEach(function (t) {
+      if (!t.deleted && !t.done && t.date < today) {
+        if (!t.carryFrom) t.carryFrom = t.date;
+        t.date = today; t.updatedAt = now; n++;
+      }
+    });
+    return n;
+  }
+  function carryDays(t, today) {
+    if (!t.carryFrom) return 0;
+    var ref = t.done ? t.date : today;
+    return Math.max(0, diffDays(t.carryFrom, ref));
+  }
+  function carryBadge(t, today) {
+    var n = carryDays(t, today);
+    if (n < 1) return null;
+    return { days: n, text: n + '일째 이월', stale: n >= 7 };
+  }
+
+  /* ---------- 하위항목 ---------- */
+  function liveSubs(t) { return (t.sub || []).filter(function (s) { return !s.deleted; }); }
+  function subProgress(t) {
+    var l = liveSubs(t);
+    return { done: l.filter(function (s) { return s.done; }).length, total: l.length };
+  }
+  /* 하위가 있으면 부모 완료 = 하위 전부 완료. now가 null이면 updatedAt을 건드리지 않음 */
+  function syncParent(t, now) {
+    var p = subProgress(t);
+    if (!p.total) return;
+    var all = p.done === p.total;
+    if (all !== !!t.done) {
+      t.done = all; t.doneDate = all ? t.date : null;
+      if (now != null) t.updatedAt = now;
+    }
+  }
+  function setTodoDone(t, done, now) {
+    done = !!done;
+    t.done = done; t.doneDate = done ? t.date : null; t.updatedAt = now;
+    (t.sub || []).forEach(function (s) { if (!s.deleted && s.done !== done) { s.done = done; s.updatedAt = now; } });
+  }
+  function addSub(t, id, title, now) {
+    t.sub = t.sub || [];
+    t.sub.push({ id: id, title: title, done: false, updatedAt: now, deleted: false });
+    t.updatedAt = now;
+    syncParent(t, now);
+  }
+  function findSub(t, sid) { return (t.sub || []).filter(function (s) { return s.id === sid; })[0]; }
+  function toggleSub(t, sid, now) {
+    var s = findSub(t, sid); if (!s) return;
+    s.done = !s.done; s.updatedAt = now;
+    syncParent(t, now);
+  }
+  function deleteSub(t, sid, now) {
+    var s = findSub(t, sid); if (!s) return;
+    s.deleted = true; s.updatedAt = now; t.updatedAt = now;
+    syncParent(t, now);
+  }
+
+  /* ---------- 정렬/순서 ---------- */
+  function sortRows(rows) {
+    return rows.slice().sort(function (a, b) {
+      if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+      return ((a.order || 0) - (b.order || 0)) || ((a.createdAt || 0) - (b.createdAt || 0));
+    });
+  }
+  /* objs: 새 순서대로 정렬된 객체들. 같은 그룹 안의 순서를 0..n-1 로 다시 매김 */
+  function applyOrder(objs, now) {
+    var changed = 0;
+    objs.forEach(function (o, i) { if (o.order !== i) { o.order = i; o.updatedAt = now; changed++; } });
+    return changed;
+  }
+
+  /* ---------- 병합 ---------- */
+  function ts(x) { return (x && +x.updatedAt) || 0; }
+  function mergeById(a, b, fn) {
+    var map = {}, ids = [];
+    (a || []).forEach(function (x) { if (x && x.id != null && !map[x.id]) { map[x.id] = x; ids.push(x.id); } });
+    (b || []).forEach(function (y) {
+      if (!y || y.id == null) return;
+      var x = map[y.id];
+      if (!x) { map[y.id] = y; ids.push(y.id); }
+      else map[y.id] = fn ? fn(x, y) : (ts(y) > ts(x) ? y : x);
+    });
+    return ids.map(function (id) { return clone(map[id]); });
+  }
+  function mergeTodo(x, y) {
+    var r = clone(ts(y) > ts(x) ? y : x);
+    r.sub = mergeById(x.sub || [], y.sub || []);
+    syncParent(r, null);
+    return r;
+  }
+  function mergeChecks(a, b) {
+    var out = {}, k;
+    a = a || {}; b = b || {};
+    for (k in a) if (Object.prototype.hasOwnProperty.call(a, k)) out[k] = clone(a[k]);
+    for (k in b) if (Object.prototype.hasOwnProperty.call(b, k)) { if (!out[k] || ts(b[k]) > ts(out[k])) out[k] = clone(b[k]); }
+    return out;
+  }
+  function mergeData(local, remote) {
+    var a = normalize(clone(local) || {}), b = normalize(clone(remote) || {});
+    var ca = a.createdAt, cb = b.createdAt;
+    return {
+      version: 1,
+      seeded: !!(a.seeded || b.seeded),
+      createdAt: (ca && cb) ? Math.min(ca, cb) : (ca || cb || 0),
+      categories: mergeById(a.categories, b.categories),
+      habits: mergeById(a.habits, b.habits),
+      checks: mergeChecks(a.checks, b.checks),
+      todos: mergeById(a.todos, b.todos, mergeTodo)
+    };
+  }
+
+  return {
+    TZ: TZ, ALL_DAYS: ALL_DAYS, pad: pad, clone: clone,
+    parseYMD: parseYMD, fmtUTC: fmtUTC, addDays: addDays, diffDays: diffDays, dow: dow,
+    weekStart: weekStart, monthStart: monthStart, daysInMonth: daysInMonth, addMonths: addMonths, berlinDate: berlinDate,
+    normalize: normalize, seedInto: seedInto, ensureData: ensureData,
+    activeCats: activeCats, habitStart: habitStart, dataStart: dataStart, isScheduled: isScheduled,
+    checkKey: checkKey, isChecked: isChecked, setCheck: setCheck,
+    dayItems: dayItems, dayStats: dayStats, dayRate: dayRate, stampLevel: stampLevel, rangeStats: rangeStats,
+    computeStreak: computeStreak, habitStreaks: habitStreaks,
+    carryOver: carryOver, carryDays: carryDays, carryBadge: carryBadge,
+    liveSubs: liveSubs, subProgress: subProgress, syncParent: syncParent, setTodoDone: setTodoDone,
+    addSub: addSub, toggleSub: toggleSub, deleteSub: deleteSub,
+    sortRows: sortRows, applyOrder: applyOrder,
+    mergeById: mergeById, mergeTodo: mergeTodo, mergeChecks: mergeChecks, mergeData: mergeData
+  };
+})();
+/*CORE_END*/
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var KEY = 'jt_data', TOKEN = 'jt_token', GISTID = 'jt_gistid';
+  var FILE = 'jenny-todo-data.json', API = 'https://api.github.com';
+  var WD = ['일', '월', '화', '수', '목', '금', '토'];
+  var PALETTE = ['#4C8DFF', '#34C759', '#A78BFA', '#FF9F43', '#FF5A5A', '#5AC8FA', '#FFD60A', '#F472B6'];
+
+  /* ---------- 상태 ---------- */
+  var data, today, viewDate, tab = 'today', calMonth;
+  var addOpen = {};   /* catId -> {kind, days, text} */
+  var subOpen = {};   /* todoId -> text */
+  var quickCat = null, quickText = '';
+  var sync = { busy: false, again: false, timer: null, msg: '', cls: '' };
+  var dragging = null;
+
+  function now() { return Date.now(); }
+  function todayStr() { return JT.berlinDate(now()); }
+  function uid(p) { return (p || 'x') + now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function $(id) { return document.getElementById(id); }
+  function pct(r) { return r == null ? '–' : Math.round(r * 100) + '%'; }
+  function dateLabel(s) { var p = s.split('-'); return (+p[1]) + '월 ' + (+p[2]) + '일 (' + WD[JT.dow(s)] + ')'; }
+
+  /* ---------- 저장 ---------- */
+  function load() {
+    var raw = null, txt = localStorage.getItem(KEY);
+    if (txt) {
+      try { raw = JSON.parse(txt); }
+      catch (e) { localStorage.setItem(KEY + '_broken_' + now(), txt); raw = null; }
+    }
+    data = JT.ensureData(raw, now());
+  }
+  function persist() { localStorage.setItem(KEY, JSON.stringify(data)); }
+  function save() { persist(); scheduleSync(); }
+  function commit() { save(); render(); }
+
+  function catById(id) { return data.categories.filter(function (c) { return c.id === id; })[0]; }
+  function habitById(id) { return data.habits.filter(function (h) { return h.id === id; })[0]; }
+  function todoById(id) { return data.todos.filter(function (t) { return t.id === id; })[0]; }
+  function sortedCats() {
+    return data.categories.filter(function (c) { return !c.deleted; })
+      .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+  }
+
+  /* ---------- 날짜 전환 ---------- */
+  function refreshDay() {
+    var t = todayStr();
+    var changed = t !== today;
+    if (changed) { if (viewDate === today || !viewDate) viewDate = t; today = t; }
+    if (JT.carryOver(data, today, now())) save();
+    return changed;
+  }
+
+  /* ---------- 렌더 ---------- */
+  function render() {
+    renderHeader();
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === tab); });
+    var m = $('main');
+    if (tab === 'today') m.innerHTML = renderToday();
+    else if (tab === 'cal') m.innerHTML = renderCal();
+    else if (tab === 'stat') m.innerHTML = renderStats();
+    else m.innerHTML = renderSettings();
+    renderQuick();
+    restoreFocus();
+  }
+
+  var focusReq = null;
+  function restoreFocus() {
+    if (!focusReq) return;
+    var el = document.querySelector(focusReq);
+    focusReq = null;
+    if (el) { el.focus(); try { var l = el.value.length; el.setSelectionRange(l, l); } catch (e) {} }
+  }
+
+  function renderHeader() {
+    var st = JT.dayStats(data, viewDate);
+    var sk = JT.computeStreak(data, today);
+    var r = 19, c = 2 * Math.PI * r, f = st.rate == null ? 0 : st.rate;
+    $('hdr').innerHTML =
+      '<div class="date"><b>' + dateLabel(viewDate) + '</b><span>' +
+      (viewDate === today ? '오늘 · 베를린 기준' : '과거 기록 수정 중') + ' · ' + st.done + '/' + st.total + '</span></div>' +
+      '<div class="ring" title="달성률"><svg width="46" height="46" viewBox="0 0 46 46">' +
+      '<circle cx="23" cy="23" r="' + r + '" fill="none" stroke="#2A2E38" stroke-width="5"/>' +
+      '<circle cx="23" cy="23" r="' + r + '" fill="none" stroke="#FF5A5A" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + c.toFixed(2) + '" stroke-dashoffset="' + (c * (1 - f)).toFixed(2) + '"/>' +
+      '</svg><div class="pct">' + (st.rate == null ? '–' : Math.round(f * 100)) + '</div></div>' +
+      '<div class="pill" title="연속 달성일">🔥 ' + sk.streak + '일</div>' +
+      '<div class="pill ' + (sk.shieldUsedThisWeek ? 'shield-off' : 'shield-on') + '" title="이번 주 보호권">🛡 ' + (sk.shieldUsedThisWeek ? '0/1' : '1/1') + '</div>';
+  }
+
+  /* --- 오늘 탭 --- */
+  function renderToday() {
+    var h = '';
+    if (viewDate !== today) {
+      h += '<div class="past"><span>' + dateLabel(viewDate) + ' 기록을 수정하고 있어요.</span><button data-act="gotoday">오늘로 돌아가기</button></div>';
+    }
+    h += '<div class="daynav"><button class="nbtn" data-act="prevday" aria-label="이전 날">◀</button>' +
+      '<div class="lbl">' + dateLabel(viewDate) + '</div>' +
+      '<button class="nbtn" data-act="nextday" aria-label="다음 날">▶</button></div>';
+    var cats = sortedCats();
+    if (!cats.length) return h + '<div class="sec note">분류가 없어요. 설정 탭에서 분류를 추가해 주세요.</div>';
+    h += '<div class="grid">' + cats.map(cardHtml).join('') + '</div>';
+    return h;
+  }
+
+  function rowsFor(catId) {
+    var it = JT.dayItems(data, viewDate, catId);
+    var rows = it.habits.map(function (x) { return { kind: 'h', id: x.id, obj: x, order: x.order, createdAt: x.createdAt, done: JT.isChecked(data, x.id, viewDate) }; })
+      .concat(it.todos.map(function (x) { return { kind: 't', id: x.id, obj: x, order: x.order, createdAt: x.createdAt, done: !!x.done }; }));
+    return JT.sortRows(rows);
+  }
+
+  function cardHtml(c) {
+    var rows = rowsFor(c.id);
+    var done = rows.filter(function (r) { return r.done; }), undone = rows.filter(function (r) { return !r.done; });
+    var h = '<section class="card" data-cat="' + esc(c.id) + '">' +
+      '<div class="chead"><span class="dot" style="background:' + esc(c.color) + '"></span><span class="nm">' + esc(c.name) + '</span>' +
+      '<span class="cnt">' + done.length + '/' + rows.length + '</span>' +
+      '<button class="addbtn" data-act="addopen" data-cat="' + esc(c.id) + '">+ 추가</button></div>';
+    var f = addOpen[c.id];
+    if (f) {
+      h += '<div class="addf" data-cat="' + esc(c.id) + '">' +
+        '<input type="text" class="addin" data-cat="' + esc(c.id) + '" placeholder="' + (f.kind === 'habit' ? '반복할 일' : '할 일') + '을 입력해 주세요" value="' + esc(f.text) + '">' +
+        '<div class="seg"><button data-act="kind" data-v="todo" data-cat="' + esc(c.id) + '" class="' + (f.kind === 'todo' ? 'on' : '') + '">오늘 할 일</button>' +
+        '<button data-act="kind" data-v="habit" data-cat="' + esc(c.id) + '" class="' + (f.kind === 'habit' ? 'on' : '') + '">반복</button></div>';
+      if (f.kind === 'habit') h += '<div class="days">' + daysPicker(f.days, 'addday', ' data-cat="' + esc(c.id) + '"') + '</div>';
+      h += '<div class="row"><button class="sbtn pri" data-act="addsave" data-cat="' + esc(c.id) + '">추가</button>' +
+        '<button class="sbtn" data-act="addcancel" data-cat="' + esc(c.id) + '">취소</button></div></div>';
+    }
+    if (!rows.length) h += '<div class="empty">아직 항목이 없어요.</div>';
+    if (undone.length) h += '<div class="group" data-group="u">' + undone.map(itemHtml).join('') + '</div>';
+    if (done.length) h += '<div class="group" data-group="d">' + done.map(itemHtml).join('') + '</div>';
+    return h + '</section>';
+  }
+
+  function daysPicker(days, act, extra) {
+    return [1, 2, 3, 4, 5, 6, 0].map(function (d) {
+      return '<button data-act="' + act + '" data-d="' + d + '"' + (extra || '') + ' class="' + (days.indexOf(d) >= 0 ? 'on' : '') + '">' + WD[d] + '</button>';
+    }).join('');
+  }
+
+  function itemHtml(r) {
+    var o = r.obj, meta = '';
+    if (r.kind === 'h') {
+      var dd = o.days || [];
+      meta += '<span class="tag">↻ ' + (dd.length === 7 ? '매일' : [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return dd.indexOf(d) >= 0; }).map(function (d) { return WD[d]; }).join('')) + '</span>';
+    } else {
+      var b = JT.carryBadge(o, today);
+      if (b) meta += '<span class="badge' + (b.stale ? ' stale' : '') + '">' + b.text + (b.stale ? ' · 정리할까요?' : '') + '</span>';
+      var p = JT.subProgress(o);
+      if (p.total) meta += '<span class="prog">' + p.done + '/' + p.total + '</span>';
+      meta += '<button data-act="subopen">+ 세부</button>';
+    }
+    meta += '<button data-act="edit">편집</button><button data-act="del">삭제</button>';
+    var subs = '';
+    if (r.kind === 't') {
+      var ls = JT.liveSubs(o);
+      if (ls.length || subOpen[o.id] != null) {
+        subs = '<div class="subs">' + ls.map(function (s) {
+          return '<div class="sub' + (s.done ? ' done' : '') + '" data-sid="' + esc(s.id) + '">' +
+            '<button class="schk" data-act="subtoggle" aria-label="세부 완료">✓</button><span class="st">' + esc(s.title) + '</span>' +
+            '<button class="x" data-act="subdel" aria-label="세부 삭제">×</button></div>';
+        }).join('');
+        if (subOpen[o.id] != null) {
+          subs += '<div class="subadd"><input type="text" class="subin" data-tid="' + esc(o.id) + '" placeholder="세부 항목" value="' + esc(subOpen[o.id]) + '">' +
+            '<button class="sbtn pri" data-act="subadd">추가</button><button class="sbtn" data-act="subclose">닫기</button></div>';
+        }
+        subs += '</div>';
+      }
+    }
+    return '<div class="item' + (r.done ? ' done' : '') + '" data-kind="' + r.kind + '" data-id="' + esc(o.id) + '">' +
+      '<button class="chk" data-act="toggle" aria-label="완료 체크">✓</button>' +
+      '<div class="body"><div class="title">' + esc(o.title) + '</div><div class="meta">' + meta + '</div>' + subs + '</div>' +
+      '<span class="handle" data-drag="1" aria-label="순서 바꾸기">≡</span></div>';
+  }
+
+  function renderQuick() {
+    var q = $('quick');
+    if (tab !== 'today') { q.classList.add('hidden'); return; }
+    var cats = sortedCats();
+    if (!cats.length) { q.classList.add('hidden'); return; }
+    if (!quickCat || !cats.some(function (c) { return c.id === quickCat; })) quickCat = cats[0].id;
+    q.classList.remove('hidden');
+    q.innerHTML = '<div class="in"><div class="chips">' + cats.map(function (c) {
+      return '<button class="chip' + (c.id === quickCat ? ' on' : '') + '" data-act="qcat" data-cat="' + esc(c.id) + '" style="' + (c.id === quickCat ? 'color:' + esc(c.color) : '') + '"><span class="dot" style="background:' + esc(c.color) + '"></span>' + esc(c.name) + '</button>';
+    }).join('') + '</div><div class="qrow"><input type="text" id="qin" placeholder="빠른 추가: 할 일을 입력해 주세요" value="' + esc(quickText) + '">' +
+      '<button class="sbtn pri" data-act="qadd">추가</button></div></div>';
+  }
+
+  /* --- 달력 탭 --- */
+  function renderCal() {
+    var ym = calMonth, y = +ym.slice(0, 4), m = +ym.slice(5, 7);
+    var first = ym + '-01', n = JT.daysInMonth(y, m), lead = (JT.dow(first) + 6) % 7;
+    var sk = JT.computeStreak(data, today), start = JT.dataStart(data);
+    var h = '<div class="calhead"><button class="nbtn" data-act="calprev" aria-label="이전 달">◀</button><b>' + y + '년 ' + m + '월</b>' +
+      '<button class="nbtn" data-act="calnext" aria-label="다음 달">▶</button></div><div class="cal">';
+    h += [1, 2, 3, 4, 5, 6, 0].map(function (d) { return '<div class="wd">' + WD[d] + '</div>'; }).join('');
+    for (var i = 0; i < lead; i++) h += '<div class="cell blank"></div>';
+    for (var d = 1; d <= n; d++) {
+      var ds = ym + '-' + JT.pad(d), cls = 'cell', inner = '<span class="n">' + d + '</span>';
+      if (ds > today) cls += ' future';
+      else if (ds >= start) {
+        var lv = JT.stampLevel(JT.dayRate(data, ds));
+        if (lv === 'full' || lv === 'half') cls += ' ' + lv;
+        if (lv === 'dot') inner += '<span class="pt"></span>';
+        if (sk.shields[ds]) { cls += ' shield'; inner += '<span class="sh">🛡</span>'; }
+      }
+      if (ds === today) cls += ' today';
+      if (ds === viewDate) cls += ' sel';
+      h += '<button class="' + cls + '" data-act="calday" data-d="' + ds + '" aria-label="' + dateLabel(ds) + '">' + inner + '</button>';
+    }
+    h += '</div><div class="legend"><span><i style="background:#FF5A5A"></i>100%</span><span><i style="background:rgba(255,90,90,.33)"></i>50% 이상</span>' +
+      '<span><i style="background:#FF5A5A;width:6px;height:6px"></i>조금 달성</span><span style="color:#5AC8FA">🛡 보호권 적용</span></div>' +
+      '<p class="note">날짜를 누르면 그날 기록을 수정할 수 있어요.</p>';
+    return h;
+  }
+
+  /* --- 통계 탭 --- */
+  function renderStats() {
+    var all = JT.rangeStats(data, JT.dataStart(data), today);
+    if (!all.total) return '<div class="sec note">아직 통계를 낼 기록이 없어요. 오늘 탭에서 항목을 체크해 보세요.</div>';
+    var wk = JT.rangeStats(data, JT.weekStart(today), today), mo = JT.rangeStats(data, JT.monthStart(today), today);
+    var sk = JT.computeStreak(data, today);
+    var h = '<div class="sec"><h3>달성률</h3><div class="kpis">' +
+      '<div class="kpi"><div class="v">' + pct(wk.rate) + '</div><div class="l">이번 주 (' + wk.done + '/' + wk.total + ')</div></div>' +
+      '<div class="kpi"><div class="v">' + pct(mo.rate) + '</div><div class="l">이번 달 (' + mo.done + '/' + mo.total + ')</div></div>' +
+      '<div class="kpi"><div class="v">🔥 ' + sk.streak + '</div><div class="l">연속 달성일</div></div>' +
+      '<div class="kpi"><div class="v">' + (sk.shieldUsedThisWeek ? '사용함' : '남음') + '</div><div class="l">이번 주 보호권</div></div></div></div>';
+    h += '<div class="sec"><h3>최근 7일</h3><div class="bars">';
+    for (var i = 6; i >= 0; i--) {
+      var d = JT.addDays(today, -i), r = JT.dayRate(data, d);
+      h += '<div class="bar" title="' + d + ' ' + pct(r) + '"><span class="l">' + pct(r) + '</span><div class="b' + (r == null ? ' none' : '') + '" style="height:' + (r == null ? 2 : Math.max(2, Math.round(r * 80))) + 'px"></div><span class="l">' + WD[JT.dow(d)] + '</span></div>';
+    }
+    h += '</div></div>';
+    var cats = JT.activeCats(data);
+    var hs = data.habits.filter(function (x) { return !x.deleted && cats[x.catId]; });
+    if (hs.length) {
+      h += '<div class="sec"><h3>반복 항목 기록</h3><table class="tbl"><tr><th>항목</th><th class="r">현재</th><th class="r">최고</th></tr>' +
+        hs.map(function (x) { var s = JT.habitStreaks(data, x, today); return '<tr><td>' + esc(x.title) + '</td><td class="r">' + s.current + '회</td><td class="r">' + s.best + '회</td></tr>'; }).join('') +
+        '</table><p class="note">예정된 날을 연속으로 완료한 횟수예요.</p></div>';
+    }
+    h += '<div class="sec"><h3>최근 12주</h3><div class="heat">';
+    var hs0 = JT.addDays(JT.weekStart(today), -77), start = JT.dataStart(data);
+    for (var k = 0; k < 84; k++) {
+      var dd = JT.addDays(hs0, k), cl = 'hc';
+      if (dd > today) cl += ' fut';
+      else if (dd >= start) { var lv = JT.stampLevel(JT.dayRate(data, dd)); if (lv !== 'none') cl += ' ' + lv; if (sk.shields[dd]) cl += ' shield'; }
+      h += '<div class="' + cl + '" title="' + dd + '"></div>';
+    }
+    h += '</div><p class="note">진할수록 달성률이 높아요. 파란 테두리는 보호권 적용일이에요.</p></div>';
+    h += '<div class="sec"><h3>분류별 달성률 (이번 달)</h3>' + sortedCats().map(function (c) {
+      var s = JT.rangeStats(data, JT.monthStart(today), today, c.id);
+      return '<div class="crow"><div class="t"><span>' + esc(c.name) + '</span><span>' + pct(s.rate) + ' (' + s.done + '/' + s.total + ')</span></div>' +
+        '<div class="cbar"><i style="width:' + Math.round((s.rate || 0) * 100) + '%;background:' + esc(c.color) + '"></i></div></div>';
+    }).join('') + '</div>';
+    return h;
+  }
+
+  /* --- 설정 탭 --- */
+  function renderSettings() {
+    var cats = sortedCats();
+    var h = '<div class="sec"><h3>분류</h3>' + cats.map(function (c, i) {
+      return '<div class="srow" data-cid="' + esc(c.id) + '"><input type="color" class="catcolor" value="' + esc(c.color) + '" aria-label="색">' +
+        '<input type="text" class="catname" value="' + esc(c.name) + '" aria-label="이름">' +
+        '<button class="sbtn" data-act="catup"' + (i === 0 ? ' disabled' : '') + ' aria-label="위로">▲</button>' +
+        '<button class="sbtn" data-act="catdown"' + (i === cats.length - 1 ? ' disabled' : '') + ' aria-label="아래로">▼</button>' +
+        '<button class="sbtn danger" data-act="catdel">삭제</button></div>';
+    }).join('') +
+      '<div class="srow"><input type="color" id="newcolor" value="' + PALETTE[cats.length % PALETTE.length] + '" aria-label="새 분류 색"><input type="text" id="newcat" placeholder="새 분류 이름">' +
+      '<button class="sbtn pri" data-act="catadd">분류 추가</button></div>' +
+      '<p class="note">분류를 삭제하면 그 분류의 항목은 숨겨지고, 기록은 그대로 보관돼요.</p></div>';
+
+    var ac = JT.activeCats(data);
+    var hs = data.habits.filter(function (x) { return !x.deleted && ac[x.catId]; })
+      .sort(function (a, b) { var ca = catById(a.catId), cb = catById(b.catId); return ((ca.order || 0) - (cb.order || 0)) || ((a.order || 0) - (b.order || 0)); });
+    h += '<div class="sec"><h3>반복 항목</h3>' + (hs.length ? hs.map(function (x) {
+      var c = catById(x.catId);
+      return '<div class="hrow" data-hid="' + esc(x.id) + '"><div class="t"><span class="dot" style="background:' + esc(c.color) + '"></span><span>' + esc(x.title) + ' <small class="tag">· ' + esc(c.name) + '</small></span>' +
+        '<button class="sbtn" data-act="hedit">이름</button><button class="sbtn danger" data-act="hdel">삭제</button></div>' +
+        '<div class="days">' + daysPicker(x.days || [], 'hday') + '</div></div>';
+    }).join('') : '<p class="note">반복 항목이 없어요. 오늘 탭의 + 추가에서 "반복"을 골라 만들어 주세요.</p>') + '</div>';
+
+    var tok = localStorage.getItem(TOKEN) || '';
+    h += '<div class="sec"><h3>동기화 (비공개 Gist)</h3>' +
+      '<p class="note">GitHub 토큰(gist 권한)을 넣으면 여러 기기에서 같은 기록을 볼 수 있어요. 제니영어에서 쓰는 Gist 토큰을 그대로 써도 돼요. 토큰은 이 기기에만 저장되고, 백업 파일에는 들어가지 않아요.</p>' +
+      '<div class="row" style="margin-top:8px"><input type="password" id="tokin" style="flex:1" placeholder="ghp_... 또는 github_pat_..." value="' + esc(tok) + '" autocomplete="off">' +
+      '<button class="sbtn pri" data-act="connect">연결</button><button class="sbtn" data-act="syncnow"' + (tok ? '' : ' disabled') + '>지금 동기화</button>' +
+      (tok ? '<button class="sbtn danger" data-act="disconnect">연결 해제</button>' : '') + '</div>' +
+      '<div class="status ' + sync.cls + '" id="syncst">' + esc(sync.msg || (tok ? '연결됨 · 변경하면 자동으로 동기화돼요.' : '연결 안 됨')) + '</div></div>';
+
+    h += '<div class="sec"><h3>백업</h3><p class="note">내보내기는 JSON 파일로 저장돼요. 가져오기는 지금 데이터와 항목별로 합쳐져요(덮어쓰지 않아요).</p>' +
+      '<div class="row" style="margin-top:8px"><button class="sbtn" data-act="export">백업 내보내기</button><button class="sbtn" data-act="import">백업 가져오기</button></div></div>';
+    return h;
+  }
+
+  /* ---------- 액션 ---------- */
+  function itemCtx(el) {
+    var it = el.closest('.item');
+    return it ? { kind: it.getAttribute('data-kind'), id: it.getAttribute('data-id') } : null;
+  }
+
+  function addFromForm(catId) {
+    var f = addOpen[catId]; if (!f) return;
+    var title = (f.text || '').trim();
+    if (!title) { focusReq = '.addin[data-cat="' + catId + '"]'; render(); return; }
+    var t = now(), rows = rowsFor(catId), maxOrder = rows.reduce(function (m, r) { return Math.max(m, r.order || 0); }, -1);
+    if (f.kind === 'habit') {
+      if (!f.days.length) { alert('요일을 하나 이상 골라 주세요.'); return; }
+      data.habits.push({ id: uid('h'), catId: catId, title: title, days: f.days.slice(), order: maxOrder + 1, createdAt: t, updatedAt: t, deleted: false });
+    } else {
+      data.todos.push(newTodo(catId, title, maxOrder + 1));
+    }
+    f.text = '';
+    focusReq = '.addin[data-cat="' + catId + '"]';
+    commit();
+  }
+  function newTodo(catId, title, order) {
+    var t = now();
+    return { id: uid('t'), catId: catId, title: title, date: viewDate, carryFrom: null, done: false, doneDate: null, sub: [], order: order, createdAt: t, updatedAt: t, deleted: false };
+  }
+
+  function toggleItem(ctx) {
+    var t = now();
+    if (ctx.kind === 'h') JT.setCheck(data, ctx.id, viewDate, !JT.isChecked(data, ctx.id, viewDate), t);
+    else { var td = todoById(ctx.id); if (td) JT.setTodoDone(td, !td.done, t); }
+    commit();
+  }
+
+  function editItem(ctx) {
+    var o = ctx.kind === 'h' ? habitById(ctx.id) : todoById(ctx.id);
+    if (!o) return;
+    var v = prompt('새 이름을 입력해 주세요.', o.title);
+    if (v == null || !v.trim()) return;
+    o.title = v.trim(); o.updatedAt = now(); commit();
+  }
+  function delItem(ctx) {
+    var o = ctx.kind === 'h' ? habitById(ctx.id) : todoById(ctx.id);
+    if (!o) return;
+    var msg = ctx.kind === 'h' ? '"' + o.title + '" 반복 항목을 삭제할까요?\n모든 날짜에서 사라지고, 지난 체크 기록은 보관돼요.' : '"' + o.title + '"을(를) 삭제할까요?';
+    if (!confirm(msg)) return;
+    o.deleted = true; o.updatedAt = now(); commit();
+  }
+
+  function moveCat(id, dir) {
+    var cats = sortedCats(), i = cats.findIndex(function (c) { return c.id === id; }), j = i + dir;
+    if (i < 0 || j < 0 || j >= cats.length) return;
+    var tmp = cats[i]; cats[i] = cats[j]; cats[j] = tmp;
+    JT.applyOrder(cats, now()); commit();
+  }
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el || el.disabled) return;
+    var act = el.getAttribute('data-act'), cat = el.getAttribute('data-cat'), ctx, td, t = now();
+    switch (act) {
+      case 'tab': tab = el.getAttribute('data-tab'); if (tab === 'cal') calMonth = viewDate.slice(0, 7); render(); window.scrollTo(0, 0); break;
+      case 'gotoday': viewDate = today; render(); break;
+      case 'prevday': viewDate = JT.addDays(viewDate, -1); render(); break;
+      case 'nextday': viewDate = JT.addDays(viewDate, 1); render(); break;
+      case 'addopen':
+        if (addOpen[cat]) delete addOpen[cat];
+        else { addOpen[cat] = { kind: 'todo', days: JT.ALL_DAYS.slice(), text: '' }; focusReq = '.addin[data-cat="' + cat + '"]'; }
+        render(); break;
+      case 'kind': addOpen[cat].kind = el.getAttribute('data-v'); focusReq = '.addin[data-cat="' + cat + '"]'; render(); break;
+      case 'addday': {
+        var d = +el.getAttribute('data-d'), ds = addOpen[cat].days, k = ds.indexOf(d);
+        if (k >= 0) ds.splice(k, 1); else ds.push(d);
+        render(); break;
+      }
+      case 'addsave': addFromForm(cat); break;
+      case 'addcancel': delete addOpen[cat]; render(); break;
+      case 'toggle': toggleItem(itemCtx(el)); break;
+      case 'edit': editItem(itemCtx(el)); break;
+      case 'del': delItem(itemCtx(el)); break;
+      case 'subopen': ctx = itemCtx(el); subOpen[ctx.id] = subOpen[ctx.id] || ''; focusReq = '.subin[data-tid="' + ctx.id + '"]'; render(); break;
+      case 'subclose': ctx = itemCtx(el); delete subOpen[ctx.id]; render(); break;
+      case 'subadd': {
+        ctx = itemCtx(el); td = todoById(ctx.id);
+        var v = (subOpen[ctx.id] || '').trim();
+        if (td && v) { JT.addSub(td, uid('s'), v, t); subOpen[ctx.id] = ''; focusReq = '.subin[data-tid="' + ctx.id + '"]'; commit(); }
+        break;
+      }
+      case 'subtoggle': ctx = itemCtx(el); td = todoById(ctx.id); if (td) { JT.toggleSub(td, el.closest('.sub').getAttribute('data-sid'), t); commit(); } break;
+      case 'subdel': ctx = itemCtx(el); td = todoById(ctx.id); if (td) { JT.deleteSub(td, el.closest('.sub').getAttribute('data-sid'), t); commit(); } break;
+      case 'qcat': quickCat = cat; render(); break;
+      case 'qadd': quickAdd(); break;
+      case 'calprev': calMonth = JT.addMonths(calMonth, -1); render(); break;
+      case 'calnext': calMonth = JT.addMonths(calMonth, 1); render(); break;
+      case 'calday': viewDate = el.getAttribute('data-d'); tab = 'today'; render(); window.scrollTo(0, 0); break;
+      case 'catup': moveCat(el.closest('.srow').getAttribute('data-cid'), -1); break;
+      case 'catdown': moveCat(el.closest('.srow').getAttribute('data-cid'), 1); break;
+      case 'catdel': {
+        var c = catById(el.closest('.srow').getAttribute('data-cid'));
+        if (c && confirm('"' + c.name + '" 분류를 삭제할까요?\n이 분류의 항목은 숨겨지고 기록은 보관돼요.')) { c.deleted = true; c.updatedAt = t; commit(); }
+        break;
+      }
+      case 'catadd': {
+        var nm = $('newcat').value.trim();
+        if (!nm) { $('newcat').focus(); break; }
+        data.categories.push({ id: uid('c'), name: nm, color: $('newcolor').value, order: sortedCats().length, updatedAt: t, deleted: false });
+        commit(); break;
+      }
+      case 'hday': {
+        var h = habitById(el.closest('.hrow').getAttribute('data-hid')), dd = +el.getAttribute('data-d');
+        if (!h) break;
+        var i2 = h.days.indexOf(dd);
+        if (i2 >= 0) { if (h.days.length === 1) { alert('요일은 하나 이상 남겨 주세요.'); break; } h.days.splice(i2, 1); } else h.days.push(dd);
+        h.updatedAt = t; commit(); break;
+      }
+      case 'hedit': editItem({ kind: 'h', id: el.closest('.hrow').getAttribute('data-hid') }); break;
+      case 'hdel': delItem({ kind: 'h', id: el.closest('.hrow').getAttribute('data-hid') }); break;
+      case 'connect': {
+        var tok = $('tokin').value.trim();
+        if (!tok) { setSync('토큰을 입력해 주세요.', 'err'); break; }
+        if (tok !== localStorage.getItem(TOKEN)) localStorage.removeItem(GISTID);
+        localStorage.setItem(TOKEN, tok);
+        render(); syncNow(); break;
+      }
+      case 'syncnow': syncNow(); break;
+      case 'disconnect':
+        if (confirm('이 기기에서 동기화 연결을 해제할까요? (기록과 Gist는 그대로 남아요)')) { localStorage.removeItem(TOKEN); localStorage.removeItem(GISTID); setSync('연결을 해제했어요.', ''); render(); }
+        break;
+      case 'export': exportBackup(); break;
+      case 'import': $('importFile').click(); break;
+    }
+  });
+
+  function quickAdd() {
+    var v = quickText.trim();
+    if (!v || !quickCat) { var qi = $('qin'); if (qi) qi.focus(); return; }
+    var rows = rowsFor(quickCat), mx = rows.reduce(function (m, r) { return Math.max(m, r.order || 0); }, -1);
+    data.todos.push(newTodo(quickCat, v, mx + 1));
+    quickText = ''; focusReq = '#qin'; commit();
+  }
+
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if (el.classList.contains('addin')) { var f = addOpen[el.getAttribute('data-cat')]; if (f) f.text = el.value; }
+    else if (el.classList.contains('subin')) subOpen[el.getAttribute('data-tid')] = el.value;
+    else if (el.id === 'qin') quickText = el.value;
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+    var el = e.target;
+    if (el.classList.contains('addin')) { e.preventDefault(); addFromForm(el.getAttribute('data-cat')); }
+    else if (el.classList.contains('subin')) { e.preventDefault(); var b = el.parentNode.querySelector('[data-act="subadd"]'); if (b) b.click(); }
+    else if (el.id === 'qin') { e.preventDefault(); quickAdd(); }
+    else if (el.id === 'newcat') { e.preventDefault(); document.querySelector('[data-act="catadd"]').click(); }
+  });
+  document.addEventListener('change', function (e) {
+    var el = e.target, row = el.closest && el.closest('.srow[data-cid]');
+    if (row) {
+      var c = catById(row.getAttribute('data-cid')); if (!c) return;
+      if (el.classList.contains('catname')) { var v = el.value.trim(); if (!v) { el.value = c.name; return; } c.name = v; }
+      else if (el.classList.contains('catcolor')) c.color = el.value;
+      else return;
+      c.updatedAt = now(); commit();
+    } else if (el.id === 'importFile') importBackup(el);
+  });
+
+  /* ---------- 드래그 순서 변경 (pointer events: 마우스+터치) ---------- */
+  document.addEventListener('pointerdown', function (e) {
+    var hd = e.target.closest('[data-drag]');
+    if (!hd || dragging) return;
+    var row = hd.closest('.item'), group = row && row.parentElement;
+    if (!group || !group.classList.contains('group')) return;
+    e.preventDefault();
+    try { hd.setPointerCapture(e.pointerId); } catch (er) {}
+    dragging = { row: row, group: group, handle: hd, pid: e.pointerId, startY: e.clientY, moved: false };
+    row.classList.add('dragging');
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!dragging || e.pointerId !== dragging.pid) return;
+    e.preventDefault();
+    var dg = dragging, row = dg.row, y = e.clientY;
+    var prev = row.previousElementSibling, next = row.nextElementSibling, before = row.offsetTop;
+    if (next) { var nr = next.getBoundingClientRect(); if (y > nr.top + nr.height / 2) { dg.group.insertBefore(next, row); dg.moved = true; } }
+    if (prev) { var pr = prev.getBoundingClientRect(); if (y < pr.top + pr.height / 2) { dg.group.insertBefore(row, prev); dg.moved = true; } }
+    dg.startY += row.offsetTop - before;
+    row.style.transform = 'translateY(' + (y - dg.startY) + 'px)';
+  }, { passive: false });
+  function endDrag(e) {
+    if (!dragging || (e && e.pointerId !== dragging.pid)) return;
+    var dg = dragging; dragging = null;
+    dg.row.classList.remove('dragging'); dg.row.style.transform = '';
+    if (!dg.moved) return;
+    var objs = Array.prototype.map.call(dg.group.querySelectorAll(':scope > .item'), function (r) {
+      var id = r.getAttribute('data-id');
+      return r.getAttribute('data-kind') === 'h' ? habitById(id) : todoById(id);
+    }).filter(Boolean);
+    if (JT.applyOrder(objs, now())) save();
+    render();
+  }
+  document.addEventListener('pointerup', endDrag);
+  document.addEventListener('pointercancel', endDrag);
+
+  /* ---------- 백업 ---------- */
+  function exportBackup() {
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'jenny-todo-backup-' + today + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+  function importBackup(input) {
+    var f = input.files && input.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var obj = JSON.parse(r.result);
+        if (!obj || typeof obj !== 'object' || !(Array.isArray(obj.categories) || Array.isArray(obj.todos) || Array.isArray(obj.habits))) throw new Error('형식');
+        delete obj.token;
+        data = JT.ensureData(JT.mergeData(data, obj), now());
+        JT.carryOver(data, today, now());
+        commit();
+        alert('백업을 합쳐서 가져왔어요.');
+      } catch (er) { alert('백업 파일을 읽지 못했어요. 제니투두 JSON 파일인지 확인해 주세요.'); }
+      input.value = '';
+    };
+    r.readAsText(f);
+  }
+
+  /* ---------- 동기화 (비공개 Gist) ---------- */
+  function setSync(msg, cls) {
+    sync.msg = msg; sync.cls = cls || '';
+    var el = $('syncst'); if (el) { el.textContent = msg; el.className = 'status ' + sync.cls; }
+  }
+  function scheduleSync() {
+    if (!localStorage.getItem(TOKEN)) return;
+    clearTimeout(sync.timer);
+    sync.timer = setTimeout(syncNow, 2500);
+  }
+  function gh(path, method, body) {
+    var tok = localStorage.getItem(TOKEN);
+    return fetch(API + path, {
+      method: method || 'GET',
+      headers: { 'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+      cache: 'no-store'
+    }).then(function (r) {
+      if (!r.ok) { var er = new Error('HTTP ' + r.status); er.status = r.status; throw er; }
+      return r.json();
+    });
+  }
+  function errMsg(e) {
+    if (e && e.status === 401) return '토큰이 올바르지 않거나 만료됐어요. 토큰을 확인해 주세요.';
+    if (e && e.status === 403) return '권한이 없거나 요청 한도를 넘었어요. 토큰에 gist 권한이 있는지 확인해 주세요.';
+    if (e && e.status === 404) return 'Gist를 찾지 못했어요. 다시 시도해 주세요.';
+    if (e && e.status === 422) return 'GitHub가 요청을 거절했어요. 잠시 후 다시 시도해 주세요.';
+    if (e && e.status) return 'GitHub 오류(' + e.status + ')로 동기화하지 못했어요.';
+    if (e && e.code === 'PARSE') return '원격 데이터를 읽을 수 없어 동기화를 멈췄어요. 원격 파일을 확인해 주세요.';
+    return '네트워크 오류로 동기화하지 못했어요. 연결을 확인해 주세요.';
+  }
+  function findGist() {
+    var id = localStorage.getItem(GISTID);
+    if (id) return Promise.resolve(id);
+    function page(n) {
+      return gh('/gists?per_page=100&page=' + n).then(function (list) {
+        for (var i = 0; i < list.length; i++) if (list[i].files && list[i].files[FILE]) return list[i].id;
+        if (list.length === 100 && n < 50) return page(n + 1);
+        return null;
+      });
+    }
+    return page(1).then(function (found) {
+      if (found) return found;
+      var files = {}; files[FILE] = { content: JSON.stringify(data) };
+      return gh('/gists', 'POST', { description: '제니투두 (Jenny Todo) 동기화 데이터', public: false, files: files }).then(function (g) { return g.id; });
+    }).then(function (gid) { localStorage.setItem(GISTID, gid); return gid; });
+  }
+  function readGist(id) {
+    return gh('/gists/' + id).then(function (g) {
+      var f = g.files && g.files[FILE];
+      if (!f) return null;
+      var p = (f.truncated && f.raw_url) ? fetch(f.raw_url, { cache: 'no-store' }).then(function (r) { if (!r.ok) { var er = new Error('raw'); er.status = r.status; throw er; } return r.text(); }) : Promise.resolve(f.content);
+      return p.then(function (txt) {
+        if (!txt) return null;
+        try { return JSON.parse(txt); } catch (er) { var x = new Error('parse'); x.code = 'PARSE'; throw x; }
+      });
+    });
+  }
+  function syncNow() {
+    if (!localStorage.getItem(TOKEN)) { setSync('토큰을 먼저 연결해 주세요.', 'err'); return; }
+    if (sync.busy) { sync.again = true; return; }
+    clearTimeout(sync.timer);
+    sync.busy = true;
+    setSync('동기화 중이에요…', '');
+    var gid;
+    findGist().then(function (id) {
+      gid = id;
+      return readGist(id).catch(function (e) {
+        if (e.status === 404) { localStorage.removeItem(GISTID); return findGist().then(function (id2) { gid = id2; return readGist(id2); }); }
+        throw e;
+      });
+    }).then(function (remote) {
+      if (remote) data = JT.ensureData(JT.mergeData(data, remote), now());
+      JT.carryOver(data, today, now());
+      persist(); render();
+      var files = {}; files[FILE] = { content: JSON.stringify(data) };
+      return gh('/gists/' + gid, 'PATCH', { files: files });
+    }).then(function () {
+      var d = new Date();
+      setSync('동기화 완료 · ' + JT.pad(d.getHours()) + ':' + JT.pad(d.getMinutes()), 'ok');
+    }).catch(function (e) {
+      setSync(errMsg(e) + ' 이 기기의 기록은 그대로 보관돼요.', 'err');
+    }).then(function () {
+      sync.busy = false;
+      if (sync.again) { sync.again = false; scheduleSync(); }
+    });
+  }
+
+  /* ---------- 시작 ---------- */
+  load();
+  today = todayStr(); viewDate = today; calMonth = today.slice(0, 7);
+  JT.carryOver(data, today, now());
+  persist();
+  render();
+  if (localStorage.getItem(TOKEN)) syncNow();
+  setInterval(function () { if (refreshDay()) render(); }, 60000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') { if (refreshDay()) render(); if (localStorage.getItem(TOKEN)) scheduleSync(); }
+  });
+})();
+</script>
+</body>
+</html>
