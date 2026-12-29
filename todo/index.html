@@ -53,24 +53,31 @@ input:focus{outline:2px solid var(--work);outline-offset:-1px}
 .chead .cnt{font-size:13px;color:var(--sub);flex:none}
 .addbtn{flex:none;font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:32px}
 .empty{font-size:13px;color:var(--sub);padding:6px 2px}
-.group{display:flex;flex-direction:column;gap:4px}
-.group+.group{margin-top:4px}
-.item{display:flex;align-items:flex-start;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 4px 6px 6px;position:relative;touch-action:auto}
+.group{display:flex;flex-direction:column;gap:3px}
+.group+.group{margin-top:3px}
+.item{display:flex;align-items:flex-start;gap:5px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:3px 0 3px 5px;position:relative;touch-action:auto;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.item input{user-select:text;-webkit-user-select:text}
+.item.lp{background:#1c2029}
 .item.done .title{text-decoration:line-through;opacity:.5}
 .item.done{opacity:.75}
 .item.dragging{z-index:5;border-color:var(--work);box-shadow:0 6px 18px rgba(0,0,0,.55);background:#20242d}
-.chk{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--sub);display:flex;align-items:center;justify-content:center;font-size:15px;color:transparent;margin-top:1px}
+.chk{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--sub);display:flex;align-items:center;justify-content:center;font-size:13px;color:transparent;margin-top:1px}
 .item.done .chk{background:var(--coral);border-color:var(--coral);color:#fff}
 .body{flex:1;min-width:0}
-.title{font-size:14px;line-height:1.35;word-break:break-word;padding-top:5px}
-.meta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:3px;font-size:13px;color:var(--sub)}
-.meta button{font-size:13px;color:var(--sub);padding:2px 0;min-height:24px}
-.badge{font-size:13px;border-radius:6px;padding:1px 5px;background:rgba(255,214,10,.14);color:var(--carry);border:1px solid rgba(255,214,10,.5)}
+.title{font-size:14px;line-height:1.35;word-break:break-word;padding-top:3px}
+.ib{display:inline-block;margin-left:5px;font-size:11px;line-height:1.3;border-radius:5px;padding:0 4px;vertical-align:1px;white-space:nowrap}
+.badge{background:rgba(255,214,10,.14);color:var(--carry);border:1px solid rgba(255,214,10,.5)}
 .badge.stale{background:rgba(255,214,10,.28)}
 .tag{font-size:13px;color:var(--sub)}
-.prog{font-size:13px;color:var(--text)}
-.handle{flex:none;width:30px;min-height:36px;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--sub);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
-.subs{margin-top:4px;display:flex;flex-direction:column;gap:2px}
+.prog{color:var(--text);border:1px solid var(--line)}
+.more{flex:none;width:24px;height:26px;display:flex;align-items:center;justify-content:center;font-size:17px;line-height:1;color:var(--sub);border-radius:6px}
+.more[aria-expanded=true]{background:var(--line);color:var(--text)}
+.imenu{position:fixed;z-index:50;min-width:112px;background:#20242d;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.55);padding:4px;display:flex;flex-direction:column}
+.imenu button{text-align:left;font-size:14px;padding:9px 12px;border-radius:7px;min-height:38px}
+.imenu button:hover,.imenu button:active{background:var(--line)}
+.imenu button.danger{color:var(--coral)}
+.handle{flex:none;width:24px;min-height:26px;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--sub);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.subs{margin-top:3px;display:flex;flex-direction:column;gap:2px}
 .sub{display:flex;align-items:center;gap:6px;font-size:13px}
 .schk{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--sub);font-size:13px;color:transparent;display:flex;align-items:center;justify-content:center}
 .sub.done .schk{background:var(--coral);border-color:var(--coral);color:#fff}
@@ -520,6 +527,7 @@ var JT = (function () {
 
   /* ---------- 렌더 ---------- */
   function render() {
+    closeMenu();
     renderHeader();
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === tab); });
     var m = $('main');
@@ -606,18 +614,14 @@ var JT = (function () {
   }
 
   function itemHtml(r) {
-    var o = r.obj, meta = '';
-    if (r.kind === 'h') {
-      var dd = o.days || [];
-      meta += '<span class="tag">↻ ' + (dd.length === 7 ? '매일' : [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return dd.indexOf(d) >= 0; }).map(function (d) { return WD[d]; }).join('')) + '</span>';
-    } else {
+    /* 한 줄 압축: 반복 요일 표시는 오늘 탭에서 숨김(설정 탭에서 편집), 편집/삭제/+세부는 ⋯ 메뉴로 */
+    var o = r.obj, badges = '';
+    if (r.kind === 't') {
       var b = JT.carryBadge(o, today);
-      if (b) meta += '<span class="badge' + (b.stale ? ' stale' : '') + '">' + b.text + (b.stale ? ' · 정리할까요?' : '') + '</span>';
+      if (b) badges += '<span class="ib badge' + (b.stale ? ' stale' : '') + '">' + b.text + (b.stale ? ' · 정리할까요?' : '') + '</span>';
       var p = JT.subProgress(o);
-      if (p.total) meta += '<span class="prog">' + p.done + '/' + p.total + '</span>';
-      meta += '<button data-act="subopen">+ 세부</button>';
+      if (p.total) badges += '<span class="ib prog">' + p.done + '/' + p.total + '</span>';
     }
-    meta += '<button data-act="edit">편집</button><button data-act="del">삭제</button>';
     var subs = '';
     if (r.kind === 't') {
       var ls = JT.liveSubs(o);
@@ -636,7 +640,8 @@ var JT = (function () {
     }
     return '<div class="item' + (r.done ? ' done' : '') + '" data-kind="' + r.kind + '" data-id="' + esc(o.id) + '">' +
       '<button class="chk" data-act="toggle" aria-label="완료 체크">✓</button>' +
-      '<div class="body"><div class="title">' + esc(o.title) + '</div><div class="meta">' + meta + '</div>' + subs + '</div>' +
+      '<div class="body"><div class="title">' + esc(o.title) + badges + '</div>' + subs + '</div>' +
+      '<button class="more" data-act="menu" aria-label="메뉴" aria-haspopup="menu" aria-expanded="false">⋯</button>' +
       '<span class="handle" data-drag="1" aria-label="순서 바꾸기">≡</span></div>';
   }
 
@@ -814,11 +819,93 @@ var JT = (function () {
     JT.applyOrder(cats, now()); commit();
   }
 
+  /* ---------- 항목 ⋯ 메뉴 (버튼 / 길게 누르기 / 우클릭) ---------- */
+  var menu = null;        /* { el, ctx, item, btn } */
+  var lp = null;          /* 길게 누르기 진행 중 { timer, x, y, pid } */
+  var lpSuppress = false; /* 길게 누르기 직후 따라오는 click 무시 */
+  var LP_MS = 500, LP_MOVE = 10;
+
+  function closeMenu() {
+    if (!menu) return;
+    var m = menu; menu = null;
+    if (m.el.parentNode) m.el.parentNode.removeChild(m.el);
+    if (m.btn) m.btn.setAttribute('aria-expanded', 'false');
+    if (m.item) m.item.classList.remove('lp');
+  }
+  function openMenu(item) {
+    var ctx = itemCtx(item);
+    if (!ctx) return;
+    if (menu && menu.ctx.id === ctx.id && menu.ctx.kind === ctx.kind) return;
+    closeMenu();
+    var m = document.createElement('div');
+    m.className = 'imenu'; m.setAttribute('role', 'menu');
+    m.innerHTML = (ctx.kind === 't' ? '<button role="menuitem" data-act="msub">+ 세부</button>' : '') +
+      '<button role="menuitem" data-act="medit">편집</button>' +
+      '<button role="menuitem" data-act="mdel" class="danger">삭제</button>';
+    document.body.appendChild(m);
+    var btn = item.querySelector('.more'), r = (btn || item).getBoundingClientRect();
+    var mw = m.offsetWidth, mh = m.offsetHeight, vw = document.documentElement.clientWidth;
+    var q = $('quick'), limit = q ? q.getBoundingClientRect().top : window.innerHeight;
+    var left = Math.max(6, Math.min(r.right - mw, vw - mw - 6));
+    var top = r.bottom + 4;
+    if (top + mh > limit - 4) top = Math.max(6, r.top - mh - 4);
+    m.style.left = left + 'px'; m.style.top = top + 'px';
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+    item.classList.add('lp');
+    menu = { el: m, ctx: ctx, item: item, btn: btn };
+  }
+
+  function lpCancel() { if (lp) { clearTimeout(lp.timer); lp = null; } }
+  document.addEventListener('pointerdown', function (e) {
+    lpSuppress = false;
+    lpCancel();
+    if (e.button > 0) return;
+    var item = e.target.closest('.item');
+    if (!item || dragging || e.target.closest('[data-drag], .more, input, .subadd')) return;
+    lp = { x: e.clientX, y: e.clientY, pid: e.pointerId, timer: setTimeout(function () {
+      lp = null; lpSuppress = true;
+      openMenu(item);
+      if (navigator.vibrate) try { navigator.vibrate(10); } catch (er) {}
+    }, LP_MS) };
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (lp && e.pointerId === lp.pid && (Math.abs(e.clientX - lp.x) > LP_MOVE || Math.abs(e.clientY - lp.y) > LP_MOVE)) lpCancel();
+  });
+  document.addEventListener('pointerup', lpCancel);
+  document.addEventListener('pointercancel', lpCancel);
+  document.addEventListener('contextmenu', function (e) {
+    var item = e.target.closest && e.target.closest('.item');
+    if (!item || e.target.closest('input')) return;
+    e.preventDefault();
+    if (lp) lpSuppress = true; /* 터치 길게 누르기로 온 contextmenu면 뒤따르는 click 무시 */
+    lpCancel();
+    openMenu(item);
+  });
+  window.addEventListener('scroll', function () { lpCancel(); closeMenu(); }, { passive: true });
+  window.addEventListener('resize', closeMenu);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menu) { var b = menu.btn; closeMenu(); if (b) b.focus(); } });
+
   document.addEventListener('click', function (e) {
+    if (lpSuppress) { lpSuppress = false; e.preventDefault(); e.stopPropagation(); return; }
+    if (menu && !e.target.closest('.imenu') && !e.target.closest('[data-act="menu"]')) closeMenu();
     var el = e.target.closest('[data-act]');
     if (!el || el.disabled) return;
     var act = el.getAttribute('data-act'), cat = el.getAttribute('data-cat'), ctx, td, t = now();
+    if (act === 'msub' || act === 'medit' || act === 'mdel') {
+      if (!menu) return;
+      ctx = menu.ctx; closeMenu();
+      if (act === 'medit') editItem(ctx);
+      else if (act === 'mdel') delItem(ctx);
+      else { subOpen[ctx.id] = subOpen[ctx.id] || ''; focusReq = '.subin[data-tid="' + ctx.id + '"]'; render(); }
+      return;
+    }
     switch (act) {
+      case 'menu': {
+        var it = el.closest('.item'), same = menu && it && menu.item === it;
+        closeMenu();
+        if (it && !same) openMenu(it);
+        break;
+      }
       case 'tab': tab = el.getAttribute('data-tab'); if (tab === 'cal') calMonth = viewDate.slice(0, 7); render(); window.scrollTo(0, 0); break;
       case 'gotoday': viewDate = today; render(); break;
       case 'prevday': viewDate = JT.addDays(viewDate, -1); render(); break;
@@ -836,9 +923,6 @@ var JT = (function () {
       case 'addsave': addFromForm(cat); break;
       case 'addcancel': delete addOpen[cat]; render(); break;
       case 'toggle': toggleItem(itemCtx(el)); break;
-      case 'edit': editItem(itemCtx(el)); break;
-      case 'del': delItem(itemCtx(el)); break;
-      case 'subopen': ctx = itemCtx(el); subOpen[ctx.id] = subOpen[ctx.id] || ''; focusReq = '.subin[data-tid="' + ctx.id + '"]'; render(); break;
       case 'subclose': ctx = itemCtx(el); delete subOpen[ctx.id]; render(); break;
       case 'subadd': {
         ctx = itemCtx(el); td = todoById(ctx.id);
