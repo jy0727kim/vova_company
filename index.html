@@ -534,7 +534,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>제니영어</h1><span class="ver">v33</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>제니영어</h1><span class="ver">v34</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -1751,12 +1751,27 @@ main{overflow-wrap:break-word}
   // talk(전화영어)는 선택 필드: 내용이 있을 때만 넣음 (version은 5 그대로. 예전 기기는 talk를 모르고 지나감)
   // diary(일기)도 같은 방식의 선택 필드 (일기가 하나라도 있을 때만)
   // worksheet(학습지 첨삭)도 같은 방식의 선택 필드 (첨삭이 하나라도 있을 때만, 사진은 절대 안 넣음)
-  function remoteDoc(items, del, days, talk, diary, worksheet) {
-    var doc = { app: 'biz-english', version: 5, updatedAt: new Date().toISOString(), items: items, deleted: del, days: days || ACT };
+  // v34: extra = Gist 문서에 있던, 이 앱이 모르는 키 (제니·미래 버전 필드). 지우지 않고 그대로 다시 올림
+  //   extra.top = 최상위 모르는 키, extra.talk/diary/worksheet = 그 안의 모르는 키 (entries 등 아는 키 말고)
+  var DOC_KEYS = ['app', 'version', 'updatedAt', 'items', 'deleted', 'days', 'talk', 'diary', 'worksheet'];
+  var SUB_KEYS = { talk: ['entries', 'att', 'levels'], diary: ['entries'], worksheet: ['entries'] };
+  function unknownKeys(o, known) {
+    var x = null;
+    if (o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).forEach(function (k) { if (known.indexOf(k) < 0) { x = x || {}; x[k] = o[k]; } });
+    return x;
+  }
+  function docExtra(d) {
+    var ex = { top: unknownKeys(d, DOC_KEYS) };
+    Object.keys(SUB_KEYS).forEach(function (s) { ex[s] = unknownKeys(d && d[s], SUB_KEYS[s]); });
+    return ex;
+  }
+  function remoteDoc(items, del, days, talk, diary, worksheet, extra) {
+    var ex = extra || {};
+    var doc = Object.assign({}, ex.top || {}, { app: 'biz-english', version: 5, updatedAt: new Date().toISOString(), items: items, deleted: del, days: days || ACT });
     var t = talk || TALK, y = diary || DIARY, w = worksheet || WS;
-    if (talkHasData(t)) doc.talk = t;
-    if (diaryHasData(y)) doc.diary = y;
-    if (wsHasData(w)) doc.worksheet = w;
+    if (talkHasData(t) || ex.talk) doc.talk = ex.talk ? Object.assign({}, ex.talk, t) : t;
+    if (diaryHasData(y) || ex.diary) doc.diary = ex.diary ? Object.assign({}, ex.diary, y) : y;
+    if (wsHasData(w) || ex.worksheet) doc.worksheet = ex.worksheet ? Object.assign({}, ex.worksheet, w) : w;
     return JSON.stringify(doc);
   }
   // 내 계정의 Gist 중에서 이 앱 파일이 든 것을 찾고, 없으면 새로 만듦 (두 번째 기기부터는 자동으로 찾아짐)
@@ -1779,7 +1794,7 @@ main{overflow-wrap:break-word}
     try { g = await gh('GET', '/gists/' + SY.gistId); }
     catch (e) { if (e.status === 404) return null; throw e; }
     var f = g && g.files && g.files[GIST_FILE];
-    if (!f) return { items: [], deleted: {} };
+    if (!f) return { items: [], deleted: {}, raw: '', extra: docExtra(null) };
     var text = f.content;
     if (f.truncated && f.raw_url) { // 1MB가 넘으면 내용이 잘려서 원본 주소로 다시 받음
       try { text = await (await fetch(f.raw_url, { cache: 'no-store' })).text(); } catch (e) { throw { sync: 'net' }; }
@@ -1787,7 +1802,47 @@ main{overflow-wrap:break-word}
     var d;
     try { d = JSON.parse(text || '{}'); } catch (e) { throw { sync: 'parse' }; }
     return { items: Array.isArray(d.items) ? d.items : [], deleted: d.deleted && typeof d.deleted === 'object' ? d.deleted : {}, days: d.days && typeof d.days === 'object' ? d.days : {}, talk: d.talk && typeof d.talk === 'object' ? d.talk : null,
-      diary: d.diary && typeof d.diary === 'object' ? d.diary : null, worksheet: d.worksheet && typeof d.worksheet === 'object' ? d.worksheet : null };
+      diary: d.diary && typeof d.diary === 'object' ? d.diary : null, worksheet: d.worksheet && typeof d.worksheet === 'object' ? d.worksheet : null,
+      raw: text || '', extra: docExtra(d) }; // raw: 올리기 직전에 다시 읽어 바뀌었는지 비교 (v34)
+  }
+  // ----- v34: 단어 항목 하나 합치기 (같은 id 또는 같은 영어의 두 기록) -----
+  //   내용(en·ko·tip·memo 등): updatedAt이 늦은 쪽 (같으면 a 쪽)
+  //   복습 진도: 마지막 복습(lastRev → lastSeen → 횟수 합)이 앞선 쪽의 일정(stab·diff·ivl·due·learn·ease·lastWrongAt…)
+  //   카운터(right·wrong·reps·lapses): 큰 값, seen: 한쪽이라도 봤으면 true, createdAt: 이른 쪽, updatedAt: 늦은 쪽
+  //   늦은 쪽에 없는 필드는 이른 쪽에서 가져옴 (제니가 넣은 모르는 필드 보존, 옛 ex·exKo는 제외)
+  var ITEM_CNT = ['right', 'wrong', 'reps', 'lapses'];
+  var ITEM_PROG = ['stab', 'diff', 'ivl', 'due', 'learn', 'ease', 'level', 'lastRev', 'lastSeen', 'lastWrongAt'];
+  var ITEM_RETIRED = ['ex', 'exKo']; // 예전 버전에서 옮겨진 필드 (되살리지 않음)
+  function itemOlder(a, b) { // a가 먼저 만든 항목이면 true
+    var ca = num(a.createdAt, 0) || Infinity, cb = num(b.createdAt, 0) || Infinity;
+    return ca !== cb ? ca < cb : String(a.id) <= String(b.id);
+  }
+  function itemProg(x) { return ITEM_CNT.reduce(function (s, k) { return s + num(x[k], 0); }, 0); }
+  function mergeItem(a, b, keepId) {
+    if (a === b) return a;
+    var cw = num(b.updatedAt, 0) > num(a.updatedAt, 0) ? b : a, co = cw === a ? b : a; // 내용 이긴 쪽 / 진 쪽
+    var la = typeof a.lastRev === 'string' ? a.lastRev : '', lb = typeof b.lastRev === 'string' ? b.lastRev : '';
+    var pw = la !== lb ? (la > lb ? a : b)
+      : num(a.lastSeen, 0) !== num(b.lastSeen, 0) ? (num(a.lastSeen, 0) > num(b.lastSeen, 0) ? a : b)
+      : itemProg(a) !== itemProg(b) ? (itemProg(a) > itemProg(b) ? a : b) : cw; // 진도 이긴 쪽
+    var out = {};
+    Object.keys(co).forEach(function (k) { if (ITEM_RETIRED.indexOf(k) < 0) out[k] = co[k]; });
+    Object.keys(cw).forEach(function (k) { out[k] = cw[k]; });
+    ITEM_PROG.forEach(function (k) { if (pw[k] !== undefined) out[k] = pw[k]; else delete out[k]; });
+    ITEM_CNT.forEach(function (k) {
+      if (a[k] === undefined && b[k] === undefined) return;
+      out[k] = Math.max(num(a[k], 0), num(b[k], 0));
+    });
+    if (a.seen !== undefined || b.seen !== undefined) out.seen = !!(a.seen || b.seen);
+    var ca = num(a.createdAt, 0), cb = num(b.createdAt, 0);
+    if (ca || cb) out.createdAt = !ca ? cb : !cb ? ca : Math.min(ca, cb);
+    if (a.updatedAt !== undefined || b.updatedAt !== undefined) out.updatedAt = Math.max(num(a.updatedAt, 0), num(b.updatedAt, 0));
+    out.id = keepId;
+    // 바뀐 게 없으면 원래 객체를 그대로 (지문이 흔들려 쓸데없이 올리지 않게)
+    var cs = canonJSON(out);
+    if (cs === canonJSON(cw)) return cw;
+    if (cs === canonJSON(co)) return co;
+    return out;
   }
   // 두 기기의 데이터를 항목별로 합치기
   function mergeData(li, ld, ri, rd) {
@@ -1799,16 +1854,20 @@ main{overflow-wrap:break-word}
     li.concat(ri).forEach(function (it) {
       if (!it || !it.id) return;
       var cur = map[it.id];
-      if (!cur || (it.updatedAt || 0) > (cur.updatedAt || 0)) map[it.id] = it; // 더 최근에 고친 쪽이 이김
+      map[it.id] = cur ? mergeItem(cur, it, cur.id) : it; // v34: 필드 단위 (내용은 최근 것, 복습 통계는 후퇴 금지)
     });
     var alive = Object.keys(map).map(function (id) { return map[id]; })
       .filter(function (it) { return !(del[it.id] && del[it.id] >= (it.updatedAt || 0)); }); // 지운 뒤에 고친 게 아니면 지움
-    // 같은 영어를 두 기기에서 따로 넣었으면 최근에 고친 하나만 남김
-    var seen = {}, out = [];
-    alive.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); }).forEach(function (it) {
-      var k = norm(it.en);
-      if (seen[k]) { del[it.id] = Date.now(); return; }
-      seen[k] = 1; out.push(it);
+    // 같은 영어(같은 종류)를 두 기기·제니가 따로 넣었으면 하나로 합침 (v34: 삭제 기록을 만들지 않음 → 어느 쪽도 사라지지 않음)
+    //   남는 id는 먼저 만든 쪽(같으면 id 글자 순) → 어느 기기에서 합쳐도 같은 결과
+    var byKey = {}, out = [];
+    alive.forEach(function (it) {
+      var k = (it.type === 'sentence' ? 'sentence' : it.type || 'word') + '|' + norm(it.en);
+      var cur = byKey[k];
+      if (!cur) { byKey[k] = it; out.push(it); return; }
+      var keep = itemOlder(cur, it) ? cur.id : it.id;
+      var mm = mergeItem(cur, it, keep);
+      out[out.indexOf(cur)] = mm; byKey[k] = mm;
     });
     out.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
     var cut = Date.now() - 90 * 864e5; // 90일 지난 삭제 기록은 정리
@@ -1832,23 +1891,30 @@ main{overflow-wrap:break-word}
       var remote = await readRemote();
       if (!remote) { // Gist를 누가 지웠으면 다시 찾거나 만듦
         SY.gistId = await findOrCreateGist(); try { localStorage.setItem(LS_GISTID, SY.gistId); } catch (e) {}
-        remote = (await readRemote()) || { items: [], deleted: {} };
+        remote = (await readRemote()) || { items: [], deleted: {}, raw: '', extra: docExtra(null) };
       }
-      var m = mergeData(S.items, deleted, remote.items, remote.deleted);
-      var mSig = sig(m.items, m.deleted);
-      var mDays = mergeDays(ACT, remote.days), dSig = canonDays(mDays); // 연속 학습일 기록도 합침
-      var mTalk = mergeTalk(TALK, remote.talk), tSig = talkSig(mTalk); // 전화영어 문장·Jenny 피드백·출석도 합침
-      var mDiary = mergeDiary(DIARY, remote.diary), ySig = diarySig(mDiary); // 일기·Jenny 첨삭·복습 체크도 합침
-      var mWs = mergeWorksheet(WS, remote.worksheet), wSig = worksheetSig(mWs); // 학습지 첨삭도 합침
-      if (mSig !== sig(S.items, deleted) || dSig !== canonDays(ACT) || tSig !== talkSig(TALK) || ySig !== diarySig(DIARY) || wSig !== worksheetSig(WS)) { // 다른 기기에서 바뀐 게 들어옴
-        S.items = m.items; deleted = m.deleted; ACT = mDays; TALK = mTalk; DIARY = mDiary; WS = mWs;
-        store(LS_ITEMS, S.items); store(LS_DELETED, deleted); store(LS_DAYS, ACT); store(LS_TALK, TALK); store(LS_DIARY, DIARY); store(LS_WS, WS);
-        refreshAfterSync();
-      }
-      if (mSig !== sig(remote.items, remote.deleted) || dSig !== canonDays(remote.days) || tSig !== talkSig(remote.talk) || ySig !== diarySig(remote.diary) || wSig !== worksheetSig(remote.worksheet)) { // 이 기기에서 바뀐 게 있으면 올림
+      // v34 경합 막기: 합친 뒤 올리기 직전에 Gist를 다시 읽어, 그 사이 제니·다른 기기가 바꿨으면 다시 합쳐서 올림 (다시 읽기는 최대 3회)
+      for (var tries = 0; ; tries++) {
+        var m = mergeData(S.items, deleted, remote.items, remote.deleted);
+        var mSig = sig(m.items, m.deleted);
+        var mDays = mergeDays(ACT, remote.days), dSig = canonDays(mDays); // 연속 학습일 기록도 합침
+        var mTalk = mergeTalk(TALK, remote.talk), tSig = talkSig(mTalk); // 전화영어 문장·Jenny 피드백·출석도 합침
+        var mDiary = mergeDiary(DIARY, remote.diary), ySig = diarySig(mDiary); // 일기·Jenny 첨삭·복습 체크도 합침
+        var mWs = mergeWorksheet(WS, remote.worksheet), wSig = worksheetSig(mWs); // 학습지 첨삭도 합침
+        if (mSig !== sig(S.items, deleted) || dSig !== canonDays(ACT) || tSig !== talkSig(TALK) || ySig !== diarySig(DIARY) || wSig !== worksheetSig(WS)) { // 다른 기기에서 바뀐 게 들어옴
+          S.items = m.items; deleted = m.deleted; ACT = mDays; TALK = mTalk; DIARY = mDiary; WS = mWs;
+          store(LS_ITEMS, S.items); store(LS_DELETED, deleted); store(LS_DAYS, ACT); store(LS_TALK, TALK); store(LS_DIARY, DIARY); store(LS_WS, WS);
+          refreshAfterSync();
+        }
+        if (!(mSig !== sig(remote.items, remote.deleted) || dSig !== canonDays(remote.days) || tSig !== talkSig(remote.talk) || ySig !== diarySig(remote.diary) || wSig !== worksheetSig(remote.worksheet))) break; // 올릴 것 없음
+        if (tries < 3) { // 이 기기에서 바뀐 게 있으면 올리기 전에 다시 확인
+          var fresh = await readRemote();
+          if (fresh && fresh.raw !== remote.raw) { remote = fresh; continue; } // 그 사이 바뀜 → 새 내용으로 다시 합침
+        }
         var files = {};
-        files[GIST_FILE] = { content: remoteDoc(m.items, m.deleted, mDays, mTalk, mDiary, mWs) };
+        files[GIST_FILE] = { content: remoteDoc(m.items, m.deleted, mDays, mTalk, mDiary, mWs, remote.extra) };
         await gh('PATCH', '/gists/' + SY.gistId, { files: files }, leaving);
+        break;
       }
       SY.last = Date.now();
       try { localStorage.setItem(LS_SYNCLAST, String(SY.last)); } catch (e) {}
@@ -2873,6 +2939,9 @@ main{overflow-wrap:break-word}
         var wq = !lq ? rq : !rq ? lq : num(rq.at, 0) > num(lq.at, 0) ? rq : lq;
         if (canonJSON(out.qz) !== canonJSON(wq)) { copy(); out.qz = wq; }
       }
+      // v34: 진 쪽에만 있는 모르는 필드(제니·미래 버전)는 지우지 않고 가져옴 (위에서 따로 정한 필드는 제외)
+      var keepT = keepUnknown(out, base === le ? re : le, ['feedback', 'feedbackAt', 'corrected', 'said', 'fbHidden', 'qz']);
+      if (keepT) { copy(); Object.assign(out, keepT); }
       map[re.id] = out;
     });
     var att = {};
@@ -2892,6 +2961,12 @@ main{overflow-wrap:break-word}
     return da !== db ? (da < db ? 1 : -1) : num(b.createdAt, 0) - num(a.createdAt, 0);
   }
   // 바뀐 게 있는지 비교용 지문 (키 순서·항목 순서와 상관없이)
+  // v34: other에만 있는 필드(skip 제외)를 모아 줌. 없으면 null
+  function keepUnknown(out, other, skip) {
+    var add = null;
+    Object.keys(other || {}).forEach(function (k) { if (!(k in out) && skip.indexOf(k) < 0) { add = add || {}; add[k] = other[k]; } });
+    return add;
+  }
   function canonJSON(v) {
     if (Array.isArray(v)) return '[' + v.map(canonJSON).join(',') + ']';
     if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + canonJSON(v[k]); }).join(',') + '}';
@@ -3497,6 +3572,9 @@ main{overflow-wrap:break-word}
         var v = typeof re[k] === 'string' ? re[k] : typeof le[k] === 'string' ? le[k] : null;
         if (v != null && out[k] !== v) { copy(); out[k] = v; }
       });
+      // v34: 진 쪽에만 있는 모르는 필드는 가져옴 (위에서 정한 필드·photo(사진 지우면 빠짐)는 제외)
+      var keepY = keepUnknown(out, base === le ? re : le, ['text', 'photo', 'correction', 'feedback', 'feedbackAt', 'wrong', 'reviewed', 'rewrite', 'rewriteAt', 'rewriteOk', 'summary', 'title']);
+      if (keepY) { copy(); Object.assign(out, keepY); }
       map[re.id] = out;
     });
     var entries = Object.keys(map).map(function (id) { return map[id]; })
