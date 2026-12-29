@@ -510,7 +510,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>제니영어</h1><span class="ver">v31</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>제니영어</h1><span class="ver">v32</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -674,23 +674,65 @@ main{overflow-wrap:break-word}
   var canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
   // 발음은 미국식만 (기기에 미국 음성이 없으면 기본 영어 음성)
   function voiceLang() { return 'en-US'; }
+  // 기기 음성 중 가장 자연스러운 영어 음성을 점수로 고름 (en-US 우선, 자연/고품질 음성 우대, 로봇 음성 감점)
+  var SPEAK_RATE = 0.95;
+  function voiceScore(x) {
+    var lang = String(x.lang || '').replace('_', '-').toLowerCase();
+    var name = String(x.name || '') + ' ' + String(x.voiceURI || '');
+    if (!/^en(-|$)/.test(lang)) return -Infinity;
+    var s = 0;
+    if (lang === 'en-us') s += 100;
+    else if (/^en-(gb|ca|au|ie|nz)$/.test(lang)) s += 20;
+    else s += 10;
+    if (/natural|neural|premium|enhanced|wavenet|studio/i.test(name)) s += 40;
+    if (/google us english/i.test(name)) s += 35;
+    else if (/\bgoogle\b/i.test(name)) s += 15;
+    if (/microsoft\s+(aria|jenny|guy|ava|andrew|emma|brian|michelle|christopher|eric|steffan|roger)\b/i.test(name)) s += 35;
+    else if (/microsoft/i.test(name)) s += 5;
+    if (/\b(samantha|alex|ava|allison|susan|zoe|nicky|evan|nathan|joelle|noelle|tom)\b/i.test(name)) s += 25;
+    if (/siri/i.test(name)) s += 20;
+    if (/espeak|compact|novelty|robot|\b(whisper|zarvox|trinoids|bells|bubbles|boing|cellos|bad news|good news|jester|organ|superstar|wobble|albert|fred|junior|ralph|kathy|deranged|hysterical|bahh)\b/i.test(name)) s -= 200;
+    if (x.localService === false) s += 3; // 온라인 음성이 대체로 더 자연스러움 (작은 가산)
+    if (x['default']) s += 1;
+    return s;
+  }
+  var voiceCache = null;
+  function bestVoice() {
+    if (voiceCache) return voiceCache;
+    var list = [];
+    try { list = speechSynthesis.getVoices() || []; } catch (e) { list = []; }
+    var best = null, bs = -Infinity;
+    for (var i = 0; i < list.length; i++) {
+      var sc = voiceScore(list[i]);
+      if (sc > bs) { bs = sc; best = list[i]; }
+    }
+    if (best && bs > -Infinity) voiceCache = best; // 목록이 비면 캐시하지 않고 다음에 다시 찾음
+    return voiceCache;
+  }
   function pickVoice(u) {
-    var L = voiceLang(), re = new RegExp('^' + L.slice(0, 2) + '[-_]' + L.slice(3) + '$', 'i');
-    u.lang = L;
-    var v = speechSynthesis.getVoices().find(function (x) { return re.test(x.lang); });
+    var v = bestVoice();
+    u.lang = v ? v.lang : voiceLang();
     if (v) u.voice = v;
   }
-  // rate: 말하는 속도 (기본 0.9, 천천히 듣기는 0.6)
+  // rate: 말하는 속도 (기본 0.95, 천천히 듣기는 0.6)
   function speak(text, rate) {
     if (!canSpeak || !text) return;
     try {
       speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(String(text).replace(/\[[^\]\n]{1,12}\]/g, ' ')); // [고객사] 같은 칸은 읽지 않음
-      u.lang = 'en-US'; u.rate = rate || 0.9; pickVoice(u);
+      u.lang = 'en-US'; u.rate = rate || SPEAK_RATE; pickVoice(u);
       speechSynthesis.speak(u);
     } catch (e) { /* 소리가 안 나도 앱은 계속 */ }
   }
-  if (canSpeak) { try { speechSynthesis.getVoices(); } catch (e) {} }
+  if (canSpeak) {
+    try { speechSynthesis.getVoices(); } catch (e) {}
+    // 음성 목록이 늦게 오면 캐시를 비워 다음 발음 때 다시 고름
+    try {
+      var onVc = function () { voiceCache = null; };
+      if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', onVc);
+      else speechSynthesis.onvoiceschanged = onVc;
+    } catch (e) {}
+  }
   var loopKey = null;
   function stopLoop() {
     loopKey = null;
@@ -712,7 +754,7 @@ main{overflow-wrap:break-word}
       count++;
       try {
         var u = new SpeechSynthesisUtterance(String(text).replace(/\[[^\]\n]{1,12}\]/g, ' '));
-        u.lang = 'en-US'; u.rate = 0.9; pickVoice(u);
+        u.lang = 'en-US'; u.rate = SPEAK_RATE; pickVoice(u);
         u.onend = function () { setTimeout(again, 350); };
         u.onerror = function () { if (loopKey === text) stopLoop(); };
         speechSynthesis.speak(u);
