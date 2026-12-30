@@ -535,7 +535,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>제니영어</h1><span class="ver">v37</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>제니영어</h1><span class="ver">v38</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -6056,6 +6056,7 @@ main{overflow-wrap:break-word}
       P.h = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 0;
       P.cv.width = Math.round(P.w * P.dpr); P.cv.height = Math.round(P.h * P.dpr);
       P.cv.style.width = P.w + 'px'; P.cv.style.height = P.h + 'px';
+      if (P.active) { P.active.r = null; P.active.rOk = false; } // v38: 크기가 바뀌면 rect 캐시 버림
       draw(P.now()); // 남은 획은 같은 좌표로 다시 그림
     }
     function alphaAt(s, now) { var age = now - s.t; return age <= HOLD ? 1 : Math.max(0, 1 - (age - HOLD) / (FADE - HOLD)); }
@@ -6080,6 +6081,19 @@ main{overflow-wrap:break-word}
       if (P.raf || !P.segs.length) return;
       var raf = window.requestAnimationFrame ? window.requestAnimationFrame.bind(window) : function (f) { return setTimeout(f, 16); };
       P.raf = raf(frame) || 1;
+    }
+    // v38: 포인터 clientX/Y(viewport 좌표) → 캔버스 좌표. html zoom(기본 90%)이면 캔버스 표시 크기가 줄어드므로
+    // 실제 표시 영역(getBoundingClientRect) 기준으로 변환. rect가 없거나 폭·높이 0이면 기존 좌표 그대로(폴백)
+    function getRect() {
+      try {
+        if (!P.cv || typeof P.cv.getBoundingClientRect !== 'function') return null;
+        var r = P.cv.getBoundingClientRect();
+        return (r && r.width > 0 && r.height > 0) ? { left: r.left || 0, top: r.top || 0, width: r.width, height: r.height } : null;
+      } catch (x) { return null; }
+    }
+    function toCanvas(c, r) {
+      if (!r || !P.w || !P.h) return { x: c.clientX, y: c.clientY };
+      return { x: (c.clientX - r.left) * (P.w / r.width), y: (c.clientY - r.top) * (P.h / r.height) };
     }
     function addSeg(x0, y0, x1, y1, w) { P.segs.push({ x0: x0, y0: y0, x1: x1, y1: y1, w: w, t: P.now() }); }
     function distSeg(px, py, s) {
@@ -6106,9 +6120,10 @@ main{overflow-wrap:break-word}
       if (!P.cv) return;
       if (e.pointerType === 'pen') {
         stop(e);
-        P.active = { id: e.pointerId, x: e.clientX, y: e.clientY, erase: isEraser(e) };
-        if (P.active.erase) eraseAt(e.clientX, e.clientY);
-        else { addSeg(e.clientX, e.clientY, e.clientX, e.clientY, width(e)); draw(P.now()); kick(); } // 톡 찍어도 점이 보이게
+        var r = getRect(), q = toCanvas(e, r); // v38: down 때 rect를 한 번 잡아 active에 보관 (move는 이것을 씀)
+        P.active = { id: e.pointerId, x: q.x, y: q.y, erase: isEraser(e), r: r, rOk: true };
+        if (P.active.erase) eraseAt(q.x, q.y);
+        else { addSeg(q.x, q.y, q.x, q.y, width(e)); draw(P.now()); kick(); } // 톡 찍어도 점이 보이게
         engage(e);
       } else if (e.pointerType === 'touch' && P.active) { stop(e); P.palm[e.pointerId] = 1; } // 펜으로 쓰는 중 손바닥은 무시
     }
@@ -6120,10 +6135,12 @@ main{overflow-wrap:break-word}
         var list = (typeof e.getCoalescedEvents === 'function' && e.getCoalescedEvents()) || [];
         if (!list.length) list = [e];
         var erase = a.erase || isEraser(e);
+        if (!a.rOk) { a.r = getRect(); a.rOk = true; } // v38: resize로 rect 캐시를 버렸으면 다시 잡음
         list.forEach(function (c) {
-          if (erase) eraseAt(c.clientX, c.clientY);
-          else addSeg(a.x, a.y, c.clientX, c.clientY, width(c));
-          a.x = c.clientX; a.y = c.clientY;
+          var q = toCanvas(c, a.r);
+          if (erase) eraseAt(q.x, q.y);
+          else addSeg(a.x, a.y, q.x, q.y, width(c));
+          a.x = q.x; a.y = q.y;
         });
         if (!erase) kick();
       } else if (e.pointerType === 'touch' && (P.active || P.palm[e.pointerId])) stop(e);
@@ -6158,7 +6175,7 @@ main{overflow-wrap:break-word}
       window.addEventListener('contextmenu', onSel, opt);
       window.addEventListener('resize', resize);
     }
-    return { P: P, on: on, HOLD: HOLD, FADE: FADE, COLOR: COLOR, draw: draw, frame: frame, resize: resize, alphaAt: alphaAt,
+    return { P: P, on: on, HOLD: HOLD, FADE: FADE, COLOR: COLOR, draw: draw, frame: frame, resize: resize, alphaAt: alphaAt, toCanvas: toCanvas, getRect: getRect,
       segs: function () { return P.segs; } };
   })();
 
