@@ -535,7 +535,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>제니영어</h1><span class="ver">v39</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>제니영어</h1><span class="ver">v40</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -6030,12 +6030,12 @@ main{overflow-wrap:break-word}
   // ===== v37 펜 글씨: 펜(pointerType 'pen')으로만 화면 위에 잠깐 쓰고, 3초 뒤 저절로 사라짐 (v39: 2.3초 또렷 → 0.7초 옅어짐) =====
   // 손가락·마우스는 그리지 않고 기존 동작 그대로. 아무것도 저장하지 않음(localStorage·동기화·백업 없음).
   var PEN = (function () {
-    var HOLD = 2300, FADE = 3000, COLOR = '#3a3f47', ERASE_R = 14; // v39: 짙은 회색, 3초에 완전히 사라짐 (굵기 규칙 그대로)
+    var HOLD = 2300, FADE = 3000, COLOR = '#3a3f47', ERASE_R = 14; // v39: 짙은 회색, 3초에 완전히 사라짐 / v40: 굵기 필압 1.0~3.0px, 필압 없으면 1.5px
     var P = { segs: [], active: null, palm: {}, raf: 0, cv: null, cx: null, dpr: 1, w: 0, h: 0, lastPenUp: 0, drawn: 0,
       now: function () { return Date.now(); } };
     function isEraser(e) { return e.button === 5 || ((e.buttons || 0) & 32) === 32; }
     function stop(e) { try { if (e.cancelable !== false && e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); } catch (x) {} }
-    function width(e) { var p = e.pressure; return (typeof p === 'number' && p > 0) ? 1.5 + 3 * Math.min(1, p) : 3; }
+    function width(e) { var p = e.pressure; return (typeof p === 'number' && p > 0) ? 1 + 2 * Math.min(1, p) : 1.5; } // v40: 필압 0 초과~1 → 1.0~3.0px, 없음·0 이하 → 1.5px
     function setup() {
       try {
         if (!document.body || typeof document.createElement !== 'function') return false;
