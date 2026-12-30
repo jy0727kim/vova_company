@@ -534,7 +534,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>제니영어</h1><span class="ver">v34</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>제니영어</h1><span class="ver">v35</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -4165,6 +4165,25 @@ main{overflow-wrap:break-word}
   function dyCopyCorr() {
     copyForJenny(DY_CORR_MSG, function () { dyMsg('첨삭 메시지를 복사했어요. 제니에게 붙여넣어 보내 주세요.', 'ok', 'req'); });
   }
+  // v35: 빨간펜 받기 클릭과 동시에 첨삭 메시지 복사 시작 (사용자 제스처 안에서 동기로 writeText 호출)
+  //   → Promise<true(복사됨)|false(실패·미지원)|null(확인 못 함)>. 절대 reject 안 함 (복사 실패가 사진 전송을 막지 않음)
+  var CORR_WAIT = 3000; // 전송이 끝난 뒤 복사 결과를 기다리는 최대 시간
+  function corrCopyStart(s) {
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) return Promise.resolve(false);
+      return Promise.resolve(navigator.clipboard.writeText(s)).then(function () { return true; }, function () { return false; });
+    } catch (e) { return Promise.resolve(false); }
+  }
+  // 전송이 끝난 뒤 복사 결과 받기 (끝까지 안 오면 null)
+  function corrCopyResult(p) {
+    var t, to = new Promise(function (r) { t = setTimeout(function () { r(null); }, CORR_WAIT); });
+    return Promise.race([p, to]).then(function (r) { clearTimeout(t); return r; });
+  }
+  // 전송 결과 문구 뒤에 붙일 복사 결과 안내 (sent: 사진 전송 성공 여부)
+  function corrCopyNote(r, sent) {
+    if (r === true) return sent ? ' 첨삭 메시지도 복사했어요. 제니에게 붙여넣어 보내 주세요.' : ' 첨삭 메시지는 복사됐어요.';
+    return (r === null ? ' 첨삭 메시지가 복사됐는지 확인하지 못했어요.' : ' 첨삭 메시지는 복사하지 못했어요.') + ' 아래 \'📋 첨삭 메시지 복사\' 버튼으로 다시 복사할 수 있어요.';
+  }
 
   // ----- 빨간펜 받기: 압축한 사진을 같은 비공개 Gist의 별도 파일로 보냄 -----
   //   파일 이름 worksheet-request-YYYY-MM-DD.json (메인 biz-english-data.json에는 사진을 절대 안 넣음)
@@ -4307,6 +4326,7 @@ main{overflow-wrap:break-word}
     if (!ph) { wsMsg('먼저 학습지 사진을 올려 주세요.', 'err', 'req'); return; }
     if (!SY.token) { wsMsg('설정 탭에서 동기화 토큰을 먼저 넣어 주세요. 그 전에는 아래 시작 문장을 복사해 제니와의 채팅으로 사진과 함께 보내 주세요.', 'err', 'req'); return; }
     if (reqLocked(WSRQ, LS_WSREQ, d, ph)) { wsMsg('이 사진은 이미 빨간펜 요청을 보냈어요. 다른 사진으로 바꾸면 다시 보낼 수 있어요.', 'info', 'req'); return; }
+    var cp = corrCopyStart(WS_CORR_MSG); // v35: 첫 await 전(클릭 동기 구간)에 복사 시작, 전송과 병행
     WSR.busy = d; WS_UI.msg = ''; wsRerender();
     try {
       var c = await wsReqCompress(WSR.enc || wsReqBrowserEnc(ph));
@@ -4315,14 +4335,16 @@ main{overflow-wrap:break-word}
       files[wsReqFileName(d)] = { content: JSON.stringify({ kind: 'worksheet-request', date: d, requestedAt: at, status: 'sent', photo: c.photo }) };
       await gh('PATCH', '/gists/' + SY.gistId, { files: files });
       wsReqSet(d, 'sent', at, phSig(ph));
+      var note = corrCopyNote(await corrCopyResult(cp), true);
       WSR.busy = '';
-      wsMsg('빨간펜 요청을 보냈어요. ' + WSREQ_ETA, 'ok', 'req');
+      wsMsg('빨간펜 요청을 보냈어요. ' + WSREQ_ETA + note, 'ok', 'req');
       wsReqPollStart();
     } catch (e) {
+      var fnote = corrCopyNote(await corrCopyResult(cp), false); // 전송 실패여도 복사 결과는 그대로 알림
       WSR.busy = '';
-      wsMsg(e && e.wsreq === 'big' ? WSREQ_BIG
+      wsMsg((e && e.wsreq === 'big' ? WSREQ_BIG
         : e && e.wsreq === 'enc' ? '사진을 줄이지 못했어요. ' + WSREQ_ALT
-        : wsReqReason(e && e.sync) + ' ' + WSREQ_ALT, 'err', 'req');
+        : wsReqReason(e && e.sync) + ' ' + WSREQ_ALT) + fnote, 'err', 'req');
     }
   }
   function wsReqHTML(d, ph) {
@@ -4437,6 +4459,7 @@ main{overflow-wrap:break-word}
     if (e && (dyCorr(e) || dyFb(e))) { dyMsg('이미 첨삭을 받은 일기예요. 다시 보내지 않아도 돼요. 아래 첨삭을 확인해 주세요.', 'info', 'req'); return; }
     if (!SY.token) { dyMsg('설정 탭에서 동기화 토큰을 먼저 넣어 주세요. ' + DYREQ_ALT, 'err', 'req'); return; }
     if (reqLocked(DYRQ, LS_DYREQ, d, ph)) { dyMsg('이 사진은 이미 빨간펜 요청을 보냈어요. 다른 사진으로 바꾸면 다시 보낼 수 있어요.', 'info', 'req'); return; }
+    var cp = corrCopyStart(DY_CORR_MSG); // v35: 첫 await 전(클릭 동기 구간)에 복사 시작, 전송과 병행
     DYR.busy = d; DIARY_UI.msg = ''; diaryRerender();
     try {
       var c = await wsReqCompress(DYR.enc || wsReqBrowserEnc(ph));
@@ -4449,14 +4472,16 @@ main{overflow-wrap:break-word}
       files[dyReqFileName(d)] = { content: JSON.stringify(body) };
       await gh('PATCH', '/gists/' + SY.gistId, { files: files });
       dyReqSet(d, 'sent', at, phSig(ph));
+      var note = corrCopyNote(await corrCopyResult(cp), true);
       DYR.busy = '';
-      dyMsg((saved ? '📷 사진만으로 일기를 저장하고 (' + (d === dayStr() ? '오늘' : d) + ' 일기 도장 ✓) ' : '') + '빨간펜 요청을 보냈어요. ' + DYREQ_ETA, 'ok', 'req');
+      dyMsg((saved ? '📷 사진만으로 일기를 저장하고 (' + (d === dayStr() ? '오늘' : d) + ' 일기 도장 ✓) ' : '') + '빨간펜 요청을 보냈어요. ' + DYREQ_ETA + note, 'ok', 'req');
       dyReqPollStart();
     } catch (err) {
+      var fnote = corrCopyNote(await corrCopyResult(cp), false); // 전송 실패여도 복사 결과는 그대로 알림
       DYR.busy = '';
-      dyMsg(err && err.wsreq === 'big' ? WSREQ_BIG
+      dyMsg((err && err.wsreq === 'big' ? WSREQ_BIG
         : err && err.wsreq === 'enc' ? '사진을 줄이지 못했어요. 사진을 다시 찍어 올리거나, ' + DYREQ_ALT.replace('급하면 ', '')
-        : wsReqReason(err && err.sync) + ' ' + DYREQ_ALT, 'err', 'req');
+        : wsReqReason(err && err.sync) + ' ' + DYREQ_ALT) + fnote, 'err', 'req');
     }
     render();
   }
