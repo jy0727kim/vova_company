@@ -535,7 +535,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>제니영어</h1><span class="ver">v40</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>제니영어</h1><span class="ver">v41</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -6027,11 +6027,14 @@ main{overflow-wrap:break-word}
     else if (t && t.id === 'q') { e.preventDefault(); S.q = t.value; lookup(); }
   });
 
-  // ===== v37 펜 글씨: 펜(pointerType 'pen')으로만 화면 위에 잠깐 쓰고, 3초 뒤 저절로 사라짐 (v39: 2.3초 또렷 → 0.7초 옅어짐) =====
+  // ===== v37 펜 글씨: 펜(pointerType 'pen')으로만 화면 위에 잠깐 쓰고, 글쓰기를 멈추면 저절로 사라짐 =====
+  // v41: 선분별 나이 대신 '마지막 글쓰기 활동' 기준. 쓰는 동안(펜이 닿아 있거나 2초 안에 다시 쓰면) 모든 글자 유지,
+  //      멈춘 뒤 1.5초 또렷 → 0.5초 옅어짐 → 2.0초에 모두 사라짐. 다시 쓰면 남은 글자가 또렷해지고 타이머 리셋
   // 손가락·마우스는 그리지 않고 기존 동작 그대로. 아무것도 저장하지 않음(localStorage·동기화·백업 없음).
   var PEN = (function () {
-    var HOLD = 2300, FADE = 3000, COLOR = '#3a3f47', ERASE_R = 14; // v39: 짙은 회색, 3초에 완전히 사라짐 / v40: 굵기 필압 1.0~3.0px, 필압 없으면 1.5px
-    var P = { segs: [], active: null, palm: {}, raf: 0, cv: null, cx: null, dpr: 1, w: 0, h: 0, lastPenUp: 0, drawn: 0,
+    // v41: IDLE_HOLD = 멈춘 뒤 또렷하게 유지하는 시간, IDLE_FADE = 멈춘 뒤 완전히 사라지는 시점 (ms)
+    var IDLE_HOLD = 1500, IDLE_FADE = 2000, COLOR = '#3a3f47', ERASE_R = 14; // v39: 짙은 회색 / v40: 굵기 필압 1.0~3.0px, 필압 없으면 1.5px
+    var P = { segs: [], active: null, palm: {}, raf: 0, cv: null, cx: null, dpr: 1, w: 0, h: 0, lastPenUp: 0, lastAct: 0, drawn: 0,
       now: function () { return Date.now(); } };
     function isEraser(e) { return e.button === 5 || ((e.buttons || 0) & 32) === 32; }
     function stop(e) { try { if (e.cancelable !== false && e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); } catch (x) {} }
@@ -6059,16 +6062,24 @@ main{overflow-wrap:break-word}
       if (P.active) { P.active.r = null; P.active.rOk = false; } // v38: 크기가 바뀌면 rect 캐시 버림
       draw(P.now()); // 남은 획은 같은 좌표로 다시 그림
     }
-    function alphaAt(s, now) { var age = now - s.t; return age <= HOLD ? 1 : Math.max(0, 1 - (age - HOLD) / (FADE - HOLD)); }
-    // 한 장면 그리기: 다 사라진 선분은 버리고 남은 선분만 투명도 반영해 그림
+    // v41: 펜 down/move(선분 추가)·up/cancel·지우개 사용 시점을 마지막 글쓰기 활동으로 기록
+    function touchAct() { P.lastAct = P.now(); }
+    // v41: 모든 선분이 같은 투명도. 펜이 닿아 있으면 1, 아니면 마지막 활동 후 경과 시간으로 결정
+    function alphaAt(now) {
+      if (P.active) return 1;
+      var idle = now - P.lastAct;
+      return idle <= IDLE_HOLD ? 1 : Math.max(0, 1 - (idle - IDLE_HOLD) / (IDLE_FADE - IDLE_HOLD));
+    }
+    // 한 장면 그리기: 멈춘 지 IDLE_FADE가 지났으면 선분을 모두 버리고(캔버스 비움), 아니면 투명도 반영해 그림
     function draw(now) {
-      P.segs = P.segs.filter(function (s) { return now - s.t < FADE; });
+      if (!P.active && now - P.lastAct >= IDLE_FADE) P.segs = [];
+      var al = alphaAt(now);
       var cx = P.cx; if (!cx) return P.segs.length;
       cx.setTransform(P.dpr, 0, 0, P.dpr, 0, 0);
       cx.clearRect(0, 0, P.w, P.h);
       cx.strokeStyle = COLOR; cx.lineCap = 'round'; cx.lineJoin = 'round';
       P.segs.forEach(function (s) {
-        cx.globalAlpha = alphaAt(s, now); cx.lineWidth = s.w;
+        cx.globalAlpha = al; cx.lineWidth = s.w;
         cx.beginPath(); cx.moveTo(s.x0, s.y0); cx.lineTo(s.x1, s.y1); cx.stroke();
         P.drawn++;
       });
@@ -6076,7 +6087,7 @@ main{overflow-wrap:break-word}
       return P.segs.length;
     }
     function frame() { P.raf = 0; if (draw(P.now())) kick(); }
-    // 남은 선분이 있을 때만 다음 장면 예약, 다 사라지면 멈춤 (draw가 캔버스를 비운 상태로 끝남)
+    // 남은 선분이 있을 때만 다음 장면 예약, 멈춘 뒤 다 사라지면 멈춤 (draw가 캔버스를 비운 상태로 끝남)
     function kick() {
       if (P.raf || !P.segs.length) return;
       var raf = window.requestAnimationFrame ? window.requestAnimationFrame.bind(window) : function (f) { return setTimeout(f, 16); };
@@ -6095,7 +6106,7 @@ main{overflow-wrap:break-word}
       if (!r || !P.w || !P.h) return { x: c.clientX, y: c.clientY };
       return { x: (c.clientX - r.left) * (P.w / r.width), y: (c.clientY - r.top) * (P.h / r.height) };
     }
-    function addSeg(x0, y0, x1, y1, w) { P.segs.push({ x0: x0, y0: y0, x1: x1, y1: y1, w: w, t: P.now() }); }
+    function addSeg(x0, y0, x1, y1, w) { touchAct(); P.segs.push({ x0: x0, y0: y0, x1: x1, y1: y1, w: w, t: P.now() }); } // t는 기록용 (v41부터 사라짐 판정엔 안 씀)
     function distSeg(px, py, s) {
       var dx = s.x1 - s.x0, dy = s.y1 - s.y0, L = dx * dx + dy * dy;
       var k = L ? Math.max(0, Math.min(1, ((px - s.x0) * dx + (py - s.y0) * dy) / L)) : 0;
@@ -6103,6 +6114,7 @@ main{overflow-wrap:break-word}
       return Math.sqrt(qx * qx + qy * qy);
     }
     function eraseAt(x, y) {
+      touchAct(); // v41: 지우는 동안 남은 글자가 사라지지 않게
       var n = P.segs.length;
       P.segs = P.segs.filter(function (s) { return distSeg(x, y, s) > ERASE_R; });
       if (P.segs.length !== n) { draw(P.now()); kick(); }
@@ -6149,7 +6161,7 @@ main{overflow-wrap:break-word}
       if (!P.cv) return;
       if (e.pointerType === 'pen') {
         stop(e);
-        if (P.active && P.active.id === e.pointerId) { P.active = null; P.lastPenUp = P.now(); release(e); }
+        if (P.active && P.active.id === e.pointerId) { P.active = null; P.lastPenUp = P.now(); touchAct(); release(e); kick(); } // v41: 뗀(up/cancel) 시점부터 2초 타이머
       } else if (e.pointerType === 'touch' && P.palm[e.pointerId]) { stop(e); delete P.palm[e.pointerId]; }
     }
     // 펜 탭·손바닥이 버튼 click으로 이어지지 않게
@@ -6175,7 +6187,7 @@ main{overflow-wrap:break-word}
       window.addEventListener('contextmenu', onSel, opt);
       window.addEventListener('resize', resize);
     }
-    return { P: P, on: on, HOLD: HOLD, FADE: FADE, COLOR: COLOR, draw: draw, frame: frame, resize: resize, alphaAt: alphaAt, toCanvas: toCanvas, getRect: getRect,
+    return { P: P, on: on, IDLE_HOLD: IDLE_HOLD, IDLE_FADE: IDLE_FADE, COLOR: COLOR, draw: draw, frame: frame, resize: resize, alphaAt: alphaAt, toCanvas: toCanvas, getRect: getRect,
       segs: function () { return P.segs; } };
   })();
 
