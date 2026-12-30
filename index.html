@@ -470,7 +470,6 @@ button.wsreqbtn.reqlock:disabled{color:#4b5563}
 .wsstep.past{color:#166534;border-color:#86efac}
 .wsstep.on{color:#fff;background:#dc2626;border-color:#dc2626;font-weight:700}
 .wsarr{color:var(--sub)}
-.wsstart{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:#fff8e6;border:2px dashed #f5b942;overflow-wrap:anywhere}
 .wsitems{list-style:none;margin:6px 0 0;padding:0}
 .wsitem{padding:8px 0;border-top:1px dashed #f1e7d0;overflow-wrap:anywhere}
 .wsitem:first-child{border-top:0}
@@ -534,7 +533,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>제니영어</h1><span class="ver">v35</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>제니영어</h1><span class="ver">v36</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -4150,12 +4149,6 @@ main{overflow-wrap:break-word}
     render();
   }
   function wsWeekday(d) { return ['일', '월', '화', '수', '목', '금', '토'][new Date(d + 'T00:00:00').getDay()]; }
-  function wsStartSentence(d) {
-    return '제니 선생님, ' + (d === dayStr() ? '오늘(' + d + ')' : d) + ' 학습지 사진 올렸어요. 첨삭해 주세요.';
-  }
-  function wsCopyStart() {
-    copyForJenny(wsStartSentence(WS_UI.date), function () { wsMsg('시작 문장을 복사했어요. 제니에게 학습지 사진과 함께 붙여넣어 보내 주세요.', 'ok', 'start'); });
-  }
   // 빨간펜 첨삭 메시지 복사 (학습지·일기): 정해진 문장을 복사해 제니에게 붙여넣어 보냄
   var WS_CORR_MSG = '학습지 빨간펜 첨삭해줘', DY_CORR_MSG = '영어 일기 빨간펜 첨삭해줘';
   function corrCopyBtnHTML(act) { return '<p style="margin:6px 0 0"><button class="small" data-act="' + act + '">📋 첨삭 메시지 복사</button></p>'; }
@@ -4324,7 +4317,7 @@ main{overflow-wrap:break-word}
     if (WSR.busy) return; // 보내는 중에는 다시 안 보냄
     var ph = WSP.map[d];
     if (!ph) { wsMsg('먼저 학습지 사진을 올려 주세요.', 'err', 'req'); return; }
-    if (!SY.token) { wsMsg('설정 탭에서 동기화 토큰을 먼저 넣어 주세요. 그 전에는 아래 시작 문장을 복사해 제니와의 채팅으로 사진과 함께 보내 주세요.', 'err', 'req'); return; }
+    if (!SY.token) { wsMsg('설정 탭에서 동기화 토큰을 먼저 넣어 주세요. ' + WSREQ_ALT, 'err', 'req'); return; }
     if (reqLocked(WSRQ, LS_WSREQ, d, ph)) { wsMsg('이 사진은 이미 빨간펜 요청을 보냈어요. 다른 사진으로 바꾸면 다시 보낼 수 있어요.', 'info', 'req'); return; }
     var cp = corrCopyStart(WS_CORR_MSG); // v35: 첫 await 전(클릭 동기 구간)에 복사 시작, 전송과 병행
     WSR.busy = d; WS_UI.msg = ''; wsRerender();
@@ -4354,7 +4347,7 @@ main{overflow-wrap:break-word}
     h += '<button class="primary wsreqbtn' + (lock ? ' reqlock' : '') + '" data-act="wsreq"' + (dis ? ' disabled' : '') + '>' + (lock ? reqLockLabel(st) : busy ? '보내는 중…' : '빨간펜 받기') + '</button>';
     if (lock) h += '<p class="hint" style="margin:6px 0 0">' + (st === 'done' ? '첨삭이 끝났어요. 아래에서 확인해 주세요.' : '이 사진으로 요청을 보냈어요. 다시 누르지 않아도 돼요.') + ' 다른 사진으로 바꾸면 다시 보낼 수 있어요.</p>';
     else if (!ph) h += '<p class="hint" style="margin:6px 0 0">먼저 학습지 사진을 올려 주세요. 사진이 있어야 빨간펜 받기를 누를 수 있어요.</p>';
-    else if (!SY.token) h += '<p class="msg info">빨간펜 받기를 쓰려면 설정 탭에서 동기화 토큰을 먼저 넣어 주세요. <button class="small" data-tab="settings">설정으로 가기</button><br>그 전에는 아래 시작 문장을 복사해 제니와의 채팅으로 사진과 함께 보내 주세요.</p>';
+    else if (!SY.token) h += '<p class="msg info">빨간펜 받기를 쓰려면 설정 탭에서 동기화 토큰을 먼저 넣어 주세요. <button class="small" data-tab="settings">설정으로 가기</button><br>그 전에는 제니와의 채팅으로 학습지 사진을 보내 주세요.</p>';
     if (!lock) h += '<p class="hint" style="margin:6px 0 0">사진은 약 480KB 이하로 줄여 보내요. ' + WSREQ_ETA + (st ? ' 다시 누르면 이 날짜 요청을 지금 사진으로 바꿔 보내요.' : '') + '</p>';
     h += corrCopyBtnHTML('wscopycorr');
     h += reqStepsHTML(st);
@@ -4547,13 +4540,6 @@ main{overflow-wrap:break-word}
       '<p class="hint" style="margin:6px 0 0">빨간펜 받기를 누르면 압축한 사진이 비공개 동기화 공간으로만 가요. 공개되지 않아요.</p></div>';
     h += wsMsgHTML('photo') + wsReqHTML(d, ph) + wsCorrHTML(e);
     return h + '</section>';
-  }
-  function wsStartHTML() {
-    var s = wsStartSentence(WS_UI.date);
-    return '<section class="card"><h3>📋 빨간펜 받기가 안 될 때: 시작 문장 보내기</h3><p class="wsstart">' + esc(s) + '</p>' +
-      '<div class="btnrow"><button data-act="wscopy">시작 문장 복사</button></div>' +
-      '<p class="hint" style="margin:6px 0 0">토큰이 없거나 보내기가 안 될 때 쓰는 방법이에요. 복사한 문장을 제니와의 채팅에 붙여넣고 학습지 사진도 함께 보내 주세요. ' +
-      '제니가 첨삭을 동기화 데이터에 넣으면 이 화면에 보여요.</p>' + wsMsgHTML('start') + '</section>';
   }
   // ----- 자주 틀리는 문법: 틀린 문제의 문법 태그 모아 세기 -----
   function wsGrammarStats() {
@@ -4828,7 +4814,7 @@ main{overflow-wrap:break-word}
   function viewWorksheet() {
     wsReqRefresh(); // 첨삭이 도착했으면 완료로
     wspLoad();
-    return twCardHTML() + wsGuideHTML() + wsPhotoHTML() + wsCalHTML() + wsStartHTML() + wsArcHTML() + wsGrammarHTML();
+    return twCardHTML() + wsGuideHTML() + wsPhotoHTML() + wsCalHTML() + wsArcHTML() + wsGrammarHTML();
   }
   // ----- 학습지 도장: 첨삭이 온 날 또는 빨간펜 받기로 제출한 날 (사진만 올린 날은 아님) -----
   function wsDays() {
@@ -5775,7 +5761,6 @@ main{overflow-wrap:break-word}
       case 'dypaste': pastePhoto('diary'); break;
       case 'dyphotodel': phPut(DIARY_UI.date, '').then(function () { dyMsg('사진을 뺐어요.', 'ok'); render(); }, function () { dyMsg('사진을 빼지 못했어요. 다시 눌러 주세요.', 'err'); render(); }); break;
       // 학습지
-      case 'wscopy': wsCopyStart(); break;
       case 'wscopycorr': wsCopyCorr(); break;
       case 'dycopycorr': dyCopyCorr(); break;
       case 'wsreq': wsReqSend(WS_UI.date); break;
