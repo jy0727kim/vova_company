@@ -17,6 +17,11 @@
   --work:#4C8DFF;--fit:#34C759;--self:#A78BFA;--fam:#FF9F43;
   --coral:#FF5A5A;--shield:#5AC8FA;--carry:#FFD60A;
   --t-today:#FF5A5A;--t-cal:#4C8DFF;--t-stat:#34C759;--t-set:#A78BFA;
+  /* Daniel 플랫폼 공통 토큰: 값은 앱별, 이름은 공통. 새 화면은 --dp-* 사용 (기존 규칙은 그대로 둠) */
+  --dp-bg:var(--bg);--dp-surface:var(--card);--dp-text:var(--text);--dp-muted:var(--sub);--dp-line:var(--line);
+  --dp-accent:var(--coral);--dp-ok:var(--fit);--dp-bad:var(--coral);
+  --dp-radius:14px;--dp-touch:40px;
+  --dp-font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:15px;-webkit-text-size-adjust:100%}
@@ -1392,26 +1397,56 @@ var JT = (function () {
     sync.msg = msg; sync.cls = cls || '';
     var el = $('syncst'); if (el) { el.textContent = msg; el.className = 'status ' + sync.cls; }
   }
+  /* 요청 한도(429, 403+한도 헤더) 백오프: 자동 동기화만 미룸. '지금 동기화'와 화면을 떠날 때 보내기는 막지 않음 (메모리에만 기록) */
+  function backoffLeft() { var l = (sync.backoffUntil || 0) - Date.now(); return l > 0 ? l : 0; }
+  function waitStr(ms) { return '약 ' + Math.max(1, Math.ceil(ms / 60000)) + '분'; }
+  function setBackoff(e) {
+    var t = Date.now(), n = (sync.failCount || 0) + 1;
+    var ra = parseFloat(e.retryAfter), rs = parseFloat(e.rateReset);
+    var wait = ra > 0 ? ra * 1000 : rs > 0 ? rs * 1000 - t : 0;
+    if (!(wait > 0)) wait = Math.min(20, 5 * Math.pow(2, n - 1)) * 60000; /* 헤더가 없으면 5·10·20분 */
+    wait = Math.max(wait, 60000);
+    sync.failCount = n; sync.backoffUntil = t + wait;
+  }
+  function backoffMsg() { return 'GitHub 요청 한도를 넘었어요. 자동 동기화는 ' + waitStr(backoffLeft()) + ' 뒤에 다시 시도해요. (지금 동기화는 바로 할 수 있어요)'; }
   function scheduleSync() {
     if (!localStorage.getItem(TOKEN)) return;
     clearTimeout(sync.timer);
-    sync.timer = setTimeout(syncNow, 2500);
+    var left = backoffLeft(); /* 한도 백오프 중이면 끝난 뒤로 미룸 */
+    sync.timer = setTimeout(function () { sync.timer = null; syncNow('auto'); }, left ? left + 100 : 2500);
   }
-  function gh(path, method, body) {
+  /* 키 순서와 무관한 비교용 JSON (병합 결과는 키 순서만 다를 수 있음) */
+  function canonJSON(v) {
+    if (Array.isArray(v)) return '[' + v.map(canonJSON).join(',') + ']';
+    if (v && typeof v === 'object') return '{' + Object.keys(v).sort().filter(function (k) { return v[k] !== undefined; }).map(function (k) { return JSON.stringify(k) + ':' + canonJSON(v[k]); }).join(',') + '}';
+    return JSON.stringify(v);
+  }
+  /* keepalive 본문 한도(브라우저 64KB) 때문에 UTF-8 60KB 미만일 때만 켬 */
+  function bodyBytes(s) { try { return new TextEncoder().encode(s).length; } catch (e) { return s.length * 3; } }
+  function gh(path, method, body, keepalive) {
     var tok = localStorage.getItem(TOKEN);
-    return fetch(API + path, {
+    var opt = {
       method: method || 'GET',
       headers: { 'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
       cache: 'no-store'
-    }).then(function (r) {
-      if (!r.ok) { var er = new Error('HTTP ' + r.status); er.status = r.status; throw er; }
+    };
+    if (keepalive && opt.body && bodyBytes(opt.body) < 60000) opt.keepalive = true;
+    return fetch(API + path, opt).then(function (r) {
+      if (!r.ok) {
+        var hd = function (k) { try { return r.headers && r.headers.get ? r.headers.get(k) : null; } catch (x) { return null; } };
+        var er = new Error('HTTP ' + r.status); er.status = r.status;
+        er.retryAfter = hd('retry-after'); er.rateReset = hd('x-ratelimit-reset');
+        er.rate = r.status === 429 || (r.status === 403 && (er.retryAfter != null || String(hd('x-ratelimit-remaining')) === '0'));
+        throw er;
+      }
       return r.json();
     });
   }
   function errMsg(e) {
     if (e && e.status === 401) return '토큰이 올바르지 않거나 만료됐어요. 토큰을 확인해 주세요.';
-    if (e && e.status === 403) return '권한이 없거나 요청 한도를 넘었어요. 토큰에 gist 권한이 있는지 확인해 주세요.';
+    if (e && e.rate) return backoffMsg();
+    if (e && e.status === 403) return '권한이 없어요. 토큰에 gist 권한이 있는지 확인해 주세요.';
     if (e && e.status === 404) return 'Gist를 찾지 못했어요. 다시 시도해 주세요.';
     if (e && e.status === 422) return 'GitHub가 요청을 거절했어요. 잠시 후 다시 시도해 주세요.';
     if (e && e.status) return 'GitHub 오류(' + e.status + ')로 동기화하지 못했어요.';
@@ -1445,10 +1480,12 @@ var JT = (function () {
       });
     });
   }
-  function syncNow() {
+  /* mode: 없음 = 수동(버튼·연결) · 'auto' = 자동(한도 백오프 중이면 미룸) · 'flush' = 화면을 떠날 때(PATCH keepalive) */
+  function syncNow(mode) {
     if (!localStorage.getItem(TOKEN)) { setSync('토큰을 먼저 연결해 주세요.', 'err'); return; }
+    if (mode === 'auto' && backoffLeft()) { scheduleSync(); setSync(backoffMsg() + ' 이 기기의 기록은 그대로 보관돼요.', 'err'); return; }
     if (sync.busy) { sync.again = true; return; }
-    clearTimeout(sync.timer);
+    clearTimeout(sync.timer); sync.timer = null;
     sync.busy = true;
     setSync('동기화 중이에요…', '');
     var gid;
@@ -1459,15 +1496,20 @@ var JT = (function () {
         throw e;
       });
     }).then(function (remote) {
+      var remoteStr = remote ? canonJSON(remote) : null; /* 병합 전에 원격 모양을 기억 (키 순서 무관) */
       data = JT.ensureData(remote ? JT.mergeData(data, remote) : data, now());
       JT.carryOver(data, today, now());
       persist(); render();
-      var files = {}; files[FILE] = { content: JSON.stringify(data) };
-      return gh('/gists/' + gid, 'PATCH', { files: files });
+      var content = JSON.stringify(data);
+      if (remoteStr !== null && canonJSON(JSON.parse(content)) === remoteStr) return; /* 병합 결과가 원격과 같으면 PATCH 생략 (요청 수 절약) */
+      var files = {}; files[FILE] = { content: content };
+      return gh('/gists/' + gid, 'PATCH', { files: files }, mode === 'flush');
     }).then(function () {
+      sync.failCount = 0; sync.backoffUntil = 0;
       var d = new Date();
       setSync('동기화 완료 · ' + JT.pad(d.getHours()) + ':' + JT.pad(d.getMinutes()), 'ok');
     }).catch(function (e) {
+      if (e && e.rate) setBackoff(e); /* 한도만 자동 백오프, 그 밖의 실패는 기존처럼 표시만 */
       if (runPendingMigration()) scheduleSync(); /* 오프라인 등으로 첫 동기화 실패 시에도 구조 전환은 진행 */
       setSync(errMsg(e) + ' 이 기기의 기록은 그대로 보관돼요.', 'err');
     }).then(function () {
@@ -1484,9 +1526,19 @@ var JT = (function () {
   render();
   if (localStorage.getItem(TOKEN)) syncNow();
   setInterval(function () { if (refreshDay()) render(); }, 60000);
+  /* 화면을 떠날 때(숨김·닫힘) 대기 중인 변경이 있으면 바로 보냄 — 중복은 sync.busy/again 으로 막음 */
+  function flushSync() {
+    if (!sync.timer || !localStorage.getItem(TOKEN)) return;
+    if (backoffLeft()) return; /* 한도 백오프 중이면 보내지 않음 — 대기 타이머가 백오프 뒤에 보냄 (자동 요청으로 한도 악화 방지) */
+    clearTimeout(sync.timer); sync.timer = null;
+    syncNow('flush');
+  }
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') { if (refreshDay()) render(); if (localStorage.getItem(TOKEN)) scheduleSync(); }
+    else if (document.visibilityState === 'hidden') flushSync();
   });
+  window.addEventListener('pagehide', flushSync);
+  window.addEventListener('online', function () { if (localStorage.getItem(TOKEN)) syncNow('auto'); });
 })();
 </script>
 <script>
