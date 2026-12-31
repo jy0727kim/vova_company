@@ -535,7 +535,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>제니영어</h1><span class="ver">v41</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>제니영어</h1><span class="ver">v42</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -1320,6 +1320,66 @@ main{overflow-wrap:break-word}
    'January February March April May June July August September October November December Jan Feb Mar Apr Jun Jul Aug Sep Sept Oct Nov Dec ' +
    'English Korean German Korea Germany Europe Dresden Seoul')
     .split(' ').forEach(function (w) { KEEP_WORDS[w] = 1; });
+  // v42: 일반 영어 단어는 회사명 후보가 아님 (대소문자 무관). 예문 첫 단어(Please, We, The …)·일반 명사(Group)·회사 형태어(Inc, Ltd …) 오탐 줄이기
+  var COMMON_WORDS = {};
+  ('i me my mine we us our ours you your yours he him his she her hers it its they them their theirs this that these those ' +
+   'who whom whose which what where when why how there here a an the some any no not none all both each every either neither ' +
+   'much many more most less least few several such own one two three four five six seven eight nine ten hundred thousand million ' +
+   'and or but nor so yet because although though unless until since whether than then also too very just only even still already ' +
+   'however therefore moreover furthermore meanwhile otherwise instead anyway besides hence thus indeed actually basically ' +
+   'please let could would should will can may might must shall be am is are was were been being have has had having do does did done ' +
+   'aside about above across after against along among around as at before behind below beneath beside between beyond by down during ' +
+   'except for from in inside into like near of off on onto out outside over past per regarding concerning through throughout to toward towards ' +
+   'under underneath unlike up upon via with within without if while once whereas whatever whenever wherever whoever ' +
+   'yes yeah hi hello hey dear thank thanks sorry welcome okay sure great good fine well nice best kind kindly regards cheers ' +
+   'day today tomorrow yesterday tonight morning afternoon evening night time year week month quarter hour minute moment date weekend ' +
+   'now soon later again ago early late always never often sometimes usually maybe perhaps probably please ' +
+   'take make get give go come see look know think want need use find tell ask work seem feel try leave call keep put mean become ' +
+   'show hear play run move live believe bring happen write provide sit stand lose pay meet include continue set learn change lead ' +
+   'understand watch stop create speak read allow add spend grow open close walk win offer remember consider appear buy wait serve ' +
+   'die send expect build stay fall cut reach kill remain suggest raise pass sell require decide return explain hope develop carry ' +
+   'break receive agree discuss prepare start finish begin end attach forward reply inform confirm check note share review update ' +
+   'follow arrange schedule cancel postpone delay ship deliver approve reject accept submit complete handle solve fix improve ' +
+   'increase decrease reduce ensure clarify mention attend join visit hold apply align proceed process support contact remind ' +
+   'based due regarding attached following enclosed below above ' +
+   'meeting call report issue problem question answer quality delivery schedule price cost order customer client supplier vendor partner ' +
+   'company team department division unit office factory plant site line production material product project plan result action item ' +
+   'list table chart data information info business market sales finance budget contract agreement document file email mail message ' +
+   'letter request response feedback support service process system management development technology solution sample test analysis ' +
+   'spec specification standard requirement target goal status progress summary detail details point topic agenda minutes ' +
+   'presentation slide version draft copy invoice payment shipment stock inventory volume capacity demand supply forecast ' +
+   'risk change claim complaint concern case reason purpose example option idea opinion decision approval step stage phase ' +
+   'part piece batch lot sample pallet container package packaging label warehouse logistics transport purchase purchasing ' +
+   'manager director head staff member colleague people person everyone someone anyone nobody everything something anything nothing ' +
+   'group company companies corporation corp inc incorporated ltd limited llc plc gmbh ag sa bv nv co holding holdings industries industry ' +
+   'technologies technology systems solutions services global international national worldwide enterprises group ' +
+   'general total new old first second third next last other another same different important available possible necessary ' +
+   'final current previous recent further additional main major minor key high low big small large long short full free ' +
+   'ready clear sure correct right wrong true false real urgent quick fast slow easy hard difficult simple better worse ' +
+   'internal external local overall annual monthly weekly daily official special specific certain whole entire ' +
+   'aside note attention re fw fwd subject cc bcc etc vs ie eg ps ' +
+   'way thing things lot bit side top bottom front back left right north south east west world country city area region place ' +
+   'hand word name number amount level rate size type kind form case fact life water money home school state family ' +
+   'congratulations unfortunately fortunately hopefully finally firstly secondly lastly additionally regarding')
+    .split(' ').forEach(function (w) { if (w) COMMON_WORDS[w] = 1; });
+  // 흔한 & 약어와 용량·전력 단위 (대소문자 무관). T&W 같은 실제 이름은 여기 없으면 계속 후보
+  var COMMON_ABBR = {};
+  ('Q&A M&A R&D S&OP P&L T&C T&Cs F&B H&S D&I B&W O&M E&O A&R P&ID ' +
+   'KB MB GB TB PB KBs MBs GBs TBs Mbps Gbps Kbps kW MW GW kWh MWh GWh Hz kHz MHz GHz mAh')
+    .split(' ').forEach(function (w) { COMMON_ABBR[w.toUpperCase()] = 1; });
+  // 일반 단어인가 (복수형·과거형·-ing·-ly 같은 흔한 변형 포함)
+  function isCommonWord(w) {
+    var l = String(w).toLowerCase();
+    if (COMMON_WORDS[l] || COMMON_ABBR[l.toUpperCase()]) return true;
+    var m, bases = [];
+    if ((m = l.match(/^(.+)ies$/))) bases.push(m[1] + 'y');
+    if ((m = l.match(/^(.+)ied$/))) bases.push(m[1] + 'y');
+    if ((m = l.match(/^(.+?)(?:es|s)$/))) bases.push(m[1], l.slice(0, -1));
+    if ((m = l.match(/^(.+)ed$/))) bases.push(m[1], m[1] + 'e', m[1].replace(/(.)\1$/, '$1'));
+    if ((m = l.match(/^(.+)ing$/))) bases.push(m[1], m[1] + 'e', m[1].replace(/(.)\1$/, '$1'));
+    if ((m = l.match(/^(.+)ly$/))) bases.push(m[1]);
+    return bases.some(function (b) { return b.length >= 2 && COMMON_WORDS[b]; });
+  }
   var PH_RE = /\[[^\]\n]{1,12}\]/g; // [고객사], [수치] 같은 가림 칸
   // 숫자+단위, 통화+숫자
   var NUM_RE = /(?:(?:€|\$|£|EUR|USD|KRW)\s?\d[\d.,]*(?:\s?[kKmM]\b)?)|(?:(?<![\w.])\d+(?:[.,]\d+)?\s?(?:ppm|ppb|wt%|mol%|%|mg|kg|g|tons?|tonnes?|t|ml|L|l|nm|µm|um|mm|cm|pcs|ea|°C|EUR|USD|KRW|€|k€|M€)(?![A-Za-z]))/g;
@@ -1327,9 +1387,13 @@ main{overflow-wrap:break-word}
   // 글에서 회사명처럼 보이는 낱말 찾기: 대문자가 2개 이상(CSOT, GemChem), &가 든 것(T&W), 문장 중간의 대문자 낱말(Merck)
   function nameCandidates(text) {
     var out = [], inKorean = /[가-힣]/.test(String(text || '').replace(PH_RE, ' ')); // 한국어 글 안의 대문자 영어 낱말은 거의 고유명사
+    var lower = {}; // v42: 같은 글에 소문자로도 나오는 낱말(Please … please)은 일반 단어
+    String(text || '').replace(/[A-Za-z]+/g, function (w) { if (w === w.toLowerCase()) lower[w] = 1; return w; });
     String(text || '').replace(PH_RE, ' ').replace(/[A-Za-z][A-Za-z0-9]*(?:&[A-Za-z0-9]+)*/g, function (w, pos, all) {
       if (KEEP_WORDS[w] || /^Q[1-4]$/.test(w) || w.length < 2) return w;
+      if (w.indexOf('&') >= 0 ? COMMON_ABBR[w.toUpperCase()] : isCommonWord(w)) return w; // v42: 일반 단어·흔한 & 약어·단위
       var caps = (w.match(/[A-Z]/g) || []).length;
+      if (caps === 1 && /^[A-Z][a-z0-9]*$/.test(w) && lower[w.toLowerCase()]) return w;
       var before = all.slice(0, pos).replace(/\s+$/, '');
       var startOfSentence = !before || /[.!?:;(\-–—"“]$/.test(before);
       if (caps >= 2 || w.indexOf('&') >= 0 || (caps === 1 && /^[A-Z]/.test(w) && (!startOfSentence || inKorean))) out.push(w);
@@ -1390,7 +1454,10 @@ main{overflow-wrap:break-word}
           '<button class="small" data-act="mask" data-n="' + esc(n) + '" data-v="[공급사]">공급사</button>' +
           '<button class="small" data-act="mask" data-n="' + esc(n) + '" data-v="[회사]">회사</button>' +
           '<button class="small" data-act="mask" data-n="' + esc(n) + '" data-v="">그대로</button></div>';
-      }).join('') + '</div>';
+      }).join('') +
+      // v42: 후보가 2개 이상이면 한 번에 전부 그대로 두기
+      (names.length >= 2 ? '<div class="maskrow"><button class="small" data-act="maskkeepall" data-ns="' + esc(names.join(' ')) + '">모두 그대로 (' + names.length + '개)</button></div>' : '') +
+      '</div>';
   }
   function tblPending() {
     var t = [];
@@ -1420,6 +1487,14 @@ main{overflow-wrap:break-word}
   }
   function maskDecide(name, label) {
     MASK[name] = label;
+    maskAfterDecide();
+  }
+  // v42: 묻는 상자에 뜬 후보 전부를 ''(그대로)로 저장. 후처리는 maskDecide와 같음
+  function maskKeepAll(names) {
+    names.forEach(function (n) { if (n && MASK[n] == null) MASK[n] = ''; });
+    maskAfterDecide();
+  }
+  function maskAfterDecide() {
     saveMasks();
     if (S.tab === 'add' && S.wordMode === 'table' && S.addType === 'word') tblMaskRows();
     else if (S.tab === 'add' && S.addType === 'sentence') formMask();
@@ -5693,6 +5768,7 @@ main{overflow-wrap:break-word}
       case 'tblclear': S.tbl.rows = []; S.msg = ''; render(); break;
       case 'tblsave': tblSave(); break;
       case 'mask': maskDecide(t.dataset.n, v); break;
+      case 'maskkeepall': maskKeepAll(String(t.dataset.ns || '').split(' ')); break;
       case 'maskdel': delete MASK[t.dataset.n]; saveMasks(); render(); break;
       case 'maskall':
         S.maskRun = true; S.msg = '';
