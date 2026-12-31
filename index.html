@@ -51,6 +51,8 @@ label.f>span{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
 .fhint{font-size:12px;color:var(--sub);margin-top:4px}
 input,textarea,select{width:100%;font:inherit;color:inherit;background:#fff;border:2px solid var(--navy);border-radius:10px;padding:10px 12px}
 textarea{resize:vertical}
+/* v46 폰트 통일: 브라우저 기본 고정폭(code·kbd·pre·samp)도 본문 폰트로 */
+code,kbd,pre,samp{font-family:var(--dp-font)}
 input:focus,textarea:focus,select:focus{outline:3px solid var(--sky);outline-offset:0}
 input:disabled{background:#f3f4f6;color:var(--sub)}
 
@@ -174,7 +176,7 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .tyguide{margin:6px 0 0;font-size:12px;color:var(--sub)}
 .prshow{margin-top:10px;padding:8px 12px;border-radius:10px;background:var(--mark);word-break:break-word}
 .prlive{min-height:64px;margin-top:12px;padding:12px 14px;border:2px solid var(--navy);border-radius:12px;background:var(--live);font-size:18px;word-break:break-word}
-.prsk{font-family:ui-monospace,Menlo,Consolas,monospace;color:#9aa3af;font-size:15px;margin-top:2px}
+.prsk{font-family:var(--dp-font);color:#9aa3af;font-size:15px;margin-top:2px}
 .tyline{height:2px;width:70%;margin:18px 4px;background:#cfd8e3;border-radius:2px}
 #prIn{margin-top:12px;font-size:17px;padding:12px 14px}
 .w.ok{color:var(--ok)}
@@ -332,6 +334,7 @@ div.stat{background:#ffedd5;color:#c2410c;border:2px solid #fdba74}
 .tfoldi{font-size:13px;font-weight:600;color:var(--sub);white-space:nowrap}
 .tsum{margin:6px 0 0;font-size:13px;color:var(--sub);overflow-wrap:anywhere}
 .tfoldbody{margin-top:8px}
+.tfoldbody[hidden]{display:none}
 /* 시간 '기타' 직접 입력 */
 .tminrow{display:flex;align-items:center;gap:8px;margin-top:8px}
 .tminrow input{width:90px}
@@ -469,7 +472,7 @@ ins.rpins{text-decoration:none;font-weight:700;border-bottom:2px solid #dc2626}
 .lscard h3{margin:16px 0 6px}
 .lsrate{margin-top:10px;max-width:220px}
 .lscard input#lsIn{width:100%;box-sizing:border-box;font-size:17px}
-.lshint{margin:8px 0 0;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.5px;overflow-wrap:anywhere}
+.lshint{margin:8px 0 0;font-family:var(--dp-font);letter-spacing:.5px;overflow-wrap:anywhere}
 .lsans{margin:10px 0 0;font-size:18px;font-weight:700;overflow-wrap:anywhere}
 .lsans .lsmiss{color:var(--no);text-decoration:underline}
 .lsko{margin:4px 0 0;color:var(--sub)}
@@ -579,7 +582,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>제니영어</h1><span class="ver">v45</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>제니영어</h1><span class="ver">v46</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -600,6 +603,16 @@ main{overflow-wrap:break-word}
   // ===== 저장 이름표 (브라우저 안에 저장할 때 쓰는 이름) =====
   var LS_ITEMS = 'be_items_v1';
   var LS_SETTINGS = 'be_settings_v1';
+  // v46 마지막으로 보던 탭 (이 기기에만, 동기화·백업에 넣지 않음). 모르는 값이면 연습 탭
+  var LS_LASTTAB = 'be_last_tab';
+  var TAB_IDS = ['practice', 'list', 'add', 'talk', 'diary', 'worksheet', 'listening', 'settings'];
+  function lastTabLoad() {
+    try { var t = localStorage.getItem(LS_LASTTAB); return TAB_IDS.indexOf(t) >= 0 ? t : 'practice'; } catch (e) { return 'practice'; }
+  }
+  function lastTabSave(t) {
+    if (TAB_IDS.indexOf(t) < 0) return;
+    try { if (localStorage.getItem(LS_LASTTAB) !== t) localStorage.setItem(LS_LASTTAB, t); } catch (e) {}
+  }
 
   // ===== 작은 도우미 함수들 =====
   function load(key, fallback) {
@@ -646,7 +659,7 @@ main{overflow-wrap:break-word}
 
   // ===== 앱 상태 (지금 화면에 필요한 모든 정보) =====
   var S = {
-    tab: 'practice',
+    tab: lastTabLoad(), // 새로고침해도 보던 탭으로
     items: load(LS_ITEMS, []),
     settings: Object.assign({ newPerDay: 20, revOn: true, prMode: 'today', prLevel: 'easy', prFilter: 'all' }, load(LS_SETTINGS, {})),
     msg: '', msgType: 'ok',
@@ -2135,6 +2148,7 @@ main{overflow-wrap:break-word}
     else if (S.tab === 'listening') html = viewListening();
     else html = viewPractice();
     $app.innerHTML = html;
+    lastTabSave(S.tab); // 그린 탭을 기억 (탭 버튼·#worksheet-audio 어느 쪽으로 바뀌어도)
     twMount(); // 오늘 학습지 음성 플레이어를 같은 요소로 다시 끼움 (재생 위치 유지)
     var tabs = document.querySelectorAll('.tabs button');
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i].dataset.tab === S.tab);
@@ -6024,7 +6038,7 @@ main{overflow-wrap:break-word}
   //   kind: level(레벨별) · review(틀린 문장만) · today(오늘 10문장) · exam(실전 점검)
   //   stage: preview(구조 미리보기) → listen(듣기·받아쓰기)
   var LUI = { view: 'map', kind: 'level', stage: 'preview', level: 0, queue: [], idx: 0, input: '', checked: false, res: null, hint: false, hintLv: 0, spoke: false,
-    rep: false, rate: 1, review: false, gen: 0, plays: 0, turns: 0, chunkN: -1, chunkPlays: 0, reason: '', score: 0, dlv: 0, script: false, month: 0 };
+    rep: false, rate: 1, review: false, gen: 0, plays: 0, turns: 0, chunkN: -1, chunkPlays: 0, reason: '', score: 0, dlv: 0, script: false, month: 0, mapOpen: false };
   function listenCur() { return LUI.view === 'play' ? listenById(LUI.queue[LUI.idx]) : null; }
   function listenTarget() { return LUI.view === 'dialog' ? listenDialogObj(LUI.dlv) : listenCur(); }
   function listenBegin(ids, kind, lv) {
@@ -6205,7 +6219,16 @@ main{overflow-wrap:break-word}
       '<p class="lsexinfo">' + (ex.last ? '마지막 점검 <b>' + ex.last + '</b> (' + ex.score + ' / ' + LISTEN_EXAM_N + ') · 다음 점검 가능 <b>' + ex.next + '</b>' : '아직 점검 기록이 없어요') + '</p>' +
       (ex.hist.length ? '<p class="hint lsexhist" style="margin:0">기록: ' + ex.hist.map(function (d) { return d + ' ' + LISTEN.exam[d] + '/' + LISTEN_EXAM_N; }).join(' · ') + '</p>' : '') +
       '<div class="btnrow">' + (ex.can ? '<button data-act="lsexam">실전 점검 시작</button>' : '<button data-act="lsexam" disabled>실전 점검 (' + ex.next + '부터)</button>') + '</div></section>';
-    h += '<section class="card"><h3>🗺 커리큘럼 (14단계)</h3><ol class="lsmap">';
+    // v46 커리큘럼은 기본 접힘 (전화영어·일기 접는 카드 tfold 모양 재사용). 내용은 그대로 그리고 접혔을 때 hidden
+    var mapOpen = !!LUI.mapOpen, cur = null;
+    LISTEN_UNITS.forEach(function (u) {
+      u.levels.forEach(function (lv) { if (!cur && listenUnlocked(lv) && listenDoneN(lv) < listenLevelItems(lv).length) cur = { u: u, lv: lv }; });
+    });
+    var mapSum = cur ? '지금: ' + cur.u.n + ' ' + cur.u.name + ' · 레벨 ' + cur.lv + ' (' + listenDoneN(cur.lv) + ' / ' + listenLevelItems(cur.lv).length + ')' : '열린 레벨을 모두 끝냈어요';
+    h += '<section class="card tfoldcard lsmapcard"><h3 class="tfoldh"><button class="tfoldbtn" data-act="lsmapfold" aria-expanded="' + mapOpen + '">' +
+      '<span>🗺 커리큘럼 (14단계)</span><span class="tfoldi">' + (mapOpen ? '접기 ▴' : '펼치기 ▾') + '</span></button></h3>' +
+      (mapOpen ? '' : '<p class="tsum lsmapsum">' + esc(mapSum) + '</p>') +
+      '<div class="tfoldbody lsmapbody"' + (mapOpen ? '' : ' hidden') + '><ol class="lsmap">';
     LISTEN_UNITS.forEach(function (u) {
       if (!u.levels.length) {
         h += '<li class="lsunit lock"><b>' + u.n + ' ' + esc(u.name) + '</b> <span class="lstag">🔒 준비 중</span><br>' +
@@ -6225,7 +6248,7 @@ main{overflow-wrap:break-word}
       });
       h += '</div></li>';
     });
-    return h + '</ol></section>';
+    return h + '</ol></div></section>';
   }
   function listenChunkAnsHTML(it, missList) {
     var miss = {}; (missList || []).forEach(function (i) { miss[i] = 1; });
@@ -6634,6 +6657,7 @@ main{overflow-wrap:break-word}
       case 'lsexam': if (listenStartExam()) { listenPlay(); render(); } break; // 실전 점검: 미리보기 없이 바로 듣기
       case 'lsgo': if (LUI.view === 'play' && LUI.stage === 'preview') { LUI.stage = 'listen'; listenPlay(); render(); } break;
       case 'lsmap': listenStop(); LUI.view = 'map'; render(); break;
+      case 'lsmapfold': LUI.mapOpen = !LUI.mapOpen; render(); break;
       case 'lsmon': LUI.month = Math.min(0, LUI.month + Number(v)); render(); break;
       case 'lsplay': listenPlay(); render(); break;
       case 'lsagain': LUI.rep = false; listenPlay(); render(); break; // 1회 다시: 반복은 끄고 처음부터 한 번
@@ -6989,6 +7013,7 @@ main{overflow-wrap:break-word}
   if (SY.token) syncNow(); // 앱을 열면 다른 기기 데이터를 먼저 받아옴
   wsReqPollStart(); // 빨간펜 요청이 남아 있으면 60초마다 확인
   dyReqPollStart(); // 일기 빨간펜 요청도
+  if (S.tab === 'worksheet' && !(typeof location !== 'undefined' && location && location.hash === TW_HASH)) twAuto(); // 학습지 탭으로 복원되면 탭을 연 것처럼 오늘 학습지 자동 확인
   // #worksheet-audio 딥링크: 열 때와 해시가 바뀔 때 (다른 해시는 무시)
   if (typeof window.addEventListener === 'function') window.addEventListener('hashchange', function () { twFromHash(); });
   twFromHash();
