@@ -103,6 +103,19 @@ input:focus{outline:2px solid var(--work);outline-offset:-1px}
 .days button{min-width:28px;height:30px;border-radius:7px;border:1px solid var(--line);font-size:13px;color:var(--sub)}
 .days button.on{background:var(--work);border-color:var(--work);color:#fff}
 .row{display:flex;gap:6px;flex-wrap:wrap}
+/* 그룹 반복(운동): 카드 안 한 덩어리, 애니메이션 없음 */
+.hgroup{border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:5px;min-width:0}
+.hgroup.complete{border-color:rgba(255,90,90,.5)}
+.ghead{display:flex;align-items:center;gap:5px;width:100%;min-height:30px;padding:2px 4px;text-align:left;border-radius:7px}
+.gcaret{flex:none;width:12px;font-size:12px;color:var(--sub)}
+.gnm{flex:1;min-width:0;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gcnt{flex:none;font-size:13px;color:var(--sub)}
+.gok{flex:none;font-size:11px;color:#fff;background:var(--coral);border-radius:5px;padding:0 4px;line-height:1.5;white-space:nowrap}
+.gbody{display:flex;flex-direction:column;gap:3px;margin-top:2px}
+.gbody .group+.group{margin-top:0}
+.gadd{display:flex;gap:4px;min-width:0}
+.gadd input{flex:1;min-width:0;width:0;padding:5px 7px;font-size:14px}
+.gadd .sbtn{padding:4px 9px;min-height:30px}
 /* quick add */
 .quick{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(15,17,21,.97);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
 .quick .in{max-width:820px;margin:0 auto}
@@ -237,36 +250,140 @@ var JT = (function () {
     d.version = 1;
     d.seeded = !!d.seeded;
     d.createdAt = +d.createdAt || 0;
+    d.layoutVersion = +d.layoutVersion || 0;
     return d;
   }
 
+  /* ---------- 분류 구조 (layoutVersion 2: 회사 · 집 · 전화영어 · 가족) ---------- */
+  var LAYOUT_VERSION = 2;
+  var EX_GROUP = 'g-exercise', EX_TITLE = '운동';
+  var PHONE_DAYS = [1, 3, 5];
+  /* 그날 항목이 없으면 오늘 화면에서 카드를 숨기는 분류 */
+  var HIDE_WHEN_EMPTY = { 'c-phone': true, 'c-fam': true };
+
   function seedInto(d, now) {
     var cats = [
-      ['c-work', '업무', '#4C8DFF'], ['c-fit', '운동', '#34C759'],
-      ['c-self', '자기계발', '#A78BFA'], ['c-fam', '가족', '#FF9F43']
+      ['c-work', '회사', '#4C8DFF'], ['c-self', '집', '#A78BFA'],
+      ['c-phone', '전화영어', '#5AC8FA'], ['c-fam', '가족', '#FF9F43']
     ];
+    /* [id, 분류, 제목, 요일, 그룹] */
     var habits = [
-      ['h-squat', 'c-fit', '스쿼트 100개'], ['h-arm', 'c-fit', '팔운동 50개'], ['h-vitamin', 'c-fit', '영양제 먹기'],
-      ['h-diary', 'c-self', '영어일기'], ['h-jenny', 'c-self', '제니영어 학습지'], ['h-phone', 'c-self', '전화영어']
+      ['h-squat', 'c-work', '스쿼트 100개', null, EX_GROUP], ['h-arm', 'c-work', '팔운동 50개', null, EX_GROUP],
+      ['h-vitamin', 'c-work', '영양제 먹기', null, EX_GROUP],
+      ['h-jenny', 'c-self', '제니영어 학습지'], ['h-diary', 'c-self', '영어일기'], ['h-relative', 'c-self', '관계대명사 리스닝'],
+      ['h-phone', 'c-phone', '전화영어', PHONE_DAYS]
     ];
     var at = d.createdAt || now;
     cats.forEach(function (c, i) {
-      if (!d.categories.some(function (x) { return x.id === c[0]; }))
+      if (!findById(d.categories, c[0]))
         d.categories.push({ id: c[0], name: c[1], color: c[2], order: i, updatedAt: at, deleted: false });
     });
     habits.forEach(function (h, i) {
-      if (!d.habits.some(function (x) { return x.id === h[0]; }))
-        d.habits.push({ id: h[0], catId: h[1], title: h[2], days: ALL_DAYS.slice(), order: i, createdAt: at, updatedAt: at, deleted: false });
+      if (findById(d.habits, h[0])) return;
+      var o = { id: h[0], catId: h[1], title: h[2], days: (h[3] || ALL_DAYS).slice(), order: i, createdAt: at, updatedAt: at, deleted: false };
+      if (h[4]) { o.groupId = h[4]; o.groupTitle = EX_TITLE; }
+      d.habits.push(o);
     });
     d.seeded = true;
     return d;
   }
 
-  /* 로드/병합 후 항상 호출: 필드 보정 + 최초 1회 시드 */
-  function ensureData(raw, now) {
+  function findById(xs, id) { for (var i = 0; i < xs.length; i++) if (xs[i] && xs[i].id === id) return xs[i]; return null; }
+  function isActive(x) { return !!(x && !x.deleted); }
+  function sameDays(a, b) { return (a || []).slice().sort().join() === (b || []).slice().sort().join(); }
+
+  /* 운동(c-fit) 분류를 회사로 흡수. 마이그레이션 때 1회 + 이후 동기화로 옛 구조 항목이 섞여 들어와도
+     같은 결과로 수렴하도록 매번 호출(이미 흡수된 상태면 아무것도 바꾸지 않음).
+     - c-fit 이 살아 있고 회사가 살아 있으면: c-fit tombstone(mergedInto 표시)
+     - mergedInto 표시가 있는 c-fit 의 항목(삭제 항목 포함)은 회사로 이동, 반복은 운동 그룹 소속
+     - 사용자가 직접 지운 c-fit(mergedInto 없음)은 손대지 않음 → 숨긴 항목 부활 없음 */
+  function absorbFit(d, now) {
+    var fit = findById(d.categories, 'c-fit'), work = findById(d.categories, 'c-work');
+    if (!fit || !work) return 0;
+    var n = 0;
+    if (!fit.deleted) {
+      if (work.deleted) return 0;
+      fit.deleted = true; fit.mergedInto = 'c-work'; fit.updatedAt = now; n++;
+    }
+    if (fit.mergedInto !== 'c-work') return n;
+    d.todos.forEach(function (t) {
+      if (t.catId === 'c-fit') { t.catId = 'c-work'; t.updatedAt = now; n++; }
+    });
+    d.habits.forEach(function (h) {
+      if (h.catId === 'c-fit') {
+        h.catId = 'c-work';
+        if (!h.groupId) { h.groupId = EX_GROUP; h.groupTitle = EX_TITLE; }
+        h.updatedAt = now; n++;
+      }
+    });
+    return n;
+  }
+
+  /* 기본 4개 분류만 재배열: 기존 기본 분류들이 차지하던 order 자리를 새 순서(회사·집·전화영어·가족)에 다시 배정.
+     사용자 추가 분류의 order 는 건드리지 않아 상대 위치가 유지됨. */
+  function defaultSlots(d) {
+    var slots = [];
+    ['c-work', 'c-fit', 'c-self', 'c-phone', 'c-fam'].forEach(function (id) {
+      var c = findById(d.categories, id);
+      if (isActive(c)) slots.push(+c.order || 0);
+    });
+    return slots.sort(function (a, b) { return a - b; });
+  }
+  function reorderDefaults(d, slots, now) {
+    var want = ['c-work', 'c-self', 'c-phone', 'c-fam'].map(function (id) { return findById(d.categories, id); }).filter(isActive);
+    if (!want.length) return;
+    if (!slots.length) {
+      var mx = -1;
+      d.categories.forEach(function (c) { if (isActive(c)) mx = Math.max(mx, +c.order || 0); });
+      slots.push(mx + 1);
+    }
+    while (slots.length < want.length) slots.push(slots[slots.length - 1] + 0.5);
+    want.forEach(function (c, i) { if (c.order !== slots[i]) { c.order = slots[i]; c.updatedAt = now; } });
+  }
+
+  function needsMigration(d) { return !!(d && d.seeded && (+d.layoutVersion || 0) < LAYOUT_VERSION); }
+
+  /* layoutVersion 1 → 2. 기존 데이터(checks, todos, 하위항목, 삭제 항목)는 지우지 않음. */
+  function migrateLayout(d, now) {
+    if (!needsMigration(d)) return false;
+    var cats = d.categories;
+    var work = findById(cats, 'c-work'), self = findById(cats, 'c-self');
+    /* 이름은 기본 이름일 때만 변경(사용자가 바꾼 이름 유지) */
+    if (work && work.name === '업무') { work.name = '회사'; work.updatedAt = now; }
+    if (self && self.name === '자기계발') { self.name = '집'; self.updatedAt = now; }
+    var slots = defaultSlots(d); /* c-phone 추가 전, c-fit 이 살아 있을 때 그 자리까지 포함 */
+    if (!findById(cats, 'c-phone')) {
+      cats.push({ id: 'c-phone', name: '전화영어', color: '#5AC8FA', order: 0, updatedAt: now, deleted: false });
+    }
+    reorderDefaults(d, slots, now);
+    absorbFit(d, now);
+    /* 전화영어: 전화영어 분류 + 월·수·금(사용자가 요일을 이미 바꿨으면 유지) */
+    var phone = findById(d.habits, 'h-phone'), pc = findById(cats, 'c-phone');
+    if (isActive(phone) && isActive(pc) && phone.catId !== 'c-phone') {
+      phone.catId = 'c-phone';
+      if (sameDays(phone.days, ALL_DAYS)) phone.days = PHONE_DAYS.slice();
+      phone.updatedAt = now;
+    }
+    /* 신규: 관계대명사 리스닝(집, 매일). 생성일 = 마이그레이션 시점(과거 달성률 그대로) */
+    if (!findById(d.habits, 'h-relative') && isActive(self)) {
+      var mo = -1;
+      d.habits.forEach(function (h) { if (h.catId === 'c-self' && !h.deleted) mo = Math.max(mo, +h.order || 0); });
+      d.habits.push({ id: 'h-relative', catId: 'c-self', title: '관계대명사 리스닝', days: ALL_DAYS.slice(), order: mo + 1, createdAt: now, updatedAt: now, deleted: false });
+    }
+    d.layoutVersion = LAYOUT_VERSION;
+    return true;
+  }
+
+  /* 로드/병합 후 항상 호출: 필드 보정 + 최초 1회 시드 + 1회 구조 마이그레이션
+     opts.deferMigrate: 동기화가 연결된 기기는 원격과 먼저 병합한 뒤 마이그레이션(오래된 로컬 기준으로
+     덮어쓰지 않게). */
+  function ensureData(raw, now, opts) {
     var d = normalize(raw);
     if (!d.createdAt) d.createdAt = now;
+    /* 새 사용자 시드는 이미 새 구조라 마이그레이션은 버전만 올림(옛 구조 항목이 섞여 있으면 함께 정리) */
     if (!d.seeded) seedInto(d, now);
+    if (needsMigration(d)) { if (!(opts && opts.deferMigrate)) migrateLayout(d, now); }
+    else absorbFit(d, now);
     return d;
   }
 
@@ -303,6 +420,20 @@ var JT = (function () {
     return { done: done, total: total, rate: total ? done / total : null };
   }
   function dayRate(data, date) { return dayStats(data, date).rate; }
+
+  /* 그룹(예: 운동) 진행: 그날 예정된 그룹 소속 반복 중 완료 수 */
+  function groupStats(data, date, groupId, catId) {
+    var hs = dayItems(data, date, catId).habits.filter(function (h) { return h.groupId === groupId; });
+    var done = hs.filter(function (h) { return isChecked(data, h.id, date); }).length;
+    return { done: done, total: hs.length, complete: hs.length > 0 && done === hs.length };
+  }
+  /* 오늘 화면 카드 표시 여부: 전화영어(하는 날만)/가족(일정 있을 때만)은 그날 항목이 없으면 숨김 */
+  function cardVisible(data, cat, date) {
+    if (!cat || cat.deleted) return false;
+    if (!HIDE_WHEN_EMPTY[cat.id]) return true;
+    var it = dayItems(data, date, cat.id);
+    return it.habits.length + it.todos.length > 0;
+  }
   function stampLevel(rate) {
     if (rate == null) return 'none';
     if (rate >= 1) return 'full';
@@ -459,6 +590,7 @@ var JT = (function () {
       version: 1,
       seeded: !!(a.seeded || b.seeded),
       createdAt: (ca && cb) ? Math.min(ca, cb) : (ca || cb || 0),
+      layoutVersion: Math.max(a.layoutVersion, b.layoutVersion), /* 마이그레이션 1회 보장: 큰 값 유지 */
       categories: mergeById(a.categories, b.categories),
       habits: mergeById(a.habits, b.habits),
       checks: mergeChecks(a.checks, b.checks),
@@ -471,6 +603,9 @@ var JT = (function () {
     parseYMD: parseYMD, fmtUTC: fmtUTC, addDays: addDays, diffDays: diffDays, dow: dow,
     weekStart: weekStart, monthStart: monthStart, daysInMonth: daysInMonth, addMonths: addMonths, berlinDate: berlinDate,
     normalize: normalize, seedInto: seedInto, ensureData: ensureData,
+    LAYOUT_VERSION: LAYOUT_VERSION, EX_GROUP: EX_GROUP, EX_TITLE: EX_TITLE, HIDE_WHEN_EMPTY: HIDE_WHEN_EMPTY,
+    needsMigration: needsMigration, migrateLayout: migrateLayout, absorbFit: absorbFit,
+    groupStats: groupStats, cardVisible: cardVisible,
     activeCats: activeCats, habitStart: habitStart, dataStart: dataStart, isScheduled: isScheduled,
     checkKey: checkKey, isChecked: isChecked, setCheck: setCheck,
     dayItems: dayItems, dayStats: dayStats, dayRate: dayRate, stampLevel: stampLevel, rangeStats: rangeStats,
@@ -497,6 +632,9 @@ var JT = (function () {
   var data, today, viewDate, tab = 'today', calMonth;
   var addOpen = {};   /* catId -> {kind, days, text} */
   var subOpen = {};   /* todoId -> text */
+  var gaddText = {};  /* groupId -> 그룹 안 새 항목 입력값 */
+  var groupClosed = {}; /* groupId -> true(접힘). 기기별 화면 설정이라 동기화 데이터에 넣지 않음 */
+  try { groupClosed = JSON.parse(localStorage.getItem('jt_gclosed') || '{}') || {}; } catch (e) { groupClosed = {}; }
   var quickCat = null, quickText = '';
   var sync = { busy: false, again: false, timer: null, msg: '', cls: '' };
   var dragging = null;
@@ -516,7 +654,15 @@ var JT = (function () {
       try { raw = JSON.parse(txt); }
       catch (e) { localStorage.setItem(KEY + '_broken_' + now(), txt); raw = null; }
     }
-    data = JT.ensureData(raw, now());
+    /* 동기화 연결된 기기는 구조 마이그레이션을 첫 동기화(원격 병합) 뒤로 미룸 — syncNow 에서 실행, 실패해도 실행 */
+    data = JT.ensureData(raw, now(), { deferMigrate: !!(raw && localStorage.getItem(TOKEN)) });
+  }
+  function runPendingMigration() {
+    if (!JT.needsMigration(data)) return false;
+    data = JT.ensureData(data, now());
+    JT.carryOver(data, today, now());
+    persist(); render();
+    return true;
   }
   function persist() { localStorage.setItem(KEY, JSON.stringify(data)); }
   function save() { persist(); scheduleSync(); }
@@ -587,8 +733,48 @@ var JT = (function () {
       '<button class="nbtn" data-act="nextday" aria-label="다음 날">▶</button></div>';
     var cats = sortedCats();
     if (!cats.length) return h + '<div class="sec note">분류가 없어요. 설정 탭에서 분류를 추가해 주세요.</div>';
-    h += '<div class="grid">' + cats.map(cardHtml).join('') + '</div>';
+    /* 전화영어(하는 날만)·가족(일정 있을 때만) 카드는 그날 항목이 없으면 숨김. 빠른 추가 칩은 그대로 */
+    var vis = cats.filter(function (c) { return JT.cardVisible(data, c, viewDate); });
+    if (!vis.length) return h + '<div class="sec note">이날은 표시할 항목이 없어요. 아래 빠른 추가로 할 일을 넣을 수 있어요.</div>';
+    h += '<div class="grid">' + vis.map(cardHtml).join('') + '</div>';
     return h;
+  }
+
+  /* 그룹 반복(예: 회사 카드 안 운동): 카드 안에 한 덩어리로, 헤더 클릭으로 접기/펼치기(기본 펼침) */
+  function groupsIn(catId) {
+    var ac = JT.activeCats(data), seen = {}, out = [];
+    data.habits.forEach(function (x) {
+      if (x.deleted || !x.groupId || x.catId !== catId || !ac[x.catId] || seen[x.groupId]) return;
+      seen[x.groupId] = true; out.push({ id: x.groupId, title: x.groupTitle || '그룹' });
+    });
+    return out;
+  }
+  function groupHtml(c, g, rows) {
+    var gs = JT.groupStats(data, viewDate, g.id, c.id), open = !groupClosed[g.id];
+    var gdone = rows.filter(function (r) { return r.done; }), gundone = rows.filter(function (r) { return !r.done; });
+    var h = '<div class="hgroup' + (gs.complete ? ' complete' : '') + '" data-gid="' + esc(g.id) + '">' +
+      '<button class="ghead" data-act="gtoggle" data-gid="' + esc(g.id) + '" aria-expanded="' + open + '">' +
+      '<span class="gcaret" aria-hidden="true">' + (open ? '▾' : '▸') + '</span><span class="gnm">' + esc(g.title) + '</span>' +
+      '<span class="gcnt">' + gs.done + '/' + gs.total + '</span>' + (gs.complete ? '<span class="gok">✓ 완료</span>' : '') + '</button>';
+    if (open) {
+      h += '<div class="gbody">';
+      if (gundone.length) h += '<div class="group" data-group="gu">' + gundone.map(itemHtml).join('') + '</div>';
+      if (gdone.length) h += '<div class="group" data-group="gd">' + gdone.map(itemHtml).join('') + '</div>';
+      h += '<div class="gadd"><input type="text" class="gaddin" data-gid="' + esc(g.id) + '" data-cat="' + esc(c.id) + '" placeholder="+ ' + esc(g.title) + ' 추가" value="' + esc(gaddText[g.id] || '') + '">' +
+        '<button class="sbtn pri" data-act="gadd" data-gid="' + esc(g.id) + '" data-cat="' + esc(c.id) + '" aria-label="' + esc(g.title) + ' 추가">+</button></div></div>';
+    }
+    return h + '</div>';
+  }
+  function addGroupHabit(catId, gid) {
+    var title = (gaddText[gid] || '').trim();
+    focusReq = '.gaddin[data-gid="' + gid + '"]';
+    if (!title) { render(); return; }
+    var mates = data.habits.filter(function (x) { return x.groupId === gid && x.catId === catId; });
+    var g = mates[0], mx = mates.reduce(function (m, x) { return x.deleted ? m : Math.max(m, x.order || 0); }, -1), t = now();
+    data.habits.push({ id: uid('h'), catId: catId, title: title, days: JT.ALL_DAYS.slice(), order: mx + 1, createdAt: t, updatedAt: t, deleted: false,
+      groupId: gid, groupTitle: (g && g.groupTitle) || '그룹' });
+    gaddText[gid] = '';
+    commit();
   }
 
   function rowsFor(catId) {
@@ -615,9 +801,16 @@ var JT = (function () {
       h += '<div class="row"><button class="sbtn pri" data-act="addsave" data-cat="' + esc(c.id) + '">추가</button>' +
         '<button class="sbtn" data-act="addcancel" data-cat="' + esc(c.id) + '">취소</button></div></div>';
     }
-    if (!rows.length) h += '<div class="empty">아직 항목이 없어요.</div>';
-    if (undone.length) h += '<div class="group" data-group="u">' + undone.map(itemHtml).join('') + '</div>';
-    if (done.length) h += '<div class="group" data-group="d">' + done.map(itemHtml).join('') + '</div>';
+    /* 그룹 소속 반복은 그룹 블록 안에서만 표시(일반 목록과 중복 없음) */
+    var groups = groupsIn(c.id);
+    groups.forEach(function (g) {
+      h += groupHtml(c, g, rows.filter(function (r) { return r.kind === 'h' && r.obj.groupId === g.id; }));
+    });
+    var plain = function (r) { return !(r.kind === 'h' && r.obj.groupId); };
+    var pu = undone.filter(plain), pd = done.filter(plain);
+    if (!rows.length && !groups.length) h += '<div class="empty">아직 항목이 없어요.</div>';
+    if (pu.length) h += '<div class="group" data-group="u">' + pu.map(itemHtml).join('') + '</div>';
+    if (pd.length) h += '<div class="group" data-group="d">' + pd.map(itemHtml).join('') + '</div>';
     return h + '</section>';
   }
 
@@ -721,7 +914,7 @@ var JT = (function () {
     var hs = data.habits.filter(function (x) { return !x.deleted && cats[x.catId]; });
     if (hs.length) {
       h += '<div class="sec"><h3>반복 항목 기록</h3><table class="tbl"><tr><th>항목</th><th class="r">현재</th><th class="r">최고</th></tr>' +
-        hs.map(function (x) { var s = JT.habitStreaks(data, x, today); return '<tr><td>' + esc(x.title) + '</td><td class="r">' + s.current + '회</td><td class="r">' + s.best + '회</td></tr>'; }).join('') +
+        hs.map(function (x) { var s = JT.habitStreaks(data, x, today); return '<tr><td>' + esc(x.title) + (x.groupId ? ' <small class="tag">· ' + esc(x.groupTitle || '그룹') + '</small>' : '') + '</td><td class="r">' + s.current + '회</td><td class="r">' + s.best + '회</td></tr>'; }).join('') +
         '</table><p class="note">예정된 날을 연속으로 완료한 횟수예요.</p></div>';
     }
     h += '<div class="sec"><h3>최근 12주</h3><div class="heat">';
@@ -757,10 +950,14 @@ var JT = (function () {
 
     var ac = JT.activeCats(data);
     var hs = data.habits.filter(function (x) { return !x.deleted && ac[x.catId]; })
-      .sort(function (a, b) { var ca = catById(a.catId), cb = catById(b.catId); return ((ca.order || 0) - (cb.order || 0)) || ((a.order || 0) - (b.order || 0)); });
+      .sort(function (a, b) {
+        var ca = catById(a.catId), cb = catById(b.catId);
+        return ((ca.order || 0) - (cb.order || 0)) || ((a.groupId ? 0 : 1) - (b.groupId ? 0 : 1)) ||
+          String(a.groupId || '').localeCompare(String(b.groupId || '')) || ((a.order || 0) - (b.order || 0));
+      });
     h += '<div class="sec"><h3>반복 항목</h3>' + (hs.length ? hs.map(function (x) {
       var c = catById(x.catId);
-      return '<div class="hrow" data-hid="' + esc(x.id) + '"><div class="t"><span class="dot" style="background:' + esc(c.color) + '"></span><span>' + esc(x.title) + ' <small class="tag">· ' + esc(c.name) + '</small></span>' +
+      return '<div class="hrow" data-hid="' + esc(x.id) + '"><div class="t"><span class="dot" style="background:' + esc(c.color) + '"></span><span>' + esc(x.title) + ' <small class="tag">· ' + esc(c.name) + (x.groupId ? ' › ' + esc(x.groupTitle || '그룹') : '') + '</small></span>' +
         '<button class="sbtn" data-act="hedit">이름</button><button class="sbtn danger" data-act="hdel">삭제</button></div>' +
         '<div class="days">' + daysPicker(x.days || [], 'hday') + '</div></div>';
     }).join('') : '<p class="note">반복 항목이 없어요. 오늘 탭의 + 추가에서 "반복"을 골라 만들어 주세요.</p>') + '</div>';
@@ -937,6 +1134,13 @@ var JT = (function () {
       case 'addsave': addFromForm(cat); break;
       case 'addcancel': delete addOpen[cat]; render(); break;
       case 'toggle': toggleItem(itemCtx(el)); break;
+      case 'gtoggle': {
+        var gid = el.getAttribute('data-gid');
+        if (groupClosed[gid]) delete groupClosed[gid]; else groupClosed[gid] = true;
+        try { localStorage.setItem('jt_gclosed', JSON.stringify(groupClosed)); } catch (er) {}
+        render(); break;
+      }
+      case 'gadd': addGroupHabit(cat, el.getAttribute('data-gid')); break;
       case 'subclose': ctx = itemCtx(el); delete subOpen[ctx.id]; render(); break;
       case 'subadd': {
         ctx = itemCtx(el); td = todoById(ctx.id);
@@ -1001,6 +1205,7 @@ var JT = (function () {
     var el = e.target;
     if (el.classList.contains('addin')) { var f = addOpen[el.getAttribute('data-cat')]; if (f) f.text = el.value; }
     else if (el.classList.contains('subin')) subOpen[el.getAttribute('data-tid')] = el.value;
+    else if (el.classList.contains('gaddin')) gaddText[el.getAttribute('data-gid')] = el.value;
     else if (el.id === 'qin') quickText = el.value;
   });
   document.addEventListener('keydown', function (e) {
@@ -1008,6 +1213,7 @@ var JT = (function () {
     var el = e.target;
     if (el.classList.contains('addin')) { e.preventDefault(); addFromForm(el.getAttribute('data-cat')); }
     else if (el.classList.contains('subin')) { e.preventDefault(); var b = el.parentNode.querySelector('[data-act="subadd"]'); if (b) b.click(); }
+    else if (el.classList.contains('gaddin')) { e.preventDefault(); addGroupHabit(el.getAttribute('data-cat'), el.getAttribute('data-gid')); }
     else if (el.id === 'qin') { e.preventDefault(); quickAdd(); }
     else if (el.id === 'newcat') { e.preventDefault(); document.querySelector('[data-act="catadd"]').click(); }
   });
@@ -1157,7 +1363,7 @@ var JT = (function () {
         throw e;
       });
     }).then(function (remote) {
-      if (remote) data = JT.ensureData(JT.mergeData(data, remote), now());
+      data = JT.ensureData(remote ? JT.mergeData(data, remote) : data, now());
       JT.carryOver(data, today, now());
       persist(); render();
       var files = {}; files[FILE] = { content: JSON.stringify(data) };
@@ -1166,6 +1372,7 @@ var JT = (function () {
       var d = new Date();
       setSync('동기화 완료 · ' + JT.pad(d.getHours()) + ':' + JT.pad(d.getMinutes()), 'ok');
     }).catch(function (e) {
+      if (runPendingMigration()) scheduleSync(); /* 오프라인 등으로 첫 동기화 실패 시에도 구조 전환은 진행 */
       setSync(errMsg(e) + ' 이 기기의 기록은 그대로 보관돼요.', 'err');
     }).then(function () {
       sync.busy = false;
