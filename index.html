@@ -18,6 +18,11 @@
   --navy:#2a5f8f; --sky:#bfe4f8; --sky-d:#a5d6f2; --red:#e8434f; --red-d:#a8212c; --title:#b01f2e; --word:#a3192b;
   --dash:#7cc8ec; --cream:#fff8e7; --live:#f8fbff;
   --ok:#16a34a; --ok-soft:#e7f6ec; --no:#dc2626; --no-soft:#fdecec; --mark:#fff1a8;
+  /* Daniel 플랫폼 공통 토큰: 값은 앱별, 이름은 공통. 새 화면은 --dp-* 사용 (기존 규칙은 그대로 둠) */
+  --dp-bg:var(--bg); --dp-surface:var(--card); --dp-text:var(--text); --dp-muted:var(--sub); --dp-line:var(--line);
+  --dp-accent:var(--red); --dp-ok:var(--ok); --dp-bad:var(--no);
+  --dp-radius:14px; --dp-touch:40px;
+  --dp-font:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   color-scheme: light;
 }
 *{box-sizing:border-box}
@@ -1767,7 +1772,7 @@ main{overflow-wrap:break-word}
   // =====================================================================
   var GH = 'https://api.github.com', GIST_FILE = 'biz-english-data.json';
   var LS_GHTOKEN = 'be_ghtoken', LS_GISTID = 'be_gistid', LS_DELETED = 'be_deleted', LS_SYNCLAST = 'be_synclast';
-  var SY = { token: '', gistId: '', busy: false, again: false, timer: null, state: 'off', msg: '', last: 0 };
+  var SY = { token: '', gistId: '', busy: false, again: false, timer: null, state: 'off', msg: '', last: 0, backoffUntil: 0, failCount: 0, retry: null };
   try {
     SY.token = localStorage.getItem(LS_GHTOKEN) || '';
     SY.gistId = localStorage.getItem(LS_GISTID) || '';
@@ -1782,6 +1787,7 @@ main{overflow-wrap:break-word}
       : code === 'perm' ? '토큰에 Gist 권한이 없어. 토큰 설정에서 Gists를 "Read and write"로 켜 줘.'
       : code === 'net' ? 'GitHub에 연결하지 못했어. 인터넷이나 회사 네트워크를 확인해 줘.'
       : code === 'parse' ? 'Gist 안의 데이터를 읽지 못했어. Gist 파일을 직접 고치지 말아 줘.'
+      : code === 'rate' ? 'GitHub 요청 한도에 걸렸어. 잠시 뒤 다시 해 봐.'
       : 'GitHub 동기화에 실패했어. 잠시 뒤 다시 해 봐.';
   }
   function hhmm(t) { var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
@@ -1807,6 +1813,7 @@ main{overflow-wrap:break-word}
     return '아직 동기화 전이야.';
   }
 
+  function bodyBytes(s) { try { return new TextEncoder().encode(s).length; } catch (e) { return s.length * 3; } }
   // GitHub에 요청 보내기
   async function gh(method, path, body, keepalive) {
     var headers = { 'Authorization': 'Bearer ' + SY.token, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
@@ -1814,15 +1821,32 @@ main{overflow-wrap:break-word}
     if (body) {
       headers['Content-Type'] = 'application/json';
       opt.body = JSON.stringify(body);
-      if (keepalive && opt.body.length < 60000) opt.keepalive = true; // 앱을 닫는 순간에도 끝까지 보내기
+      if (keepalive && bodyBytes(opt.body) < 60000) opt.keepalive = true; // 앱을 닫는 순간에도 끝까지 보내기 (브라우저 한도 64KB → UTF-8 60KB 미만일 때만)
     }
     var r;
     try { r = await fetch(GH + path, opt); }
     catch (e) { throw { sync: 'net' }; }
     var data = null;
     try { data = await r.json(); } catch (e) {}
-    if (!r.ok) throw { sync: r.status === 401 ? 'token' : (r.status === 403 || r.status === 404) ? 'perm' : 'other', status: r.status };
+    if (!r.ok) {
+      // 요청 한도(429, 또는 403 + retry-after / x-ratelimit-remaining=0)는 권한 문제('perm')와 따로 구분
+      var hd = function (k) { try { return r.headers && r.headers.get ? r.headers.get(k) : null; } catch (e) { return null; } };
+      var ra = hd('retry-after'), rem = hd('x-ratelimit-remaining'), rs = hd('x-ratelimit-reset');
+      var rate = r.status === 429 || (r.status === 403 && (ra != null || String(rem) === '0'));
+      throw { sync: r.status === 401 ? 'token' : rate ? 'rate' : (r.status === 403 || r.status === 404) ? 'perm' : 'other', status: r.status, retryAfter: ra, rateReset: rs };
+    }
     return data;
+  }
+  // 요청 한도에 걸리면 자동 동기화를 잠시 멈춤: retry-after > x-ratelimit-reset > 5·10·20분 (수동 동기화·닫을 때 보내기는 막지 않음)
+  function syncBackoffLeft() { var left = (SY.backoffUntil || 0) - Date.now(); return left > 0 ? left : 0; }
+  function syncBackoffSet(e) {
+    var t = Date.now(), n = (SY.failCount || 0) + 1;
+    var ra = parseFloat(e && e.retryAfter), rs = parseFloat(e && e.rateReset);
+    var wait = ra > 0 ? ra * 1000 : rs > 0 ? rs * 1000 - t : 0;
+    if (!(wait > 0)) wait = Math.min(20, 5 * Math.pow(2, n - 1)) * 60000;
+    wait = Math.max(wait, 60000);
+    SY.failCount = n; SY.backoffUntil = t + wait;
+    return wait;
   }
   // talk(전화영어)는 선택 필드: 내용이 있을 때만 넣음 (version은 5 그대로. 예전 기기는 talk를 모르고 지나감)
   // diary(일기)도 같은 방식의 선택 필드 (일기가 하나라도 있을 때만)
@@ -1957,8 +1981,17 @@ main{overflow-wrap:break-word}
     return JSON.stringify(a) + '|' + dk.join(',');
   }
   // 동기화 한 번: 받기 → 합치기 → (달라졌으면) 올리기
-  async function syncNow(leaving) {
+  // leaving: 앱을 닫는 중(keepalive로 올림) · auto: 자동 실행(요청 한도 멈춤 중이면 멈춤이 끝날 때까지 미룸)
+  //   auto === 'pending': 이 기기에 올릴 변경이 있음 → SY.timer로 다시 미룸 (닫을 때 보내기 대상)
+  //   그 밖의 auto(돌아옴·온라인): 받기만 미룸 → SY.retry (닫을 때 보내기 대상 아님, 쓸데없는 요청 방지)
+  async function syncNow(leaving, auto) {
     if (!SY.token) return;
+    if (auto && !leaving && syncBackoffLeft()) {
+      if (auto === 'pending') scheduleSync();
+      else if (!SY.timer) { clearTimeout(SY.retry); SY.retry = setTimeout(function () { SY.retry = null; syncNow(false, true); }, syncBackoffLeft() + 100); }
+      return;
+    }
+    if (SY.retry) { clearTimeout(SY.retry); SY.retry = null; }
     if (SY.timer) { clearTimeout(SY.timer); SY.timer = null; }
     if (SY.busy) { SY.again = true; return; }
     SY.busy = true; setSync('busy');
@@ -1994,20 +2027,25 @@ main{overflow-wrap:break-word}
       }
       SY.last = Date.now();
       try { localStorage.setItem(LS_SYNCLAST, String(SY.last)); } catch (e) {}
+      SY.failCount = 0; SY.backoffUntil = 0;
       setSync('ok');
     } catch (e) {
-      setSync('err', syncReason(e && e.sync));
+      if (e && e.sync === 'rate') {
+        var wait = syncBackoffSet(e);
+        setSync('err', 'GitHub 요청 한도에 걸렸어. 자동 동기화는 약 ' + Math.max(1, Math.ceil(wait / 60000)) + '분 뒤에 다시 해 볼게. 급하면 "지금 동기화"를 눌러 줘.');
+      } else setSync('err', syncReason(e && e.sync));
     } finally {
       SY.busy = false;
-      if (SY.again) { SY.again = false; syncNow(); }
+      if (SY.again) { SY.again = false; syncNow(false, 'pending'); }
     }
   }
-  // 저장할 때마다 바로 보내지 않고 2.5초 모았다가 한 번에
+  // 저장할 때마다 바로 보내지 않고 2.5초 모았다가 한 번에 (요청 한도 멈춤 중이면 멈춤이 끝난 뒤로 미룸)
   function scheduleSync() {
     if (!SY.token) return;
     if (SY.timer) clearTimeout(SY.timer);
-    SY.timer = setTimeout(function () { SY.timer = null; syncNow(); }, 2500);
-    if (!SY.busy) setSync('pending');
+    var left = syncBackoffLeft();
+    SY.timer = setTimeout(function () { SY.timer = null; syncNow(false, 'pending'); }, left ? left + 100 : 2500);
+    if (!SY.busy && !left) setSync('pending');
   }
   // 다른 기기 데이터가 들어오면 지금 화면을 새로 그림 (입력 중이거나 수정 중이면 건드리지 않음)
   function refreshAfterSync() {
@@ -2028,11 +2066,13 @@ main{overflow-wrap:break-word}
     document.addEventListener('visibilitychange', function () {
       if (!SY.token) return;
       if (document.visibilityState === 'hidden') { if (SY.timer) syncNow(true); }
-      else if (Date.now() - SY.last > 30000) syncNow();
+      else if (Date.now() - SY.last > 30000) syncNow(false, true);
     });
   }
   if (typeof window.addEventListener === 'function') {
-    window.addEventListener('online', function () { if (SY.token) syncNow(); });
+    window.addEventListener('online', function () { if (SY.token) syncNow(false, true); });
+    // 탭을 닫거나 다른 페이지로 갈 때도 남은 변경을 올림 (visibility hidden에서 이미 보냈으면 SY.timer가 비어 있어 중복 없음)
+    window.addEventListener('pagehide', function () { if (SY.token && SY.timer) syncNow(true); });
   }
 
   // ===== 화면 그리기 =====
