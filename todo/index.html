@@ -173,14 +173,27 @@ input:focus{outline:2px solid var(--work);outline-offset:-1px}
 .cbar{height:10px;background:var(--bg);border-radius:6px;overflow:hidden;margin-top:4px}
 .cbar i{display:block;height:100%}
 .crow{margin-bottom:10px;font-size:14px}
-.crow .t{display:flex;justify-content:space-between}
+.crow .t{display:flex;justify-content:space-between;gap:8px}
+.crow .t .cn{min-width:0;word-break:break-word}
+.crow .t .cv{flex:none;white-space:nowrap}
+.tbl td{word-break:break-word}
 .note{font-size:13px;color:var(--sub);line-height:1.5}
 .srow{display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .srow input[type=text]{flex:1;min-width:120px}
 .srow input[type=color]{width:40px;height:36px;padding:2px}
 .hrow{padding:10px 0;border-bottom:1px solid var(--line)}
 .hrow .t{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:14px}
-.hrow .t span{flex:1;min-width:0;word-break:break-word}
+/* 제목 span(.ht)에만 flex:1 — 색점(.dot)까지 늘어나던 버그 방지 */
+.hrow .t .ht{flex:1;min-width:0;word-break:break-word}
+.hrow .t .dot{flex:none}
+.hrow .sbtn,.srow .sbtn{min-height:40px;padding:8px 12px}
+.hrow .days{gap:4px}
+.hrow .days button{flex:1;min-width:36px;height:40px;font-size:14px}
+.hmeta{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:13px;color:var(--sub)}
+.hmeta select,.hadd select{flex:1;min-width:0;min-height:40px}
+.hadd{display:flex;flex-direction:column;gap:8px;padding-top:12px}
+.hadd .r{display:flex;gap:6px}
+.hadd .r input{flex:1;min-height:40px}
 .status{font-size:13px;margin-top:8px;color:var(--sub);word-break:break-word}
 .status.err{color:var(--coral)}.status.ok{color:var(--fit)}
 .hidden{display:none}
@@ -660,6 +673,7 @@ var JT = (function () {
   var groupClosed = {}; /* groupId -> true(접힘). 기기별 화면 설정이라 동기화 데이터에 넣지 않음 */
   try { groupClosed = JSON.parse(localStorage.getItem('jt_gclosed') || '{}') || {}; } catch (e) { groupClosed = {}; }
   var quickCat = null, quickText = '';
+  var hNew = { text: '', cat: null, days: JT.ALL_DAYS.slice() }; /* 설정 탭 반복 항목 추가 폼 */
   var sync = { busy: false, again: false, timer: null, msg: '', cls: '' };
   var dragging = null;
 
@@ -950,7 +964,7 @@ var JT = (function () {
     h += '</div><p class="note">진할수록 달성률이 높아요. 파란 테두리는 보호권 적용일이에요.</p></div>';
     h += '<div class="sec"><h3>분류별 달성률 (이번 달)</h3>' + sortedCats().map(function (c) {
       var s = JT.rangeStats(data, JT.monthStart(today), today, c.id);
-      return '<div class="crow"><div class="t"><span>' + esc(c.name) + '</span><span>' + pct(s.rate) + ' (' + s.done + '/' + s.total + ')</span></div>' +
+      return '<div class="crow"><div class="t"><span class="cn">' + esc(c.name) + '</span><span class="cv">' + pct(s.rate) + ' (' + s.done + '/' + s.total + ')</span></div>' +
         '<div class="cbar"><i style="width:' + Math.round((s.rate || 0) * 100) + '%;background:' + esc(c.color) + '"></i></div></div>';
     }).join('') + '</div>';
     return h;
@@ -968,7 +982,7 @@ var JT = (function () {
     }).join('') +
       '<div class="srow"><input type="color" id="newcolor" value="' + PALETTE[cats.length % PALETTE.length] + '" aria-label="새 분류 색"><input type="text" id="newcat" placeholder="새 분류 이름">' +
       '<button class="sbtn pri" data-act="catadd">분류 추가</button></div>' +
-      '<p class="note">분류를 삭제하면 그 분류의 항목은 숨겨지고, 기록은 그대로 보관돼요.</p></div>';
+      '<p class="note">분류를 삭제하면 그 분류의 할 일과 반복 항목이 오늘 탭과 아래 반복 항목 목록에서 모두 사라지고, 지금은 다시 꺼낼 방법이 없어요. 체크 기록은 데이터에 보관돼요. 항목을 남기려면 삭제 전에 아래에서 반복 항목의 분류를 먼저 바꿔 주세요.</p></div>';
 
     var ac = JT.activeCats(data);
     var hs = data.habits.filter(function (x) { return !x.deleted && ac[x.catId]; })
@@ -977,12 +991,26 @@ var JT = (function () {
         return ((ca.order || 0) - (cb.order || 0)) || ((a.groupId ? 0 : 1) - (b.groupId ? 0 : 1)) ||
           String(a.groupId || '').localeCompare(String(b.groupId || '')) || ((a.order || 0) - (b.order || 0));
       });
+    var catOpts = function (sel) {
+      return cats.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
+    };
     h += '<div class="sec"><h3>반복 항목</h3>' + (hs.length ? hs.map(function (x) {
       var c = catById(x.catId);
-      return '<div class="hrow" data-hid="' + esc(x.id) + '"><div class="t"><span class="dot" style="background:' + esc(c.color) + '"></span><span>' + esc(x.title) + ' <small class="tag">· ' + esc(c.name) + (x.groupId ? ' › ' + esc(x.groupTitle || '그룹') : '') + '</small></span>' +
+      return '<div class="hrow" data-hid="' + esc(x.id) + '"><div class="t"><span class="dot" style="background:' + esc(c.color) + '"></span><span class="ht">' + esc(x.title) + ' <small class="tag">· ' + esc(c.name) + (x.groupId ? ' › ' + esc(x.groupTitle || '그룹') : '') + '</small></span>' +
         '<button class="sbtn" data-act="hedit">이름</button><button class="sbtn danger" data-act="hdel">삭제</button></div>' +
+        '<div class="hmeta"><span>분류</span><select class="hcat" aria-label="' + esc(x.title) + ' 분류">' + catOpts(x.catId) + '</select></div>' +
         '<div class="days">' + daysPicker(x.days || [], 'hday') + '</div></div>';
-    }).join('') : '<p class="note">반복 항목이 없어요. 오늘 탭의 + 추가에서 "반복"을 골라 만들어 주세요.</p>') + '</div>';
+    }).join('') : '<p class="note">반복 항목이 없어요. 아래에서 바로 추가하거나, 오늘 탭의 + 추가에서 "반복"을 골라 만들 수 있어요.</p>');
+    if (cats.length) {
+      if (!hNew.cat || !ac[hNew.cat]) hNew.cat = cats[0].id;
+      h += '<div class="hadd"><div class="r"><input type="text" id="hnew" placeholder="새 반복 항목 이름" value="' + esc(hNew.text) + '" aria-label="새 반복 항목 이름"></div>' +
+        '<div class="hmeta"><span>분류</span><select id="hnewcat" aria-label="새 반복 항목 분류">' + catOpts(hNew.cat) + '</select></div>' +
+        '<div class="days">' + daysPicker(hNew.days, 'hnewday') + '</div>' +
+        '<button class="sbtn pri" data-act="hnewadd">반복 항목 추가</button></div>';
+    } else {
+      h += '<p class="note">반복 항목을 추가하려면 먼저 분류를 추가해 주세요.</p>';
+    }
+    h += '<p class="note">그룹(예: 회사 운동)에 속한 항목의 분류를 바꾸면 그룹에서 빠져요. 체크 기록은 그대로 남아요.</p></div>';
 
     var tok = localStorage.getItem(TOKEN) || '';
     h += '<div class="sec"><h3>동기화 (비공개 Gist)</h3>' +
@@ -1050,6 +1078,36 @@ var JT = (function () {
     if (i < 0 || j < 0 || j >= cats.length) return;
     var tmp = cats[i]; cats[i] = cats[j]; cats[j] = tmp;
     JT.applyOrder(cats, now()); commit();
+  }
+
+  /* --- 설정: 반복 항목 추가 / 분류 변경 --- */
+  /* 해당 분류의 마지막 뒤 order (살아 있는 반복 + 오늘 할 일 기준, 오늘 카드 정렬과 같은 범위) */
+  function habitOrderEnd(catId, skipId) {
+    var mx = -1;
+    data.habits.forEach(function (x) { if (!x.deleted && x.catId === catId && x.id !== skipId) mx = Math.max(mx, x.order || 0); });
+    data.todos.forEach(function (x) { if (!x.deleted && x.catId === catId && x.date === today) mx = Math.max(mx, x.order || 0); });
+    return mx + 1;
+  }
+  /* 같은 분류면 아무것도 안 함(false). 바꾸면 그룹 소속 해제, 체크 기록은 habit id 기준이라 그대로 */
+  function changeHabitCat(h, catId, t) {
+    if (!h || !catId || h.catId === catId) return false;
+    h.order = habitOrderEnd(catId, h.id);
+    h.catId = catId;
+    delete h.groupId; delete h.groupTitle;
+    h.updatedAt = t;
+    return true;
+  }
+  function addHabitFromSettings() {
+    var title = (hNew.text || '').trim();
+    if (!title) { focusReq = '#hnew'; render(); return; }
+    var c = catById(hNew.cat);
+    if (!c || c.deleted) { render(); return; }
+    if (!hNew.days.length) { alert('요일을 하나 이상 골라 주세요.'); return; }
+    var t = now();
+    data.habits.push({ id: uid('h'), catId: c.id, title: title, days: hNew.days.slice(), order: habitOrderEnd(c.id), createdAt: t, updatedAt: t, deleted: false });
+    hNew.text = ''; hNew.days = JT.ALL_DAYS.slice();
+    focusReq = '#hnew';
+    commit();
   }
 
   /* ---------- 항목 ⋯ 메뉴 (버튼 / 길게 누르기 / 우클릭) ---------- */
@@ -1181,7 +1239,7 @@ var JT = (function () {
       case 'catdown': moveCat(el.closest('.srow').getAttribute('data-cid'), 1); break;
       case 'catdel': {
         var c = catById(el.closest('.srow').getAttribute('data-cid'));
-        if (c && confirm('"' + c.name + '" 분류를 삭제할까요?\n이 분류의 항목은 숨겨지고 기록은 보관돼요.')) { c.deleted = true; c.updatedAt = t; commit(); }
+        if (c && confirm('"' + c.name + '" 분류를 삭제할까요?\n이 분류의 할 일과 반복 항목이 오늘 탭·설정 목록에서 모두 사라지고 다시 꺼낼 수 없어요. (체크 기록은 데이터에 보관돼요)')) { c.deleted = true; c.updatedAt = t; commit(); }
         break;
       }
       case 'catadd': {
@@ -1197,6 +1255,12 @@ var JT = (function () {
         if (i2 >= 0) { if (h.days.length === 1) { alert('요일은 하나 이상 남겨 주세요.'); break; } h.days.splice(i2, 1); } else h.days.push(dd);
         h.updatedAt = t; commit(); break;
       }
+      case 'hnewday': {
+        var nd = +el.getAttribute('data-d'), nk = hNew.days.indexOf(nd);
+        if (nk >= 0) hNew.days.splice(nk, 1); else hNew.days.push(nd);
+        render(); break;
+      }
+      case 'hnewadd': addHabitFromSettings(); break;
       case 'hedit': editItem({ kind: 'h', id: el.closest('.hrow').getAttribute('data-hid') }); break;
       case 'hdel': delItem({ kind: 'h', id: el.closest('.hrow').getAttribute('data-hid') }); break;
       case 'connect': {
@@ -1229,6 +1293,7 @@ var JT = (function () {
     else if (el.classList.contains('subin')) subOpen[el.getAttribute('data-tid')] = el.value;
     else if (el.classList.contains('gaddin')) gaddText[el.getAttribute('data-gid')] = el.value;
     else if (el.id === 'qin') quickText = el.value;
+    else if (el.id === 'hnew') hNew.text = el.value;
   });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
@@ -1238,9 +1303,18 @@ var JT = (function () {
     else if (el.classList.contains('gaddin')) { e.preventDefault(); addGroupHabit(el.getAttribute('data-cat'), el.getAttribute('data-gid')); }
     else if (el.id === 'qin') { e.preventDefault(); quickAdd(); }
     else if (el.id === 'newcat') { e.preventDefault(); document.querySelector('[data-act="catadd"]').click(); }
+    else if (el.id === 'hnew') { e.preventDefault(); addHabitFromSettings(); }
   });
   document.addEventListener('change', function (e) {
     var el = e.target, row = el.closest && el.closest('.srow[data-cid]');
+    if (el.id === 'hnewcat') { hNew.cat = el.value; return; }
+    if (el.classList && el.classList.contains('hcat')) {
+      var hb = habitById(el.closest('.hrow').getAttribute('data-hid')), nc = catById(el.value);
+      if (!hb || !nc || hb.catId === el.value) return;
+      if (hb.groupId && !confirm('"' + hb.title + '"을(를) "' + nc.name + '" 분류로 옮기면 "' + (hb.groupTitle || '그룹') + '" 그룹에서 빠져요.\n체크 기록은 그대로 남아요. 옮길까요?')) { el.value = hb.catId; return; }
+      if (changeHabitCat(hb, el.value, now())) commit();
+      return;
+    }
     if (row) {
       var c = catById(row.getAttribute('data-cid')); if (!c) return;
       if (el.classList.contains('catname')) { var v = el.value.trim(); if (!v) { el.value = c.name; return; } c.name = v; }
