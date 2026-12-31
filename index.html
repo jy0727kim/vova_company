@@ -582,7 +582,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>제니영어</h1><span class="ver">v46</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>제니영어</h1><span class="ver">v47</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -6201,12 +6201,22 @@ main{overflow-wrap:break-word}
       '<div class="tcal">' + ['월', '화', '수', '목', '금', '토', '일'].map(function (n) { return '<span class="tday dow">' + n + '</span>'; }).join('') + cells + '</div>' +
       '<p class="hint" style="margin:6px 0 0">받아쓰기를 확인하면 그날 도장이 찍혀요.</p></section>';
   }
+  // 오늘 카드 다이얼로그 레벨: 오늘 새 문장 레벨 우선, 없으면 오늘 문장·지금 열린 레벨, 다 끝났으면 마지막 레벨
+  function listenTodayDialogLevel(plan) {
+    var i, it;
+    for (i = 0; i < plan.ids.length; i++) { it = listenById(plan.ids[i]); if (it && !LISTEN.done[it.id]) return it.level; }
+    if (plan.ids.length) { it = listenById(plan.ids[0]); if (it) return it.level; }
+    for (i = 1; i <= 3; i++) if (listenUnlocked(i) && !listenLevelDone(i)) return i;
+    return 3;
+  }
   function listenMapHTML() {
-    var t = listenToday(), plan = listenTodayPlan(), st = listenStats(), ex = listenExamInfo();
+    var t = listenToday(), plan = listenTodayPlan(), st = listenStats(), ex = listenExamInfo(), dlgLv = listenTodayDialogLevel(plan);
+    var dlgDone = !!(LISTEN.dialog && LISTEN.dialog[dlgLv]);
     var h = '<section class="card"><h2 class="ttl">듣기: 문장 구조 훈련</h2>' +
       '<p class="hint" style="margin:4px 0 0">구조 미리보기 → 듣기 → 덩어리 → 받아쓰기 → 따라 말하기. 하루 ' + LISTEN_PER_DAY + '문장 (새 ' + LISTEN_NEW + ' + 복습 ' + LISTEN_REV + ').</p>' +
       '<p class="lstoday"><b>오늘 완료 ' + t + ' / ' + LISTEN_PER_DAY + '</b>' + (t >= LISTEN_PER_DAY ? ' · 오늘 분량 끝! 👏' : '') + '</p>' +
-      '<div class="btnrow"><button class="primary" data-act="lstoday"' + (plan.ids.length ? '' : ' disabled') + '>오늘 ' + LISTEN_PER_DAY + '문장 시작 (새 ' + LISTEN_NEW + ' + 복습 ' + LISTEN_REV + ')</button></div>' +
+      '<div class="btnrow"><button class="primary" data-act="lstoday"' + (plan.ids.length ? '' : ' disabled') + '>오늘 ' + LISTEN_PER_DAY + '문장 시작 (새 ' + LISTEN_NEW + ' + 복습 ' + LISTEN_REV + ')</button>' +
+      '<button class="lsdialogtoday" data-act="lsdlg" data-v="' + dlgLv + '">🎧 남녀 다이얼로그 듣기 (레벨 ' + dlgLv + ')' + (dlgDone ? ' · ✓ 들었음' : '') + '</button></div>' +
       '<p class="hint lsplan" style="margin:4px 0 0">' + (plan.ids.length ? '오늘 구성: 새 ' + plan.fresh + ' + 복습 ' + plan.rev +
         (plan.short ? ' · 복습할 문장이 ' + plan.rev + '개뿐이라 새 문장으로 채웠어요' : '') : '오늘 풀 새 문장·복습 문장이 없어요') + '</p></section>';
     h += listenCalHTML();
