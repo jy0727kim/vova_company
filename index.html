@@ -473,6 +473,30 @@ ins.rpins{text-decoration:none;font-weight:700;border-bottom:2px solid #dc2626}
 .lsans{margin:10px 0 0;font-size:18px;font-weight:700;overflow-wrap:anywhere}
 .lsans .lsmiss{color:var(--no);text-decoration:underline}
 .lsko{margin:4px 0 0;color:var(--sub)}
+/* 듣기 탭 v44: 덩어리 색·미리보기·도장 달력·통계 (움직이는 효과 없음) */
+.lsfire{margin:6px 0 0;font-size:16px}
+.lspat{margin:8px 0 0}
+.lsck{border-radius:6px;padding:1px 4px}
+.lsck.c0{background:rgba(80,140,255,.18)}
+.lsck.c1{background:rgba(255,170,0,.22)}
+.lsck.c2{background:rgba(40,180,90,.2)}
+button.lsck.on{outline:2px solid var(--line)}
+.lschunkko{margin:8px 0 0;padding-left:20px}
+.lschunkko li{margin:2px 0}
+.lsreason{margin:8px 0 0}
+.lsplays{margin:6px 0 0}
+.lscal{border-collapse:collapse;width:100%;max-width:360px;text-align:center;table-layout:fixed}
+.lscal caption{text-align:left;font-weight:700;margin-bottom:4px}
+.lscal th{font-size:12px;color:var(--sub);font-weight:400}
+.lscal td{height:38px;border:1px solid var(--line);vertical-align:top;font-size:12px;position:relative}
+.lscal td.today{outline:2px solid var(--no)}
+.lscal .lsd{display:block;color:var(--sub)}
+.lscal .lsstamp{display:block;font-size:16px;line-height:1}
+.lsstatl{margin:0;padding-left:18px}
+.lsstatl li{margin:3px 0}
+.lsexinfo{margin:8px 0 0}
+.lsscript{margin:10px 0 0;padding-left:20px}
+.lsscript li{margin:6px 0}
 .lsyou{margin:8px 0 0;overflow-wrap:anywhere}
 /* 학습지 탭 (움직이는 효과 없음, 일기 탭과 같은 톤) */
 .twhead{margin:6px 0 0}
@@ -562,7 +586,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>제니영어</h1><span class="ver">v43</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>제니영어</h1><span class="ver">v44</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -1878,7 +1902,7 @@ main{overflow-wrap:break-word}
   //   extra.top = 최상위 모르는 키, extra.talk/diary/worksheet = 그 안의 모르는 키 (entries 등 아는 키 말고)
   // v43: listening(듣기 진도)도 같은 방식의 선택 필드 (진도가 있을 때만)
   var DOC_KEYS = ['app', 'version', 'updatedAt', 'items', 'deleted', 'days', 'talk', 'diary', 'worksheet', 'listening'];
-  var SUB_KEYS = { talk: ['entries', 'att', 'levels'], diary: ['entries'], worksheet: ['entries'], listening: ['done', 'dict', 'days', 'updatedAt'] };
+  var SUB_KEYS = { talk: ['entries', 'att', 'levels'], diary: ['entries'], worksheet: ['entries'], listening: ['done', 'dict', 'days', 'dialog', 'exam', 'updatedAt'] }; // v44 dialog·exam
   function unknownKeys(o, known) {
     var x = null;
     if (o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).forEach(function (k) { if (known.indexOf(k) < 0) { x = x || {}; x[k] = o[k]; } });
@@ -5707,14 +5731,21 @@ main{overflow-wrap:break-word}
       Math.round(acc / ids.length) + '% · 평균 ' + Math.round(wpm / ids.length) + ' WPM</p></section>';
   }
 
-  // ===== 듣기 탭 (v43): 문장 구조 유형별 받아쓰기 → 따라 말하기 =====
+  // ===== 듣기 탭 (v44): 구조 미리보기 → 듣기 → 덩어리 끊어 듣기 → 받아쓰기(단계 힌트) → 채점·틀린 이유 → 따라 말하기 =====
   // 진도는 이 기기 localStorage 'be_listening_v1' + Gist 선택 필드 listening (내용이 있을 때만, version 5 그대로)
-  //   listening = { done: {id: true}, dict: {id: {correct, attempts}}, days: {날짜: 완료 수}, updatedAt }
-  //   합치기: done 합집합 · correct는 한쪽이라도 맞으면 true · attempts 큰 값 · days 날짜별 큰 값 · updatedAt 늦은 값 · 모르는 키 보존
-  //   correct: 마지막으로 받아쓰기 확인했을 때 맞았는지 (틀리면 '복습'으로 남고, 다시 풀어 맞히면 풀림)
+  //   listening = { done: {id: true}, dict: {id: {correct, attempts, streak, due, hint, reason}}, days: {날짜: 완료 수},
+  //                 dialog: {레벨: true}, exam: {날짜: 점수}, updatedAt } (+ 모르는 키는 동기화에서 그대로 보존)
+  //   correct: 마지막으로 받아쓰기 확인했을 때 맞았는지
+  //   복습(due): 틀렸거나 힌트를 쓴 문장은 1일 뒤, 맞힌 문장은 3일 뒤. 힌트 없이 2회 연속 맞히면 졸업(due 없음)
+  //   v43 기록(due 없음)은 틀린 문장이면 오늘 복습 대상, 맞힌 문장이면 복습 없음
+  //   합치기: done 합집합 · dict는 attempts 큰 쪽 기준(due·hint·reason도 그쪽), correct는 한쪽이라도 맞으면 true, attempts·streak 큰 값
+  //           days 날짜별 큰 값 · dialog 합집합 · exam 날짜별 큰 값 · updatedAt 늦은 값 · 모르는 필드 보존
   // =====================================================================
   var LS_LISTEN = 'be_listening_v1';
-  var LISTEN_PER_DAY = 10;
+  var LISTEN_PER_DAY = 10, LISTEN_NEW = 7, LISTEN_REV = 3; // 하루 10문장 = 새 7 + 복습 3
+  var LISTEN_EXAM_N = 10, LISTEN_EXAM_PLAYS = 2, LISTEN_EXAM_GAP = 7; // 실전 점검: 10문장, 문장당 2회, 7일에 한 번
+  var LISTEN_RATES = [0.8, 1, 1.2];
+  var LISTEN_TURN_GOAL = 3;
   var LISTEN_RAW = {
     1: ["Yeah, honestly, that's what we need right now.|솔직히 지금 우리에게 필요한 건 그거예요.",
       "Okay, thanks. I see what you mean now.|알겠어요, 감사해요. 이제 무슨 뜻인지 알겠어요.",
@@ -5747,22 +5778,85 @@ main{overflow-wrap:break-word}
       "What makes this different is the level of detail.|이게 다른 점은 디테일 수준이에요.",
       "We should protect what is already working well.|이미 잘 되고 있는 건 지켜야 해요."]
   };
+  // v44 구조 덩어리: "구조 패턴#덩어리=뜻|덩어리=뜻" (덩어리를 공백 하나로 이으면 원문 그대로)
+  var LISTEN_CHUNK_RAW = {
+    1: ["That's what ___#Yeah, honestly,=솔직히|that's what we need=그게 우리에게 필요한 것|right now.=지금",
+      "I see what ___#Okay, thanks.=알겠어요, 감사해요|I see what you mean=무슨 뜻인지 알겠어요|now.=이제",
+      "What ___ is ___#Sure.=네|What I noticed=제가 알아챈 것|is the delay on Friday.=금요일 지연이에요",
+      "What ___ is ___#Honestly,=솔직히|what matters most right now=지금 가장 중요한 것|is stability.=안정성이에요",
+      "It depends on what ___#Well, it depends on=음, ~에 달려 있어요|what the client approves.=고객이 무엇을 승인하느냐",
+      "Stick to what ___#For now,=지금은|please stick to=~대로 해 주세요|what we agreed on.=우리가 합의한 것",
+      "That's not what ___#To be honest,=솔직히|that's not what I've been hearing=제가 듣던 얘기와 달라요|from the team.=팀에서",
+      "Let me check what ___#Hold on.=잠깐만요|Let me check what we gotta fix=뭘 고쳐야 하는지 확인할게요|before launch.=출시 전에",
+      "What ___ is that ___#Yeah, what makes this tricky=네, 이게 까다로운 이유|is that we don't have=우리가 아직 못 받았다는 것|what we need from HQ yet.=본사에서 필요한 것",
+      "What ___ is, ___ what ___#So, what I'm trying to say is,=그러니까 제 말은|let's focus on=~에 집중하자|what we can control this week.=이번 주에 우리가 통제할 수 있는 것"],
+    2: ["What ___ is ___#What we need first=우리에게 먼저 필요한 것|is a clear timeline.=명확한 일정이에요",
+      "I understand what ___#I understand=이해해요|what you're worried about.=무엇이 걱정되는지",
+      "That's exactly what ___#That's exactly=그게 바로|what I was thinking.=제가 생각하던 것",
+      "Let me explain what ___#Let me explain=설명할게요|what changed=무엇이 바뀌었는지|since yesterday.=어제 이후",
+      "What ___ is that ___#What matters=중요한 것|is that we finish on time.=제시간에 끝내는 거예요",
+      "Can you tell me what ___?#Can you tell me=알려 주시겠어요?|what the customer asked for?=고객이 무엇을 요청했는지",
+      "I know what ___#I know=알아요|what we should do next.=다음에 뭘 해야 할지",
+      "What ___ is how ___#What I like about this plan=이 계획에서 좋은 점|is how simple it is.=얼마나 단순한지예요",
+      "Check what ___#Please check=확인해 주세요|what is still missing.=아직 뭐가 빠졌는지",
+      "What ___ still ___#What we agreed on yesterday=어제 합의한 내용|still stands.=여전히 유효해요"],
+    3: ["What ___ was how ___#What surprised me=놀란 것|was how fast the team replied.=팀이 얼마나 빨리 답했는지예요",
+      "I need to know what ___#I need to know=알아야 해요|what you decided=무엇을 결정했는지|in the meeting.=회의에서",
+      "What ___ is ___#What we cannot do=우리가 할 수 없는 것|is wait another week.=또 일주일 기다리는 거예요",
+      "Be clear about what ___#Let's be clear about=분명히 합시다|what success looks like.=성공이 어떤 모습인지",
+      "What ___ is ___#What the data shows=데이터가 보여주는 것|is a small but steady increase.=작지만 꾸준한 증가예요",
+      "I appreciate what ___#I appreciate=감사해요|what you did=해 주신 일|for the project.=프로젝트를 위해",
+      "What ___ is ___#What I am asking for=제가 요청하는 것|is one more day.=하루만 더예요",
+      "Tell me what ___#Tell me=말해 주세요|what would help you most=무엇이 가장 도움이 될지|right now.=지금",
+      "What ___ is ___#What makes this different=이게 다른 점|is the level of detail.=디테일 수준이에요",
+      "Protect what ___#We should protect=지켜야 해요|what is already working well.=이미 잘 되고 있는 것"]
+  };
   var LISTEN_SET = [];
   [1, 2, 3].forEach(function (lv) {
     LISTEN_RAW[lv].forEach(function (s, i) {
-      var p = s.split('|'), n = pad(i + 1);
-      LISTEN_SET.push({ id: 'what-l' + lv + '-' + n, unit: 1, level: lv, n: i + 1, en: p[0], ko: p[1], audio: 'listening/what-l' + lv + '-' + n + '.mp3' });
+      var p = s.split('|'), n = pad(i + 1), c = LISTEN_CHUNK_RAW[lv][i].split('#');
+      LISTEN_SET.push({ id: 'what-l' + lv + '-' + n, unit: 0, level: lv, n: i + 1, en: p[0], ko: p[1], audio: 'listening/what-l' + lv + '-' + n + '.mp3',
+        pat: c[0], chunks: c[1].split('|').map(function (x) { var q = x.split('='); return { en: q[0], ko: q[1] }; }) });
     });
   });
+  // v44 커리큘럼 14단계 상시 표시 (0 what절 + 1~14). 1~14는 준비 중 잠금 + 핵심 패턴·회의 예문
   var LISTEN_UNITS = [
-    { n: 1, name: 'what절', ex: 'what we need / what I mean', levels: [1, 2, 3] },
-    { n: 2, name: '관계대명사절', ex: 'the person who…, the file that…', levels: [] },
-    { n: 3, name: 'that절', ex: 'I think that…', levels: [] },
-    { n: 4, name: 'whether/if절', ex: 'I wonder whether…', levels: [] },
-    { n: 5, name: '의문사절', ex: 'how / why / when …', levels: [] }
+    { n: 0, name: 'what절', pat: 'What ___ is ___ / I see what ___', ex: 'What matters most right now is stability.', levels: [1, 2, 3] },
+    { n: 1, name: 'that절', pat: 'I think (that) ___', ex: 'I think that we should move the deadline.', levels: [] },
+    { n: 2, name: '관계대명사절', pat: 'the ___ who / that ___', ex: 'The client who called yesterday wants a demo.', levels: [] },
+    { n: 3, name: '관계부사·전치사 관계절', pat: 'the reason why ___ / the team with which ___', ex: 'This is the reason why we changed the plan.', levels: [] },
+    { n: 4, name: '간접의문문', pat: 'Could you tell me when ___?', ex: 'Could you tell me when the report is due?', levels: [] },
+    { n: 5, name: 'to부정사', pat: 'The goal is to ___', ex: 'The goal is to cut costs by ten percent.', levels: [] },
+    { n: 6, name: '동명사·전치사 뒤 -ing', pat: 'look forward to ___ing', ex: "I'm looking forward to working with you.", levels: [] },
+    { n: 7, name: '분사·축약', pat: 'Based on ___, ___ / the file attached', ex: 'Based on the data, we should wait.', levels: [] },
+    { n: 8, name: '현재완료·과거완료', pat: 'have ___ed / had ___ed before ___', ex: "We've already sent the files.", levels: [] },
+    { n: 9, name: '조동사 추측·후회', pat: 'should have ___ / might have ___', ex: 'We should have tested it earlier.', levels: [] },
+    { n: 10, name: '조건·가정', pat: 'If we ___, we could ___', ex: 'If we had more time, we could add that feature.', levels: [] },
+    { n: 11, name: '비교·대조', pat: '___er than ___ / while ___', ex: 'This option is cheaper, while that one is faster.', levels: [] },
+    { n: 12, name: '수동·사역', pat: 'will be ___ed / have it ___ed', ex: 'The contract will be signed next week.', levels: [] },
+    { n: 13, name: '강조·도치·생략', pat: 'It was ___ who ___ / Not only ___', ex: 'It was the client who asked for the change.', levels: [] },
+    { n: 14, name: '연결어·담화 신호', pat: 'That said, ___ / On top of that, ___', ex: 'That said, we still need approval from HQ.', levels: [] }
   ];
+  // 틀린 이유 5가지 (dict.reason 에 키 저장)
+  var LISTEN_REASONS = {
+    weak: ['약한 소리', 'a, the, to, is 같은 기능어는 약하게 들려요. 문장 뼈대를 먼저 떠올리고 빈자리를 채워 보세요.'],
+    link: ['연음·어미', "-s, -ed, 's 같은 끝소리와 이어지는 소리를 놓쳤어요. 단어 끝을 의식하며 다시 들어 보세요."],
+    bound: ['구조 경계', '덩어리가 바뀌는 지점을 놓쳤어요. 덩어리 버튼으로 끊어 들으며 경계를 확인해 보세요.'],
+    vocab: ['모르는 단어', '낯선 단어가 있었을 수 있어요. 빨간 단어의 뜻을 확인하고 소리 내어 읽어 보세요.'],
+    num: ['숫자', '숫자·수량 표현을 놓쳤어요. 숫자는 들리는 즉시 먼저 적어 두는 연습을 해 보세요.']
+  };
+  var LISTEN_WEAK = {};
+  ('a an the to of for and or but in on at by from with as is are was were be been am do does did have has had ' +
+    'i me my we us our you your it its this that they them he she his her can will would should could let').split(' ').forEach(function (w) { LISTEN_WEAK[w] = 1; });
+  var LISTEN_NUMW = {};
+  'zero one two three four five six seven eight nine ten eleven twelve twenty thirty hundred thousand million first second third half'.split(' ').forEach(function (w) { LISTEN_NUMW[w] = 1; });
   function listenById(id) { for (var i = 0; i < LISTEN_SET.length; i++) if (LISTEN_SET[i].id === id) return LISTEN_SET[i]; return null; }
   function listenLevelItems(lv) { return LISTEN_SET.filter(function (x) { return x.level === lv; }); }
+  function listenDialogObj(lv) {
+    var its = listenLevelItems(lv);
+    if (!its.length) return null;
+    return { id: 'what-dialog-l' + lv, level: lv, en: its.map(function (x) { return x.en; }).join(' '), audio: 'listening/what-dialog-l' + lv + '.mp3', lines: its };
+  }
   function cleanListen(o) {
     o = o && typeof o === 'object' && !Array.isArray(o) ? o : {};
     var out = { done: {}, dict: {}, days: {}, updatedAt: Math.max(0, num(o.updatedAt, 0)) };
@@ -5770,13 +5864,26 @@ main{overflow-wrap:break-word}
     if (o.dict && typeof o.dict === 'object') Object.keys(o.dict).forEach(function (k) {
       var e = o.dict[k];
       if (!e || typeof e !== 'object' || Array.isArray(e)) return;
-      out.dict[k] = Object.assign({}, e, { correct: !!e.correct, attempts: Math.max(0, Math.floor(num(e.attempts, 0))) });
+      var x = Object.assign({}, e, { correct: !!e.correct, attempts: Math.max(0, Math.floor(num(e.attempts, 0))) });
+      if ('streak' in x) x.streak = Math.max(0, Math.floor(num(x.streak, 0)));
+      if ('due' in x && !isDay(x.due)) delete x.due;
+      if ('hint' in x) x.hint = !!x.hint;
+      if ('reason' in x && !(typeof x.reason === 'string' && Object.prototype.hasOwnProperty.call(LISTEN_REASONS, x.reason))) delete x.reason;
+      out.dict[k] = x;
     });
     if (o.days && typeof o.days === 'object') Object.keys(o.days).forEach(function (k) { var n = Math.floor(num(o.days[k], 0)); if (isDay(k) && n > 0) out.days[k] = n; });
+    if (o.dialog && typeof o.dialog === 'object' && !Array.isArray(o.dialog)) Object.keys(o.dialog).forEach(function (k) { if (o.dialog[k]) { out.dialog = out.dialog || {}; out.dialog[k] = true; } });
+    if (o.exam && typeof o.exam === 'object' && !Array.isArray(o.exam)) Object.keys(o.exam).forEach(function (k) {
+      var n = Math.floor(num(o.exam[k], -1));
+      if (isDay(k) && n >= 0 && n <= LISTEN_EXAM_N) { out.exam = out.exam || {}; out.exam[k] = n; }
+    });
     return out;
   }
   var LISTEN = cleanListen(load(LS_LISTEN, null));
-  function listenHasData(l) { return !!(l && ((l.done && Object.keys(l.done).length) || (l.dict && Object.keys(l.dict).length) || (l.days && Object.keys(l.days).length))); }
+  function listenHasData(l) {
+    return !!(l && ((l.done && Object.keys(l.done).length) || (l.dict && Object.keys(l.dict).length) || (l.days && Object.keys(l.days).length) ||
+      (l.dialog && typeof l.dialog === 'object' && Object.keys(l.dialog).length) || (l.exam && typeof l.exam === 'object' && Object.keys(l.exam).length)));
+  }
   function mergeListening(l, r) {
     l = cleanListen(l); r = cleanListen(r);
     var out = { done: Object.assign({}, l.done, r.done), dict: {}, days: {}, updatedAt: Math.max(l.updatedAt, r.updatedAt) };
@@ -5784,9 +5891,22 @@ main{overflow-wrap:break-word}
       if (out.dict[k]) return;
       var a = l.dict[k], b = r.dict[k];
       if (!a || !b) { out.dict[k] = a || b; return; }
-      out.dict[k] = Object.assign({}, a, b, { correct: !!(a.correct || b.correct), attempts: Math.max(a.attempts, b.attempts) });
+      // 더 진행된 쪽 = attempts 큰 쪽 (같으면 내용으로 정해 순서와 상관없게)
+      var win = a.attempts !== b.attempts ? (a.attempts > b.attempts ? a : b) : (canonJSON(a) >= canonJSON(b) ? a : b), lose = win === a ? b : a;
+      var m = Object.assign({}, lose, win, { correct: !!(a.correct || b.correct), attempts: Math.max(a.attempts, b.attempts) });
+      if ('streak' in a || 'streak' in b) m.streak = Math.max(a.streak || 0, b.streak || 0);
+      if (isDay(win.due)) m.due = win.due; else delete m.due; // due는 이른 쪽이 아니라 attempts 큰 쪽
+      out.dict[k] = m;
     });
     Object.keys(l.days).concat(Object.keys(r.days)).forEach(function (k) { out.days[k] = Math.max(l.days[k] || 0, r.days[k] || 0); });
+    if (l.dialog || r.dialog) out.dialog = Object.assign({}, l.dialog, r.dialog);
+    if (l.exam || r.exam) {
+      out.exam = {};
+      Object.keys(l.exam || {}).concat(Object.keys(r.exam || {})).forEach(function (k) {
+        var a = l.exam && k in l.exam ? l.exam[k] : -1, b = r.exam && k in r.exam ? r.exam[k] : -1;
+        out.exam[k] = Math.max(a, b);
+      });
+    }
     return out;
   }
   function listenSig(l) { var c = cleanListen(l); delete c.updatedAt; return canonJSON(c); }
@@ -5794,9 +5914,59 @@ main{overflow-wrap:break-word}
   function listenDoneN(lv) { return listenLevelItems(lv).filter(function (x) { return LISTEN.done[x.id]; }).length; }
   function listenLevelDone(lv) { return listenDoneN(lv) === listenLevelItems(lv).length; }
   function listenUnlocked(lv) { return lv === 1 || (!!listenLevelItems(lv).length && listenLevelDone(lv - 1)); }
-  function listenNeedsReview(id) { var d = LISTEN.dict[id]; return !!(d && d.attempts > 0 && !d.correct); }
+  // 레벨별 "틀린 문장만 다시": 마지막에 틀렸거나 힌트를 쓴 문장
+  function listenNeedsReview(id) { var d = LISTEN.dict[id]; return !!(d && d.attempts > 0 && (!d.correct || d.hint)); }
   function listenReviewList(lv) { return listenLevelItems(lv).filter(function (x) { return listenNeedsReview(x.id); }); }
   function listenToday() { return LISTEN.days[today()] || 0; }
+  // ----- 복습 일정 (due) -----
+  function listenDueOf(id) {
+    var d = LISTEN.dict[id];
+    if (!d || !(d.attempts > 0)) return '';
+    if (isDay(d.due)) return d.due;
+    if ((d.streak || 0) >= 2) return ''; // 졸업
+    return d.correct && !d.hint ? '' : today(); // v43 기록(due 없음): 틀린 문장은 오늘 복습
+  }
+  function listenGraduated(id) { var d = LISTEN.dict[id]; return !!(d && d.attempts > 0 && (d.streak || 0) >= 2 && !isDay(d.due)); }
+  function listenDueList() {
+    var t = today();
+    return LISTEN_SET.filter(function (x) { var d = listenDueOf(x.id); return d && d <= t; })
+      .sort(function (a, b) { var da = listenDueOf(a.id), db = listenDueOf(b.id); return da < db ? -1 : da > db ? 1 : 0; });
+  }
+  // 오늘 10문장 = 복습 3 (due 이른 순) + 새 7 (안 푼 문장 순서대로). 복습이 모자라면 새 문장으로, 새 문장이 모자라면 복습으로 채움
+  function listenTodayPlan() {
+    var due = listenDueList(), rev = due.slice(0, LISTEN_REV), seen = {};
+    rev.forEach(function (x) { seen[x.id] = 1; });
+    var fresh = LISTEN_SET.filter(function (x) { return !LISTEN.done[x.id] && !seen[x.id]; }).slice(0, LISTEN_PER_DAY - rev.length);
+    var more = due.slice(LISTEN_REV, LISTEN_REV + Math.max(0, LISTEN_PER_DAY - rev.length - fresh.length));
+    var revAll = rev.concat(more);
+    return { ids: revAll.concat(fresh).map(function (x) { return x.id; }), rev: revAll.length, fresh: fresh.length, short: rev.length < LISTEN_REV && fresh.length > LISTEN_NEW };
+  }
+  // ----- 불꽃·통계·실전 점검 -----
+  function listenStreak() {
+    var t = today(), d = (LISTEN.days[t] || 0) > 0 ? t : addDays(t, -1), n = 0;
+    while ((LISTEN.days[d] || 0) > 0 && n < 3660) { n++; d = addDays(d, -1); }
+    return n;
+  }
+  function listenStats() {
+    var ent = Object.keys(LISTEN.dict).map(function (k) { return LISTEN.dict[k]; }).filter(function (d) { return d.attempts > 0; });
+    var ok = ent.filter(function (d) { return d.correct; }).length, rs = {};
+    Object.keys(LISTEN_REASONS).forEach(function (k) { rs[k] = 0; });
+    ent.forEach(function (d) { if (d.reason && Object.prototype.hasOwnProperty.call(rs, d.reason)) rs[d.reason]++; });
+    return { done: Object.keys(LISTEN.done).length, tried: ent.length, acc: ent.length ? Math.round(ok * 100 / ent.length) : 0, due: listenDueList().length,
+      grad: LISTEN_SET.filter(function (x) { return listenGraduated(x.id); }).length, reasons: rs };
+  }
+  function listenExamInfo() {
+    var ex = LISTEN.exam || {}, ks = Object.keys(ex).filter(isDay).sort(), last = ks.length ? ks[ks.length - 1] : '';
+    var next = last ? addDays(last, LISTEN_EXAM_GAP) : '';
+    return { last: last, score: last ? ex[last] : 0, next: next, can: !last || today() >= next, hist: ks.slice(-5).reverse() };
+  }
+  // 실전 점검 문장: 안 푼 문장 우선, 모자라면 푼 문장 중 덜 푼 것
+  function listenExamPick() {
+    var fresh = LISTEN_SET.filter(function (x) { return !LISTEN.done[x.id]; });
+    var att = function (x) { var d = LISTEN.dict[x.id]; return d ? d.attempts : 0; };
+    var old = LISTEN_SET.filter(function (x) { return LISTEN.done[x.id]; }).sort(function (a, b) { return att(a) - att(b); });
+    return fresh.concat(old).slice(0, LISTEN_EXAM_N).map(function (x) { return x.id; });
+  }
   // 받아쓰기 채점: norm 비교. 틀린 단어 = 정답 단어 중 내 입력과 겹치지 않는 것 (LCS)
   function listenWords(s) { return norm(s).split(' ').filter(Boolean); }
   function listenGrade(input, en) {
@@ -5809,36 +5979,124 @@ main{overflow-wrap:break-word}
     return { ok: !!norm(input) && norm(input) === norm(en), miss: miss };
   }
   function listenHint(en) { return String(en).split(/\s+/).map(function (w) { var m = w.match(/^([^A-Za-z0-9]*)([A-Za-z0-9])([^\s]*)$/); return m ? m[1] + m[2] + m[3].replace(/[A-Za-z0-9]/g, '_') : w; }).join(' '); }
+  function listenBlank(w) { return String(w).replace(/[A-Za-z0-9]/g, '_'); }
+  // 단계 힌트: ① 단어 수·구조 위치 ② 첫 글자 ③ 약한 단어 빈칸 ④ 정답 일부 (앞 단계까지 함께 보임)
+  function listenHintLines(it, lv) {
+    var words = String(it.en).split(/\s+/), out = [];
+    if (lv >= 1) {
+      var wi = -1; it.chunks.forEach(function (c, i) { if (wi < 0 && /\bwhat\b/i.test(c.en)) wi = i; });
+      out.push('① 단어 ' + words.length + '개 · 구조 ' + it.pat + (wi >= 0 ? ' · what절은 덩어리 ' + (wi + 1) : '') + ' · ' +
+        it.chunks.map(function (c) { return c.en.split(/\s+/).map(function () { return '___'; }).join(' '); }).join(' / '));
+    }
+    if (lv >= 2) out.push('② ' + listenHint(it.en));
+    if (lv >= 3) out.push('③ ' + words.map(function (w) { return LISTEN_WEAK[norm(w)] ? listenBlank(w) : w; }).join(' '));
+    if (lv >= 4) { var half = Math.ceil(words.length / 2); out.push('④ ' + words.slice(0, half).join(' ') + ' ' + listenHint(words.slice(half).join(' '))); }
+    return out;
+  }
+  // 틀린 이유 자동 분류 (하나만): 숫자 → 연음·어미 → 구조 경계 → 약한 소리 → 모르는 단어
+  function listenStem(w) {
+    return String(w).replace(/'(s|re|ve|ll|d|m)$/, '').replace(/n't$/, '').replace(/'/g, '')
+      .replace(/ies$/, 'y').replace(/ied$/, 'y').replace(/(ed|es|s)$/, '').replace(/e$/, '');
+  }
+  function listenLinkEq(u, w) {
+    if (u === w) return false;
+    if (u.replace(/'/g, '') === w.replace(/'/g, '')) return true;
+    var a = listenStem(u), b = listenStem(w);
+    return a.length >= 3 && a === b;
+  }
+  function listenReason(input, it, miss) {
+    var a = listenWords(it.en), b = listenWords(input);
+    if (!b.length) return 'vocab';
+    if (!miss.length) return 'bound'; // 단어는 다 들었는데 덧붙이거나 끊은 곳이 다름
+    var mw = miss.map(function (i) { return a[i]; });
+    if (mw.some(function (w) { return /\d/.test(w) || LISTEN_NUMW[w]; }) || b.some(function (u) { return /\d/.test(u); })) return 'num';
+    var aset = {}; a.forEach(function (w) { aset[w] = 1; });
+    var extra = b.filter(function (u) { return !aset[u]; });
+    if (mw.some(function (w) { return extra.some(function (u) { return listenLinkEq(u, w); }); })) return 'link';
+    var ms = {}, idx = 0, ends = [];
+    miss.forEach(function (i) { ms[i] = 1; });
+    (it.chunks || []).forEach(function (c) { idx += listenWords(c.en).length; ends.push(idx - 1); });
+    ends.pop();
+    if (ends.some(function (e) { return ms[e] && ms[e + 1]; })) return 'bound';
+    if (mw.every(function (w) { return LISTEN_WEAK[w]; })) return 'weak';
+    return 'vocab';
+  }
 
   // ----- 화면 상태 -----
-  var LUI = { view: 'map', level: 0, queue: [], idx: 0, input: '', checked: false, res: null, hint: false, spoke: false, rep: false, rate: 1, review: false, gen: 0 };
+  //   kind: level(레벨별) · review(틀린 문장만) · today(오늘 10문장) · exam(실전 점검)
+  //   stage: preview(구조 미리보기) → listen(듣기·받아쓰기)
+  var LUI = { view: 'map', kind: 'level', stage: 'preview', level: 0, queue: [], idx: 0, input: '', checked: false, res: null, hint: false, hintLv: 0, spoke: false,
+    rep: false, rate: 1, review: false, gen: 0, plays: 0, turns: 0, chunkN: -1, chunkPlays: 0, reason: '', score: 0, dlv: 0, script: false };
   function listenCur() { return LUI.view === 'play' ? listenById(LUI.queue[LUI.idx]) : null; }
+  function listenTarget() { return LUI.view === 'dialog' ? listenDialogObj(LUI.dlv) : listenCur(); }
+  function listenBegin(ids, kind, lv) {
+    if (!ids.length) return false;
+    listenStop();
+    LUI.view = 'play'; LUI.kind = kind; LUI.level = lv || 0; LUI.review = kind === 'review'; LUI.queue = ids.slice(); LUI.idx = 0; LUI.score = 0;
+    if (kind === 'exam') LUI.rep = false;
+    listenResetItem();
+    return true;
+  }
   function listenStart(lv, review) {
     if (!listenUnlocked(lv)) return false;
     var list = review ? listenReviewList(lv) : listenLevelItems(lv);
     if (!review && !listenLevelDone(lv)) list = list.filter(function (x) { return !LISTEN.done[x.id]; }); // 하던 레벨은 남은 문장부터
-    if (!list.length) return false;
-    listenStop();
-    LUI.view = 'play'; LUI.level = lv; LUI.review = !!review; LUI.queue = list.map(function (x) { return x.id; }); LUI.idx = 0;
-    listenResetItem();
-    return true;
+    return listenBegin(list.map(function (x) { return x.id; }), review ? 'review' : 'level', lv);
   }
-  function listenResetItem() { LUI.input = ''; LUI.checked = false; LUI.res = null; LUI.hint = false; LUI.spoke = false; }
+  function listenStartToday() { return listenBegin(listenTodayPlan().ids, 'today', 0); }
+  function listenStartExam() { if (!listenExamInfo().can) return false; return listenBegin(listenExamPick(), 'exam', 0); }
+  function listenResetItem() {
+    LUI.input = ''; LUI.checked = false; LUI.res = null; LUI.hint = false; LUI.hintLv = 0; LUI.spoke = false;
+    LUI.plays = 0; LUI.turns = 0; LUI.chunkN = -1; LUI.reason = '';
+    LUI.stage = LUI.kind === 'exam' ? 'listen' : 'preview'; // 실전 점검은 미리보기 없이 바로 듣기
+  }
   function listenCheck() {
     var it = listenCur();
-    if (!it || LUI.checked) return;
-    var res = listenGrade(LUI.input, it.en), d = LISTEN.dict[it.id] || { correct: false, attempts: 0 };
-    LISTEN.dict[it.id] = Object.assign({}, d, { correct: res.ok, attempts: (d.attempts || 0) + 1 });
+    if (!it || LUI.checked || LUI.stage !== 'listen') return;
+    var res = listenGrade(LUI.input, it.en);
+    LUI.checked = true; LUI.res = res; LUI.reason = res.ok ? '' : listenReason(LUI.input, it, res.miss);
+    if (LUI.kind === 'exam') { if (res.ok) LUI.score++; return; } // 실전 점검은 진도·복습에 넣지 않고 점수만
+    var d = LISTEN.dict[it.id] || { correct: false, attempts: 0 }, hint = LUI.hintLv > 0, t = today();
+    var streak = res.ok && !hint ? (d.streak || 0) + 1 : 0;
+    var nd = Object.assign({}, d, { correct: res.ok, attempts: (d.attempts || 0) + 1, streak: streak, hint: hint });
+    if (LUI.reason) nd.reason = LUI.reason;
+    if (!res.ok || hint) nd.due = addDays(t, 1); // 틀렸거나 힌트 → 내일
+    else if (streak >= 2) delete nd.due; // 힌트 없이 2회 연속 정답 → 졸업
+    else nd.due = addDays(t, 3); // 맞힘 → 3일 뒤
+    LISTEN.dict[it.id] = nd;
     LISTEN.done[it.id] = true;
-    var t = today(); LISTEN.days[t] = (LISTEN.days[t] || 0) + 1; // 오늘 완료 수: 받아쓰기를 확인한 문장마다 1
-    LUI.checked = true; LUI.res = res;
+    LISTEN.days[t] = (LISTEN.days[t] || 0) + 1; // 오늘 완료 수: 받아쓰기를 확인한 문장마다 1
     listenSave();
   }
   function listenNext() {
     if (!LUI.checked) return;
     listenStop();
     if (LUI.idx + 1 < LUI.queue.length) { LUI.idx++; listenResetItem(); }
-    else { LUI.view = 'end'; }
+    else {
+      LUI.view = 'end';
+      if (LUI.kind === 'exam') { LISTEN.exam = LISTEN.exam || {}; LISTEN.exam[today()] = LUI.score; listenSave(); }
+    }
+  }
+  // 말하기 차례: 원본을 한 번 들려주고, 문장 길이만큼 쉬며 따라 말하기
+  function listenTurnSec(it) { return Math.max(2, Math.ceil(listenWords(it.en).length * 0.5)); }
+  function listenTurn() {
+    var it = listenCur();
+    if (!it || !LUI.checked) return;
+    LUI.turns++; LUI.rep = false;
+    listenPlay();
+  }
+  // 덩어리 끊어 듣기: 그 덩어리만 기기 음성으로
+  function listenChunk(i) {
+    var it = listenCur();
+    if (!it || !it.chunks[i]) return;
+    listenStop();
+    LUI.chunkN = i; LUI.chunkPlays++;
+    if (!canSpeak) return;
+    try {
+      var u = new SpeechSynthesisUtterance(it.chunks[i].en);
+      u.lang = 'en-US'; u.rate = SPEAK_RATE * LUI.rate; pickVoice(u);
+      speechSynthesis.speak(u);
+    } catch (e) {}
   }
 
   // ----- 음성: listening/*.mp3를 <audio>로, 못 읽으면 기기 음성(speechSynthesis) -----
@@ -5859,8 +6117,9 @@ main{overflow-wrap:break-word}
       speechSynthesis.speak(u);
     } catch (e) {}
   }
+  function listenExamLimited() { return LUI.view === 'play' && LUI.kind === 'exam' && !LUI.checked && LUI.plays >= LISTEN_EXAM_PLAYS; }
   function listenPlay() {
-    var it = listenCur();
+    var it = listenTarget();
     if (!it) return;
     if (!(typeof window !== 'undefined' && window.LISTEN_AUDIO) && typeof document !== 'undefined' && document.createElement && typeof location !== 'undefined' && /^https?:$/.test(location.protocol || '')) {
       var sc = document.createElement('script'); sc.src = 'listening-audio.js';
@@ -5868,7 +6127,10 @@ main{overflow-wrap:break-word}
       sc.onerror = function () { window.LISTEN_AUDIO = {}; listenPlay(); };
       (document.head || document.body).appendChild(sc); return;
     }
+    if (listenExamLimited()) return; // 실전 점검: 문장당 2회까지
     listenStop();
+    LUI.plays++; // 듣기 횟수 카운터
+    if (LUI.view === 'play' && LUI.kind === 'exam') LUI.rep = false;
     var gen = LUI.gen;
     if (LA.fb && LA.id === it.id) { listenSpeakFb(it, gen, 1); return; } // 이 문장 파일이 없다는 걸 이미 앎
     try {
@@ -5889,69 +6151,158 @@ main{overflow-wrap:break-word}
     if (LUI.rep) listenPlay(); else listenStop();
   }
   function listenSetRate(r) {
-    LUI.rate = r === 0.75 ? 0.75 : 1;
+    LUI.rate = LISTEN_RATES.indexOf(r) >= 0 ? r : 1; // 0.8 → 1.0 → 1.2 (0.75 없음)
     if (LA.el) { try { LA.el.playbackRate = LUI.rate; LA.el.defaultPlaybackRate = LUI.rate; } catch (e) {} }
   }
 
   // ----- 그리기 -----
-  function listenCtlHTML() {
-    return '<div class="btnrow lsctl"><button data-act="lsplay">▶ 듣기</button><button data-act="lsagain">↺ 1회 다시</button>' +
-      '<button data-act="lsrep" class="' + (LUI.rep ? 'on' : '') + '" aria-pressed="' + (LUI.rep ? 'true' : 'false') + '">🔁 반복 ' + (LUI.rep ? '켜짐' : '꺼짐') + '</button></div>' +
-      '<div class="seg mini lsrate" role="group" aria-label="속도">' + [0.75, 1].map(function (r) {
-        return '<button data-act="lsrate" data-v="' + r + '" class="' + (LUI.rate === r ? 'on' : '') + '">' + (r === 1 ? '1.0' : '0.75') + '×</button>';
-      }).join('') + '</div>';
+  function listenCtlHTML(exam) {
+    var lim = exam && !LUI.checked, used = lim && LUI.plays >= LISTEN_EXAM_PLAYS, dis = used ? ' disabled' : '';
+    return '<div class="btnrow lsctl"><button data-act="lsplay"' + dis + '>▶ 듣기</button><button data-act="lsagain"' + dis + '>↺ 1회 다시</button>' +
+      (exam ? '' : '<button data-act="lsrep" class="' + (LUI.rep ? 'on' : '') + '" aria-pressed="' + (LUI.rep ? 'true' : 'false') + '">🔁 반복 ' + (LUI.rep ? '켜짐' : '꺼짐') + '</button>') + '</div>' +
+      '<div class="seg mini lsrate" role="group" aria-label="배속">' + LISTEN_RATES.map(function (r) {
+        return '<button data-act="lsrate" data-v="' + r + '" class="' + (LUI.rate === r ? 'on' : '') + '">' + r.toFixed(1) + '×</button>';
+      }).join('') + '</div>' +
+      '<p class="hint lsplays">🎧 들은 횟수 <b>' + LUI.plays + (lim ? ' / ' + LISTEN_EXAM_PLAYS : '') + '</b>' + (used ? ' · 듣기 횟수를 다 썼어요' : '') + '</p>';
+  }
+  function listenCalHTML() {
+    var now = new Date(), y = now.getFullYear(), m = now.getMonth(), first = new Date(y, m, 1).getDay(), dim = new Date(y, m + 1, 0).getDate(), t = today(), cnt = 0;
+    var h = '<table class="lscal"><caption>' + y + '년 ' + (m + 1) + '월</caption><tr>' + '일월화수목금토'.split('').map(function (w) { return '<th>' + w + '</th>'; }).join('') + '</tr><tr>';
+    var i, col = 0;
+    for (i = 0; i < first; i++) { h += '<td></td>'; col++; }
+    for (i = 1; i <= dim; i++) {
+      var ds = y + '-' + pad(m + 1) + '-' + pad(i), on = (LISTEN.days[ds] || 0) > 0;
+      if (on) cnt++;
+      h += '<td class="' + (on ? 'on' : '') + (ds === t ? ' today' : '') + '"><span class="lsd">' + i + '</span>' + (on ? '<span class="lsstamp" title="완료">💮</span>' : '') + '</td>';
+      col++;
+      if (col % 7 === 0 && i < dim) h += '</tr><tr>';
+    }
+    while (col % 7) { h += '<td></td>'; col++; }
+    return h + '</tr></table><p class="hint" style="margin:4px 0 0">이번 달 도장 ' + cnt + '개</p>';
   }
   function listenMapHTML() {
-    var t = listenToday();
+    var t = listenToday(), plan = listenTodayPlan(), st = listenStats(), ex = listenExamInfo(), fire = listenStreak();
     var h = '<section class="card"><h2 class="ttl">듣기: 문장 구조 훈련</h2>' +
-      '<p class="hint" style="margin:4px 0 0">문장 구조 유형별로 들어요. 듣기 → 받아쓰기 → 따라 말하기. 하루 ' + LISTEN_PER_DAY + '문장.</p>' +
-      '<p class="lstoday"><b>오늘 완료 ' + t + ' / ' + LISTEN_PER_DAY + '</b>' + (t >= LISTEN_PER_DAY ? ' · 오늘 분량 끝! 👏' : '') + '</p></section>';
-    h += '<section class="card"><h3>🗺 커리큘럼</h3><ol class="lsmap">';
+      '<p class="hint" style="margin:4px 0 0">구조 미리보기 → 듣기 → 덩어리 → 받아쓰기 → 따라 말하기. 하루 ' + LISTEN_PER_DAY + '문장 (새 ' + LISTEN_NEW + ' + 복습 ' + LISTEN_REV + ').</p>' +
+      '<p class="lstoday"><b>오늘 완료 ' + t + ' / ' + LISTEN_PER_DAY + '</b>' + (t >= LISTEN_PER_DAY ? ' · 오늘 분량 끝! 👏' : '') + '</p>' +
+      '<p class="lsfire">🔥 연속 <b>' + fire + '일</b></p>' +
+      '<div class="btnrow"><button class="primary" data-act="lstoday"' + (plan.ids.length ? '' : ' disabled') + '>오늘 ' + LISTEN_PER_DAY + '문장 시작 (새 ' + LISTEN_NEW + ' + 복습 ' + LISTEN_REV + ')</button></div>' +
+      '<p class="hint lsplan" style="margin:4px 0 0">' + (plan.ids.length ? '오늘 구성: 새 ' + plan.fresh + ' + 복습 ' + plan.rev +
+        (plan.short ? ' · 복습할 문장이 ' + plan.rev + '개뿐이라 새 문장으로 채웠어요' : '') : '오늘 풀 새 문장·복습 문장이 없어요') + '</p></section>';
+    h += '<section class="card"><h3>📅 이번 달 도장</h3>' + listenCalHTML() + '</section>';
+    h += '<section class="card lsstats"><h3>📊 통계</h3><ul class="lsstatl">' +
+      '<li>총 완료 <b>' + st.done + '문장</b></li>' +
+      '<li>받아쓰기 정답률 <b>' + st.acc + '%</b> <span class="hint">(' + st.tried + '문장 기준)</span></li>' +
+      '<li>복습 대기 <b>' + st.due + '문장</b> · 졸업 <b>' + st.grad + '문장</b></li>' +
+      '<li>틀린 이유: ' + Object.keys(LISTEN_REASONS).map(function (k) { return LISTEN_REASONS[k][0] + ' <b>' + st.reasons[k] + '</b>'; }).join(' · ') + '</li></ul></section>';
+    h += '<section class="card lsexam"><h3>🧪 주 1회 실전 점검</h3><p class="hint" style="margin:0">처음 듣는 문장 위주 ' + LISTEN_EXAM_N + '개 · 힌트 없음 · 문장당 듣기 ' + LISTEN_EXAM_PLAYS + '회</p>' +
+      '<p class="lsexinfo">' + (ex.last ? '마지막 점검 <b>' + ex.last + '</b> (' + ex.score + ' / ' + LISTEN_EXAM_N + ') · 다음 점검 가능 <b>' + ex.next + '</b>' : '아직 점검 기록이 없어요') + '</p>' +
+      (ex.hist.length ? '<p class="hint lsexhist" style="margin:0">기록: ' + ex.hist.map(function (d) { return d + ' ' + LISTEN.exam[d] + '/' + LISTEN_EXAM_N; }).join(' · ') + '</p>' : '') +
+      '<div class="btnrow">' + (ex.can ? '<button data-act="lsexam">실전 점검 시작</button>' : '<button data-act="lsexam" disabled>실전 점검 (' + ex.next + '부터)</button>') + '</div></section>';
+    h += '<section class="card"><h3>🗺 커리큘럼 (14단계)</h3><ol class="lsmap">';
     LISTEN_UNITS.forEach(function (u) {
       if (!u.levels.length) {
-        h += '<li class="lsunit lock"><b>' + u.n + ' ' + esc(u.name) + '</b> <span class="lstag">🔒 준비 중</span><br><span class="hint">' + esc(u.ex) + '</span></li>';
+        h += '<li class="lsunit lock"><b>' + u.n + ' ' + esc(u.name) + '</b> <span class="lstag">🔒 준비 중</span><br>' +
+          '<span class="hint">핵심 패턴: ' + esc(u.pat) + '</span><br><span class="hint">회의 예문: ' + esc(u.ex) + '</span></li>';
         return;
       }
-      h += '<li class="lsunit"><b>' + u.n + ' ' + esc(u.name) + '</b><br><span class="hint">' + esc(u.ex) + '</span><div class="lslevels">';
+      h += '<li class="lsunit"><b>' + u.n + ' ' + esc(u.name) + '</b><br><span class="hint">핵심 패턴: ' + esc(u.pat) + '</span><br><span class="hint">회의 예문: ' + esc(u.ex) + '</span><div class="lslevels">';
       u.levels.forEach(function (lv) {
-        var dn = listenDoneN(lv), tot = listenLevelItems(lv).length, open = listenUnlocked(lv), full = dn === tot, rv = listenReviewList(lv).length;
+        var dn = listenDoneN(lv), tot = listenLevelItems(lv).length, open = listenUnlocked(lv), full = dn === tot, rv = listenReviewList(lv).length, dl = !!(LISTEN.dialog && LISTEN.dialog[lv]);
         h += '<div class="lslv' + (open ? '' : ' lock') + '"><span><b>레벨 ' + lv + '</b> ' +
           (!open ? '<span class="lstag">🔒 잠김</span><br><span class="hint">레벨 ' + (lv - 1) + ' 완료하면 열려요</span>'
             : full ? '<span class="lstag ok">✓ 완료</span>' : '<span class="lstag">' + dn + ' / ' + tot + '</span>') +
-          (rv ? ' <span class="lstag rv">복습 ' + rv + '</span>' : '') + '</span>' +
+          (rv ? ' <span class="lstag rv">복습 ' + rv + '</span>' : '') + (dl ? ' <span class="lstag ok">🎧 들었음</span>' : '') + '</span>' +
           '<span class="lsbtns">' + (open ? '<button class="small" data-act="lsstart" data-v="' + lv + '">' + (full ? '다시 연습' : dn ? '이어서' : '시작') + '</button>' : '<button class="small" disabled>잠김</button>') +
-          (open && full && rv ? '<button class="small" data-act="lsreview" data-v="' + lv + '">틀린 문장만 다시</button>' : '') + '</span></div>';
+          (open && full && rv ? '<button class="small" data-act="lsreview" data-v="' + lv + '">틀린 문장만 다시</button>' : '') +
+          '<button class="small" data-act="lsdlg" data-v="' + lv + '">🎧 남녀 다이얼로그 듣기</button></span></div>';
       });
       h += '</div></li>';
     });
     return h + '</ol></section>';
   }
+  function listenChunkAnsHTML(it, missList) {
+    var miss = {}; (missList || []).forEach(function (i) { miss[i] = 1; });
+    var wi = 0;
+    return it.chunks.map(function (c, ci) {
+      return '<span class="lsck c' + (ci % 3) + '">' + c.en.split(/\s+/).map(function (w) {
+        var has = norm(w) !== ''; var cls = has && miss[wi] ? ' class="lsmiss"' : ''; if (has) wi++; return '<span' + cls + '>' + esc(w) + '</span>';
+      }).join(' ') + '</span>';
+    }).join(' ');
+  }
   function listenPlayHTML() {
     var it = listenCur();
     if (!it) { LUI.view = 'map'; return listenMapHTML(); }
-    var h = '<section class="card lscard"><div class="lshead"><b>what절 · 레벨 ' + it.level + (LUI.review ? ' · 복습' : '') + '</b> <span class="hint">' + (LUI.idx + 1) + ' / ' + LUI.queue.length + '</span>' +
-      (listenNeedsReview(it.id) && !LUI.checked ? ' <span class="lstag rv">복습</span>' : '') +
+    var exam = LUI.kind === 'exam';
+    var label = exam ? '🧪 실전 점검' : LUI.kind === 'today' ? '오늘 ' + LISTEN_PER_DAY + '문장 · what절 레벨 ' + it.level : 'what절 · 레벨 ' + it.level + (LUI.review ? ' · 복습' : '');
+    var h = '<section class="card lscard"><div class="lshead"><b>' + label + '</b> <span class="hint">' + (LUI.idx + 1) + ' / ' + LUI.queue.length + '</span>' +
+      (!exam && listenDueOf(it.id) && !LUI.checked ? ' <span class="lstag rv">복습</span>' : '') +
       '<button class="small" data-act="lsmap" style="margin-left:auto">목록</button></div>';
-    h += '<h3>① 듣기</h3>' + listenCtlHTML();
-    h += '<h3>② 받아쓰기</h3>';
+    // ① 구조 미리보기 (실전 점검은 건너뜀)
+    if (!exam && LUI.stage === 'preview') {
+      h += '<h3>① 구조 미리보기</h3><p class="hint" style="margin:0">⏱ 듣기 전 10초 동안 구조와 뜻을 훑어보세요. 듣기를 시작하면 뜻은 숨겨져요.</p>' +
+        '<p class="lspat">구조 <b>' + esc(it.pat) + '</b> · 덩어리 <b>' + it.chunks.length + '개</b></p>' +
+        '<ol class="lschunkko">' + it.chunks.map(function (c, i) { return '<li><span class="lsck c' + (i % 3) + '">덩어리 ' + (i + 1) + '</span> ' + esc(c.ko) + '</li>'; }).join('') + '</ol>' +
+        '<p class="lsko">뜻: ' + esc(it.ko) + '</p>' +
+        '<div class="btnrow"><button class="primary" data-act="lsgo">▶ 듣기 시작</button></div>';
+      return h + '</section>';
+    }
+    h += '<h3>' + (exam ? '듣기' : '② 듣기') + '</h3>' + (exam ? '' : '<p class="lspat">구조 <b>' + esc(it.pat) + '</b> · 덩어리 ' + it.chunks.length + '개</p>') + listenCtlHTML(exam);
+    if (!exam) {
+      h += '<h3>③ 덩어리 끊어 듣기</h3><div class="btnrow lschunks">' + it.chunks.map(function (c, i) {
+        return '<button data-act="lschunk" data-v="' + i + '" class="lsck c' + (i % 3) + (LUI.chunkN === i ? ' on' : '') + '">🔉 덩어리 ' + (i + 1) + '</button>';
+      }).join('') + '</div><p class="hint" style="margin:4px 0 0">' + (canSpeak ? '누르면 그 덩어리만 기기 음성으로 들려줘요.' : '이 기기에서는 기기 음성을 쓸 수 없어요.') + '</p>';
+    }
+    h += '<h3>' + (exam ? '받아쓰기' : '④ 받아쓰기') + '</h3>';
     if (!LUI.checked) {
-      h += '<input id="lsIn" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="들은 문장을 영어로 써 주세요" aria-label="받아쓰기" value="' + esc(LUI.input) + '" data-autofocus>' +
-        (LUI.hint ? '<p class="lshint">💡 ' + esc(listenHint(it.en)) + '</p>' : '') +
-        '<div class="btnrow"><button class="primary" data-act="lscheck">확인</button>' + (LUI.hint ? '' : '<button data-act="lshint">💡 첫 글자 힌트</button>') + '</div>';
+      h += '<input id="lsIn" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="들은 문장을 영어로 써 주세요" aria-label="받아쓰기" value="' + esc(LUI.input) + '" data-autofocus>';
+      if (!exam) h += listenHintLines(it, LUI.hintLv).map(function (x) { return '<p class="lshint">💡' + esc(x) + '</p>'; }).join('');
+      h += '<div class="btnrow"><button class="primary" data-act="lscheck">확인</button>' +
+        (!exam && LUI.hintLv < 4 ? '<button data-act="lshint">💡 힌트 ' + (LUI.hintLv + 1) + ' / 4</button>' : '') + '</div>' +
+        (!exam && LUI.hintLv ? '<p class="hint" style="margin:4px 0 0">힌트를 쓴 문장은 내일 복습으로 다시 나와요.</p>' : '');
     } else {
-      var miss = {}; (LUI.res.miss || []).forEach(function (i) { miss[i] = 1; });
-      var words = String(it.en).split(/\s+/), wi = 0;
-      var shown = words.map(function (w) { var has = norm(w) !== ''; var cls = has && miss[wi] ? ' class="lsmiss"' : ''; if (has) wi++; return '<span' + cls + '>' + esc(w) + '</span>'; }).join(' ');
-      h += '<p class="msg ' + (LUI.res.ok ? 'ok' : 'err') + '">' + (LUI.res.ok ? '✓ 정답이에요!' : '✗ 아쉬워요. 빨간 단어를 다시 들어 보세요. (복습에 남아요)') + '</p>' +
+      h += '<h3>' + (exam ? '채점' : '⑤ 채점') + '</h3>' +
+        '<p class="msg ' + (LUI.res.ok ? 'ok' : 'err') + '">' + (LUI.res.ok ? '✓ 정답이에요!' : '✗ 아쉬워요. 빨간 단어를 다시 들어 보세요.' + (exam ? '' : ' (복습에 남아요)')) + '</p>' +
+        (LUI.reason ? '<p class="lsreason">🔎 틀린 이유: <b>' + LISTEN_REASONS[LUI.reason][0] + '</b> · ' + esc(LISTEN_REASONS[LUI.reason][1]) + '</p>' : '') +
         '<p class="lsyou hint">내 답: ' + (str(LUI.input) ? esc(LUI.input) : '(비어 있음)') + '</p>' +
-        '<p class="lsans">' + shown + '</p><p class="lsko">' + esc(it.ko) + '</p>';
-      h += '<h3>③ 따라 말하기</h3><p class="hint" style="margin:0">들으면서 소리 내어 따라 말해 보세요. 반복 재생을 켜고 여러 번 따라 해도 좋아요.</p>' +
-        '<div class="btnrow"><button data-act="lsspoke" class="' + (LUI.spoke ? 'on' : '') + '">' + (LUI.spoke ? '✓ 말하기 완료' : '🗣 따라 말했어요') + '</button></div>';
-      h += '<h3>④ 다음</h3><div class="btnrow"><button class="primary" data-act="lsnext">' + (LUI.idx + 1 < LUI.queue.length ? '다음 문장 →' : '끝내기') + '</button></div>';
+        '<p class="lsans">' + listenChunkAnsHTML(it, LUI.res.miss) + '</p>' +
+        '<ol class="lschunkko">' + it.chunks.map(function (c, i) { return '<li><span class="lsck c' + (i % 3) + '">' + esc(c.en) + '</span> ' + esc(c.ko) + '</li>'; }).join('') + '</ol>' +
+        '<p class="lsko">' + esc(it.ko) + '</p>';
+      if (!exam) {
+        h += '<h3>⑥ 따라 말하기</h3><p class="hint" style="margin:0">말하기 차례를 누르면 원본을 한 번 들려줘요. 끝나면 약 ' + listenTurnSec(it) + '초 동안 소리 내어 따라 말해 보세요.</p>' +
+          '<div class="btnrow"><button data-act="lsturn">🎙 말하기 차례</button><span class="lstag lsturns">말하기 ' + LUI.turns + ' / ' + LISTEN_TURN_GOAL + '</span></div>' +
+          (LUI.turns ? '<p class="hint lsturnmsg" style="margin:4px 0 0">원본이 끝나면 약 ' + listenTurnSec(it) + '초 쉬어요. 지금 따라 말해 보세요.</p>' : '') +
+          '<div class="btnrow"><button data-act="lsspoke" class="' + (LUI.spoke ? 'on' : '') + '">' + (LUI.spoke ? '✓ 말하기 완료' : '🗣 따라 말했어요') + '</button></div>';
+      }
+      h += '<h3>' + (exam ? '다음' : '⑦ 다음') + '</h3><div class="btnrow"><button class="primary" data-act="lsnext">' + (LUI.idx + 1 < LUI.queue.length ? '다음 문장 →' : '끝내기') + '</button></div>';
     }
     return h + '</section>';
   }
+  function listenDialogHTML() {
+    var o = listenDialogObj(LUI.dlv);
+    if (!o) { LUI.view = 'map'; return listenMapHTML(); }
+    var done = !!(LISTEN.dialog && LISTEN.dialog[o.level]);
+    var h = '<section class="card lscard"><div class="lshead"><b>🎧 남녀 다이얼로그 · 레벨 ' + o.level + '</b>' +
+      '<button class="small" data-act="lsmap" style="margin-left:auto">목록</button></div>' +
+      '<p class="hint" style="margin:6px 0 0">레벨 ' + o.level + '의 ' + o.lines.length + '문장을 남녀가 번갈아 말해요. 대본 없이 먼저 들어 보세요.</p>' +
+      listenCtlHTML(false) +
+      '<div class="btnrow"><button data-act="lsscript" class="' + (LUI.script ? 'on' : '') + '" aria-pressed="' + (LUI.script ? 'true' : 'false') + '">📜 대본 ' + (LUI.script ? '숨기기' : '보기') + '</button>' +
+      '<button data-act="lsdlgdone" class="' + (done ? 'on' : '') + '">' + (done ? '✓ 들었음' : '들었음 체크') + '</button></div>';
+    if (LUI.script) h += '<ol class="lsscript">' + o.lines.map(function (x, i) { return '<li><b>' + (i % 2 ? 'B' : 'A') + '</b> ' + esc(x.en) + '<br><span class="hint">' + esc(x.ko) + '</span></li>'; }).join('') + '</ol>';
+    return h + '</section>';
+  }
   function listenEndHTML() {
+    if (LUI.kind === 'exam') {
+      var ex = listenExamInfo();
+      return '<section class="card"><h2 class="ttl">🧪 실전 점검 끝</h2><p class="lsexscore">점수 <b>' + LUI.score + ' / ' + LUI.queue.length + '</b></p>' +
+        '<p class="hint">기록 날짜 ' + ex.last + ' · 다음 점검 가능 ' + ex.next + '</p><div class="btnrow"><button data-act="lsmap">목록으로</button></div></section>';
+    }
+    if (LUI.kind === 'today') {
+      var td = listenToday();
+      return '<section class="card"><h2 class="ttl">' + (td >= LISTEN_PER_DAY ? '🎉 오늘 ' + LISTEN_PER_DAY + '문장 끝!' : '오늘 연습 끝') + '</h2>' +
+        '<p>오늘 완료 <b>' + td + ' / ' + LISTEN_PER_DAY + '</b> · 🔥 연속 ' + listenStreak() + '일 · 복습 대기 ' + listenDueList().length + '문장</p>' +
+        '<div class="btnrow"><button data-act="lsmap">목록으로</button></div></section>';
+    }
     var lv = LUI.level, full = listenLevelDone(lv), rv = listenReviewList(lv).length;
     var h = '<section class="card"><h2 class="ttl">' + (full ? '🎉 레벨 ' + lv + ' 완료!' : '레벨 ' + lv + ' 연습 끝') + '</h2>' +
       '<p>오늘 완료 <b>' + listenToday() + ' / ' + LISTEN_PER_DAY + '</b>' + (rv ? ' · 복습 ' + rv + '문장' : ' · 틀린 문장 없음') + '</p>' +
@@ -5962,6 +6313,7 @@ main{overflow-wrap:break-word}
   }
   function viewListening() {
     if (LUI.view === 'play') return listenPlayHTML();
+    if (LUI.view === 'dialog') return listenDialogHTML();
     if (LUI.view === 'end') return listenEndHTML();
     return listenMapHTML();
   }
@@ -6049,10 +6401,11 @@ main{overflow-wrap:break-word}
       try { plan = importPlan(JSON.parse(rd.result)); } catch (e) { plan = null; }
       if (!plan) { alert('백업 파일을 읽지 못했어. 내보내기로 만든 파일인지 확인해 줘. (아무것도 바꾸지 않았어)'); return; }
       var tn = plan.talkAdd.length, ln = plan.levelAdd.length, yn = plan.diaryAdd.length, wn = plan.wsAdd.length;
-      if (!plan.add.length && !tn && !ln && !yn && !wn) { alert('가져올 새 항목이 없어. 파일의 ' + plan.total + '개는 이미 있거나 쓸 수 없어서 건너뛰었어.'); return; }
+      // v44: 듣기 진도만 있는 백업도 합치기
+      if (!plan.add.length && !tn && !ln && !yn && !wn && !plan.listening) { alert('가져올 새 항목이 없어. 파일의 ' + plan.total + '개는 이미 있거나 쓸 수 없어서 건너뛰었어.'); return; }
       // 실제로 넣기 전에 확인 (기존 항목은 고치거나 지우지 않고 새 항목만 더함)
       if (!confirm('파일에서 ' + plan.total + '개를 읽었어.\n새로 더할 항목: ' + plan.add.length + '개\n이미 있거나 쓸 수 없어서 건너뛸 항목: ' + plan.skipped + '개' +
-        (tn ? '\n새로 더할 전화영어 문장: ' + tn + '개' : '') + (ln ? '\n새로 더할 레벨 테스트 기록: ' + ln + '개' : '') + (yn ? '\n새로 더할 일기: ' + yn + '개' : '') + (wn ? '\n새로 더할 학습지 첨삭: ' + wn + '개' : '') + '\n\n지금 단어장 ' + S.items.length + '개는 그대로 두고 더할게. 가져올까?')) return;
+        (tn ? '\n새로 더할 전화영어 문장: ' + tn + '개' : '') + (ln ? '\n새로 더할 레벨 테스트 기록: ' + ln + '개' : '') + (yn ? '\n새로 더할 일기: ' + yn + '개' : '') + (wn ? '\n새로 더할 학습지 첨삭: ' + wn + '개' : '') + (plan.listening ? '\n듣기 진도: 지금 진도와 합치기' : '') + '\n\n지금 단어장 ' + S.items.length + '개는 그대로 두고 더할게. 가져올까?')) return;
       plan.add.forEach(function (a) { S.items.push(newItem(a.type, a.fields)); });
       if (plan.days) { ACT = mergeDays(ACT, plan.days); store(LS_DAYS, ACT); }
       if (tn || ln || plan.talkAtt) {
@@ -6268,18 +6621,26 @@ main{overflow-wrap:break-word}
       case 'prretry': var keepKind = S.pr.kind; prReset(); S.pr.retry = true; S.pr.kind = keepKind; render(); break;
       case 'prprev': prMove(-1); break;
       case 'prnext': prMove(1); break;
-      // 듣기 (v43)
-      case 'lsstart': if (listenStart(Number(v), false)) { render(); listenPlay(); } break;
-      case 'lsreview': if (listenStart(Number(v), true)) { render(); listenPlay(); } break;
+      // 듣기 (v43, v44: 구조 미리보기 먼저 → '듣기 시작'을 눌러야 재생)
+      case 'lsstart': if (listenStart(Number(v), false)) render(); break;
+      case 'lsreview': if (listenStart(Number(v), true)) render(); break;
+      case 'lstoday': if (listenStartToday()) render(); break; // 오늘 10문장 (새 7 + 복습 3)
+      case 'lsexam': if (listenStartExam()) { listenPlay(); render(); } break; // 실전 점검: 미리보기 없이 바로 듣기
+      case 'lsgo': if (LUI.view === 'play' && LUI.stage === 'preview') { LUI.stage = 'listen'; listenPlay(); render(); } break;
       case 'lsmap': listenStop(); LUI.view = 'map'; render(); break;
-      case 'lsplay': listenPlay(); break;
+      case 'lsplay': listenPlay(); render(); break;
       case 'lsagain': LUI.rep = false; listenPlay(); render(); break; // 1회 다시: 반복은 끄고 처음부터 한 번
-      case 'lsrep': listenSetRep(!LUI.rep); render(); break;
+      case 'lsrep': if (!(LUI.view === 'play' && LUI.kind === 'exam')) { listenSetRep(!LUI.rep); render(); } break;
       case 'lsrate': listenSetRate(Number(v)); render(); break;
-      case 'lshint': LUI.hint = true; render(); break;
+      case 'lshint': if (LUI.kind !== 'exam' && LUI.hintLv < 4) { LUI.hintLv++; LUI.hint = true; } render(); break; // 힌트 4단계
+      case 'lschunk': listenChunk(Number(v)); render(); break;
       case 'lscheck': listenCheck(); render(); break;
+      case 'lsturn': listenTurn(); render(); break;
       case 'lsspoke': LUI.spoke = !LUI.spoke; render(); break;
-      case 'lsnext': listenNext(); render(); if (LUI.view === 'play') listenPlay(); break;
+      case 'lsnext': listenNext(); if (LUI.view === 'play' && LUI.stage === 'listen') listenPlay(); render(); break;
+      case 'lsdlg': listenStop(); LUI.view = 'dialog'; LUI.dlv = Number(v); LUI.plays = 0; LUI.script = false; render(); break;
+      case 'lsscript': LUI.script = !LUI.script; render(); break;
+      case 'lsdlgdone': if (LUI.view === 'dialog') { LISTEN.dialog = LISTEN.dialog || {}; LISTEN.dialog[LUI.dlv] = true; listenSave(); render(); } break;
     }
   });
 
