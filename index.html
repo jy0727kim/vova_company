@@ -582,7 +582,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>제니영어</h1><span class="ver">v47</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>제니영어</h1><span class="ver">v48</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -2672,7 +2672,9 @@ main{overflow-wrap:break-word}
   // t일 지났을 때 기억하고 있을 확률
   function fR(t, s) { return Math.pow(1 + F_FACTOR * t / Math.max(s, 0.01), F_DECAY); }
   // 기억 확률이 목표 기억률로 떨어지는 날 수
-  function fIvl(s) { return Math.min(365, Math.max(1, Math.round(s / F_FACTOR * (Math.pow(retention(), 1 / F_DECAY) - 1)))); }
+  // v48: 최대 복습 간격 60일, 한 번에 이전 간격의 2.5배까지만 늘어남
+  var MAX_IVL = 60, IVL_GROWTH = 2.5;
+  function fIvl(s) { return Math.min(MAX_IVL, Math.max(1, Math.round(s / F_FACTOR * (Math.pow(retention(), 1 / F_DECAY) - 1)))); }
   function clampD(d) { return Math.min(10, Math.max(1, d)); }
   function fD0(g) { return clampD(FSRS_W[4] - (g - 3) * FSRS_W[5]); }
   function fNextD(d, g) { var nd = d - FSRS_W[6] * (g - 3); return clampD(FSRS_W[7] * fD0(3) + (1 - FSRS_W[7]) * nd); }
@@ -2726,16 +2728,29 @@ main{overflow-wrap:break-word}
     return s;
   }
   // 4개 등급의 다음 간격 (어려움 ≤ 알맞음 < 쉬움이 되게 맞춤)
+  // v48: 이전 간격 (ivl, 없으면 stab으로 추정). 새 항목은 0 = 성장 제한 없음
+  function prevIvl(it) {
+    if (it.ivl > 0) return it.ivl;
+    return it.seen && it.stab > 0 ? fIvl(it.stab) : 0;
+  }
+  // v48: 간격 상한 = min(60일, 이전 간격 × 2.5)
+  function ivlCap(it) {
+    var p = prevIvl(it);
+    return p > 0 ? Math.min(MAX_IVL, Math.max(1, Math.floor(p * IVL_GROWTH))) : MAX_IVL;
+  }
   function gradeDays(it, repeated) {
     var d = [0, 0, 0, 0, 0];
     for (var g = 1; g <= 4; g++) d[g] = nextState(it, g, repeated).days;
     if (d[2] && d[3] && d[2] > d[3]) d[2] = d[3];
     if (d[3] && d[2] && d[3] < d[2]) d[3] = d[2];
     if (d[4] && d[3] && d[4] <= d[3]) d[4] = d[3] + 1;
+    // 순서 보정 뒤에 상한 적용 (상한에 걸리면 알맞음·쉬움이 같은 날일 수 있음)
+    var cap = ivlCap(it);
+    for (g = 1; g <= 4; g++) if (d[g] > cap) d[g] = cap;
     return d;
   }
   function daysLabel(d) {
-    return !d ? '오늘 다시' : d < 30 ? d + '일 뒤' : d < 365 ? Math.round(d / 30) + '달 뒤' : '1년 뒤';
+    return !d ? '오늘 다시' : d < 30 ? d + '일 뒤' : Math.round(d / 30) + '달 뒤';
   }
   // 기억 상태를 쉬운 말로 (단어장에 표시)
   function memoryText(it) {
