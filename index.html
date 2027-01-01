@@ -582,7 +582,7 @@ main{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><h1>제니영어</h1><span class="ver">v48</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
+<header><h1>제니영어</h1><span class="ver">v49</span><span class="ver" id="syncStat" style="margin-left:auto"></span></header>
 <main id="app"></main>
 <div id="actbar" class="actbar"></div>
 <nav class="tabs">
@@ -6901,6 +6901,13 @@ main{overflow-wrap:break-word}
       P.h = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 0;
       P.cv.width = Math.round(P.w * P.dpr); P.cv.height = Math.round(P.h * P.dpr);
       P.cv.style.width = P.w + 'px'; P.cv.style.height = P.h + 'px';
+      // v49: html zoom(기본 90%)이 캔버스까지 줄여 화면 끝 10%에 잉크가 못 닿던 문제.
+      // 캔버스에만 역배율 zoom을 걸어 표시 크기를 화면 전체로 되돌리고, 그래도 모자라면 실측으로 보정
+      try {
+        var z = parseFloat(document.documentElement && document.documentElement.style && document.documentElement.style.zoom);
+        P.cv.style.zoom = (z > 0 && z !== 1) ? String(1 / z) : '';
+      } catch (x) {}
+      ensureCover();
       if (P.active) { P.active.r = null; P.active.rOk = false; } // v38: 크기가 바뀌면 rect 캐시 버림
       draw(P.now()); // 남은 획은 같은 좌표로 다시 그림
     }
@@ -6934,6 +6941,19 @@ main{overflow-wrap:break-word}
       if (P.raf || !P.segs.length) return;
       var raf = window.requestAnimationFrame ? window.requestAnimationFrame.bind(window) : function (f) { return setTimeout(f, 16); };
       P.raf = raf(frame) || 1;
+    }
+    // v49: 캔버스 표시 영역이 화면 전체를 덮는지 실측해, 모자라면 CSS 크기를 키워 끝까지 닿게 함.
+    // (zoom 역배율이 안 먹는 브라우저·zoom 설정 변경 직후에도 동작) 최신 rect를 반환
+    function ensureCover() {
+      var r = getRect();
+      if (!r || !P.w || !P.h) return r;
+      if (Math.abs(r.width - P.w) > 2 || Math.abs(r.height - P.h) > 2) {
+        var cw = parseFloat(P.cv.style.width) || P.w, ch = parseFloat(P.cv.style.height) || P.h;
+        P.cv.style.width = (cw * P.w / r.width) + 'px';
+        P.cv.style.height = (ch * P.h / r.height) + 'px';
+        r = getRect() || r;
+      }
+      return r;
     }
     // v38: 포인터 clientX/Y(viewport 좌표) → 캔버스 좌표. html zoom(기본 90%)이면 캔버스 표시 크기가 줄어드므로
     // 실제 표시 영역(getBoundingClientRect) 기준으로 변환. rect가 없거나 폭·높이 0이면 기존 좌표 그대로(폴백)
@@ -6974,7 +6994,7 @@ main{overflow-wrap:break-word}
       if (!P.cv) return;
       if (e.pointerType === 'pen') {
         stop(e);
-        var r = getRect(), q = toCanvas(e, r); // v38: down 때 rect를 한 번 잡아 active에 보관 (move는 이것을 씀)
+        var r = ensureCover(), q = toCanvas(e, r); // v49: 끝까지 닿게 표시 영역 보정 후, v38처럼 rect를 active에 보관
         P.active = { id: e.pointerId, x: q.x, y: q.y, erase: isEraser(e), r: r, rOk: true };
         if (P.active.erase) eraseAt(q.x, q.y);
         else { addSeg(q.x, q.y, q.x, q.y, width(e)); draw(P.now()); kick(); } // 톡 찍어도 점이 보이게
@@ -7003,7 +7023,15 @@ main{overflow-wrap:break-word}
       if (!P.cv) return;
       if (e.pointerType === 'pen') {
         stop(e);
-        if (P.active && P.active.id === e.pointerId) { P.active = null; P.lastPenUp = P.now(); touchAct(); release(e); kick(); } // v41: 뗀(up/cancel) 시점부터 2초 타이머
+        if (P.active && P.active.id === e.pointerId) {
+          var a2 = P.active;
+          // v49: 뗀 지점까지 마지막 선분을 이어 획 끝이 짧게 끊기지 않게 (cancel·좌표 없음·큰 점프는 제외)
+          if (e.type !== 'pointercancel' && !a2.erase && typeof e.clientX === 'number' && typeof e.clientY === 'number' && (e.clientX || e.clientY)) {
+            var q2 = toCanvas(e, a2.r), dx2 = q2.x - a2.x, dy2 = q2.y - a2.y, d2 = Math.sqrt(dx2 * dx2 + dy2 * dy2);
+            if (d2 > 0.5 && d2 <= 120) addSeg(a2.x, a2.y, q2.x, q2.y, width(e));
+          }
+          P.active = null; P.lastPenUp = P.now(); touchAct(); release(e); kick();
+        } // v41: 뗀(up/cancel) 시점부터 2초 타이머
       } else if (e.pointerType === 'touch' && P.palm[e.pointerId]) { stop(e); delete P.palm[e.pointerId]; }
     }
     // 펜 탭·손바닥이 버튼 click으로 이어지지 않게
@@ -7030,7 +7058,7 @@ main{overflow-wrap:break-word}
       window.addEventListener('resize', resize);
     }
     return { P: P, on: on, IDLE_HOLD: IDLE_HOLD, IDLE_FADE: IDLE_FADE, COLOR: COLOR, draw: draw, frame: frame, resize: resize, alphaAt: alphaAt, toCanvas: toCanvas, getRect: getRect,
-      segs: function () { return P.segs; } };
+      ensureCover: ensureCover, segs: function () { return P.segs; } };
   })();
 
   render();
