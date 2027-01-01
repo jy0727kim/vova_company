@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>캥거루 영어 기출</title>
+<style>
+:root{
+  --bg:#FFF8EC; --card:#FFFFFF; --orange:#F97316; --orange-d:#C2410C; --orange-l:#FFEDD5;
+  --brown:#4A2C17; --muted:#7A5A43; --line:#F1D9B5;
+  --ok:#166534; --ok-bg:#DCFCE7; --bad:#991B1B; --bad-bg:#FEE2E2; --blank-bg:#EFEAE4;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--brown);
+  font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  font-size:18px;line-height:1.55}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;min-width:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);
+  padding:6px 14px;cursor:pointer;
+  transition:background-color .15s,color .15s,border-color .15s,opacity .15s}
+button:hover{border-color:var(--orange)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+button.primary{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:700}
+button.primary:hover{background:var(--orange-d);border-color:var(--orange-d)}
+button.on{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+a{color:var(--orange-d)}
+a.btnlink{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border-radius:12px;border:2px solid var(--orange);
+  background:var(--card);font-weight:700;text-decoration:none;transition:background-color .15s,color .15s}
+a.btnlink:hover{background:var(--orange-l)}
+.wrap{max-width:1280px;margin:0 auto;padding:12px}
+header.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+header.top h1{margin:0;font-size:1.6rem}
+.ver{font-size:.85rem;color:var(--muted);font-weight:400;margin-left:6px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.note{font-size:.9rem;color:var(--muted)}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px;margin:10px 0}
+nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0;position:sticky;top:0;
+  background:var(--bg);padding:6px 0;z-index:5}
+nav.tabs button{font-weight:700;font-size:1.05rem}
+h2{font-size:1.35rem;margin:6px 0 10px}
+h3{font-size:1.15rem;margin:4px 0 8px}
+.grid-years{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.year-card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px}
+.year-card .y{font-size:1.5rem;font-weight:800;color:var(--orange-d)}
+.stat{font-size:.95rem;color:var(--muted)}
+.exam-layout{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:900px){ .exam-layout{grid-template-columns:minmax(0,1.35fr) minmax(360px,1fr)} }
+.pdfbox iframe{width:100%;height:65vh;border:2px solid var(--line);border-radius:14px;background:#fff}
+@media (min-width:900px){ .pdfbox iframe{height:calc(100vh - 160px)} .sheet{max-height:calc(100vh - 110px);overflow:auto} }
+.timer{font-size:1.6rem;font-weight:800;font-variant-numeric:tabular-nums;min-width:5ch}
+.timer.low{color:var(--bad)}
+.banner{background:var(--bad-bg);color:var(--bad);border-radius:12px;padding:10px 14px;font-weight:700}
+.qrow{display:grid;grid-template-columns:3.2em 1fr;gap:6px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line)}
+.qid{font-weight:800}
+.qid small{display:block;font-weight:400;font-size:.75rem;color:var(--muted)}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts button{min-width:48px;padding:6px 8px;font-weight:700}
+.opts button.clear{font-weight:400;font-size:.85rem;color:var(--muted)}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:center}
+tr.st-correct td{background:var(--ok-bg)}
+tr.st-wrong td{background:var(--bad-bg)}
+tr.st-blank td{background:var(--blank-bg)}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--orange-l)}
+.big{font-size:2.4rem;font-weight:800;color:var(--orange-d)}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.85rem;background:var(--orange-l);color:var(--orange-d);font-weight:700}
+.overlay{position:fixed;inset:0;background:rgba(74,44,23,.45);display:flex;align-items:flex-start;justify-content:center;
+  padding:16px;overflow:auto;z-index:50}
+.modal{background:var(--card);border-radius:20px;max-width:760px;width:100%;padding:18px;border:3px solid var(--orange)}
+.qtext{white-space:pre-line;background:#FFFBF3;border:2px solid var(--line);border-radius:14px;padding:12px;font-size:1.05rem}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border-radius:999px;padding:4px 12px;min-height:44px}
+.chip .ko{color:var(--orange-d);font-weight:700}
+.bars .bar-row{display:grid;grid-template-columns:minmax(120px,40%) 1fr;gap:8px;align-items:center;margin:6px 0}
+.bar-track{background:var(--blank-bg);border-radius:10px;height:28px;position:relative;overflow:hidden}
+.bar-fill{background:var(--orange);height:100%;border-radius:10px}
+.bar-val{position:absolute;left:8px;top:2px;font-weight:700;font-size:.9rem;color:var(--brown)}
+.type-btns{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.choices{display:grid;grid-template-columns:1fr;gap:8px}
+@media (min-width:600px){ .choices{grid-template-columns:1fr 1fr} }
+.choices button{text-align:left;font-size:1.05rem}
+.choices button.right{background:var(--ok-bg);border-color:var(--ok);color:var(--ok);font-weight:700}
+.choices button.wrongpick{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+.feedback.ok{color:var(--ok);font-weight:800}
+.feedback.bad{color:var(--bad);font-weight:800}
+.help{background:var(--orange-l);border-radius:12px;padding:10px}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.vcard{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px}
+.vcard.known{border-color:var(--ok)}
+.vcard .w{font-size:1.2rem;font-weight:800;width:100%;text-align:left;border:none;padding:4px 0;background:transparent}
+.vcard .detail{margin-top:4px}
+.vcard label{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+.vcard input[type=checkbox]{width:26px;height:26px;accent-color:var(--orange)}
+.progress{background:var(--blank-bg);border-radius:10px;height:22px;overflow:hidden}
+.progress > div{background:var(--ok);height:100%}
+input[type=search]{min-height:44px;border:2px solid var(--line);border-radius:12px;padding:6px 12px;width:100%;max-width:420px;background:#fff}
+.hidden{display:none !important}
+.sr{position:absolute;left:-9999px}
+.mini-table{margin:10px 0;max-width:420px}
+.mini-table th{background:var(--orange-l)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <header class="top">
+    <h1>캥거루 영어 기출<span class="ver">v1</span></h1>
+    <div class="row" id="profiles" role="group" aria-label="프로필"></div>
+  </header>
+  <div class="row note">
+    <span>📱 기록은 <b>이 기기(이 브라우저)에만</b> 저장돼요. 다른 기기로 옮기려면 백업을 쓰세요.</span>
+    <button type="button" data-action="export">백업 내보내기</button>
+    <button type="button" data-action="import">백업 가져오기</button>
+    <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+  </div>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <main id="main"></main>
+  <p class="note">문제 PDF 출처: Mathematikwettbewerb Känguru e.V. (mathe-kaenguru.de) 공식 기출 자료예요. PDF가 화면 안에서 안 보이면 “새 창에서 열기”를 눌러 주세요.</p>
+</div>
+<div id="modalRoot"></div>
+
+<script src="data.js"></script>
+
+<!-- ===== 순수 로직 (DOM 없음, 테스트에서 이 블록만 실행해 검증) ===== -->
+<script id="kaenguru-logic">
+(function (root) {
+  'use strict';
+  var POINTS = { A: 3, B: 4, C: 5 };
+  var START_POINTS = 24, MAX_POINTS = 120, EXAM_SECONDS = 75 * 60;
+
+  function pointsFor(id) { return POINTS[String(id).charAt(0)] || 0; }
+
+  // 채점: 기본 24점, 정답 +배점, 오답 -배점/4, 무답 0, 0~120으로 제한
+  function scoreExam(questions, answers) {
+    answers = answers || {};
+    var total = START_POINTS, correct = 0, wrong = 0, blank = 0, rows = [];
+    questions.forEach(function (q) {
+      var mine = answers[q.id] || '', delta = 0, status;
+      if (!mine) { status = 'blank'; blank++; }
+      else if (mine === q.answer) { status = 'correct'; delta = q.points; correct++; }
+      else { status = 'wrong'; delta = -q.points / 4; wrong++; }
+      total += delta;
+      rows.push({ id: q.id, mine: mine, answer: q.answer, points: q.points, delta: delta, status: status });
+    });
+    var score = Math.max(0, Math.min(MAX_POINTS, total));
+    return { score: Math.round(score * 100) / 100, correct: correct, wrong: wrong, blank: blank, rows: rows };
+  }
+
+  function fmtScore(n) { return (Math.round(n * 100) / 100).toString(); }
+  function fmtClock(sec) {
+    sec = Math.max(0, Math.ceil(sec));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  // ---------- 난수 ----------
+  function rngFrom(seed) {
+    var a = (seed >>> 0) || 1;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function ri(rng, a, b) { return a + Math.floor(rng() * (b - a + 1)); }
+  function pick(rng, arr) { return arr[Math.floor(rng() * arr.length)]; }
+  function shuffle(rng, arr) {
+    arr = arr.slice();
+    for (var i = arr.length - 1; i > 0; i--) { var j = Math.floor(rng() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
+    return arr;
+  }
+
+  // 정답 1개 + 서로 다른 오답 4개. fmt로 만든 문자열 기준으로 중복 제거.
+  function makeChoices(rng, answer, wrongs, fmt, minVal) {
+    fmt = fmt || String;
+    if (minVal === undefined) minVal = 0;
+    var ansStr = fmt(answer), seen = {}, list = [];
+    seen[ansStr] = true;
+    function tryAdd(v) {
+      if (list.length >= 4) return;
+      if (typeof v === 'number' && (!isFinite(v) || v < minVal || Math.round(v) !== v)) return;
+      var s = fmt(v);
+      if (seen[s]) return;
+      seen[s] = true; list.push(s);
+    }
+    shuffle(rng, wrongs).forEach(tryAdd);
+    for (var k = 1; list.length < 4 && k < 200; k++) {
+      if (typeof answer === 'number') { tryAdd(answer + k); tryAdd(answer - k); }
+    }
+    var all = shuffle(rng, [ansStr].concat(list));
+    return { choices: all, answerIndex: all.indexOf(ansStr) };
+  }
+
+  var NAMES = ['Mia', 'Leo', 'Ben', 'Zoe', 'Emma', 'Tom', 'Lina', 'Max', 'Ida', 'Finn'];
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtTime(totalMin) { totalMin = ((totalMin % 1440) + 1440) % 1440; return Math.floor(totalMin / 60) + ':' + pad2(totalMin % 60); }
+  function fmtEuro(cents) { return (cents / 100).toFixed(2) + ' euros'; }
+  function fmtAge(n) { return n + ' years old'; }
+  function fmtM2(n) { return n + ' m²'; }
+
+  // ---------- 정답 계산기 (생성기와 독립적으로 params에서 다시 계산) ----------
+  var SOLVERS = {
+    area_split: function (p) { return fmtM2(p.W * p.H - p.w * p.h); },
+    digits_multiple: function (p) {
+      if (p.v === 'count') return String(Math.floor(p.N / p.k));
+      var x = p.N - 1; while (x % p.k !== 0) x--; return String(x);
+    },
+    next_in_sequence: function (p) {
+      var t = p.a, inc = p.incs;
+      for (var i = 0; i < p.shown; i++) t += inc[i % inc.length];
+      return String(t);
+    },
+    order_logic: function (p) {
+      // pairs: [bigger, smaller]. tallest = 한 번도 smaller가 아닌 사람, shortest = 한 번도 bigger가 아닌 사람
+      var people = p.people, cand = people.filter(function (n) {
+        return !p.pairs.some(function (pr) { return p.ask === 'tallest' ? pr[1] === n : pr[0] === n; });
+      });
+      return cand.length === 1 ? cand[0] : 'We cannot tell.';
+    },
+    clock_money: function (p) {
+      if (p.v === 'clock') return fmtTime(p.start + p.dur);
+      return fmtEuro(p.note * 100 - p.n * p.price);
+    },
+    count_ways: function (p) {
+      if (p.v === 'outfit') return String(p.a * p.b * (p.c || 1));
+      return String(p.n * (p.n - 1) / 2);
+    },
+    age_share: function (p) {
+      if (p.v === 'age') return fmtAge((p.S - p.d) / 2);
+      return String(p.T / (p.k + 1));
+    },
+    read_table: function (p) {
+      var v = p.values;
+      if (p.v === 'diff') return String(v[p.x] - v[p.y]);
+      return String(v.reduce(function (s, x) { return s + x; }, 0));
+    }
+  };
+
+  // ---------- 유사문제 생성기 (오리지널 문제) ----------
+  var GENERATORS = {
+    area_split: function (rng) {
+      var W = ri(rng, 6, 12), H = ri(rng, 5, 10), w = ri(rng, 1, W - 3), h = ri(rng, 1, H - 3);
+      var p = { W: W, H: H, w: w, h: h }, ans = W * H - w * h;
+      var c = makeChoices(rng, ans, [W * H, W * H + w * h, 2 * (W + H), W * H - w - h, ans + w, ans - h, (W - w) * (H - h)], fmtM2, 1);
+      return {
+        params: p, choices: c.choices, answerIndex: c.answerIndex,
+        en: 'A garden is a rectangle ' + W + ' m long and ' + H + ' m wide. A corner piece ' + w + ' m long and ' + h +
+            ' m wide is used for a shed, so it is not part of the garden. What is the area of the garden?',
+        ko: '정원은 가로 ' + W + 'm, 세로 ' + H + 'm 직사각형이에요. 한 모서리의 가로 ' + w + 'm, 세로 ' + h +
+            'm 부분은 창고라서 정원이 아니에요. 정원의 넓이는?',
+        explain: '큰 직사각형 넓이 ' + W + '×' + H + '=' + (W * H) + '에서 창고 넓이 ' + w + '×' + h + '=' + (w * h) +
+                 '를 빼면 ' + ans + 'm²예요. 검산: 남은 모양을 두 직사각형으로 쪼개 더해도 같은 값이 나와요.'
+      };
+    },
+    digits_multiple: function (rng) {
+      var k = ri(rng, 3, 9), N = ri(rng, 30, 120), v = pick(rng, ['count', 'largest']);
+      var p = { v: v, k: k, N: N };
+      if (v === 'count') {
+        var ans = Math.floor(N / k);
+        var c = makeChoices(rng, ans, [ans + 1, ans - 1, Math.ceil(N / k) + 1, ans + 2, k], String, 1);
+        return {
+          params: p, choices: c.choices, answerIndex: c.answerIndex,
+          en: 'How many of the whole numbers from 1 to ' + N + ' are multiples of ' + k + '?',
+          ko: '1부터 ' + N + '까지의 자연수 중 ' + k + '의 배수는 몇 개일까요?',
+          explain: k + '의 배수는 ' + k + ', ' + (2 * k) + ', ' + (3 * k) + ', … 이에요. ' + N + '÷' + k + '의 몫이 ' + ans +
+                   '이므로 ' + ans + '개예요. 검산: ' + k + '×' + ans + '=' + (k * ans) + '는 ' + N + ' 이하이고 ' + k + '×' + (ans + 1) + '=' + (k * (ans + 1)) + '는 ' + N + '보다 커요.'
+        };
+      }
+      var x = N - 1; while (x % k !== 0) x--;
+      var c2 = makeChoices(rng, x, [x + k, x - k, x + 1, x - 1, N], String, 1);
+      return {
+        params: p, choices: c2.choices, answerIndex: c2.answerIndex,
+        en: 'What is the largest multiple of ' + k + ' that is smaller than ' + N + '?',
+        ko: N + '보다 작은 ' + k + '의 배수 중 가장 큰 수는?',
+        explain: N + '보다 작은 수 중에서 ' + k + '로 나누어떨어지는 가장 큰 수를 찾아요. ' + x + '÷' + k + '=' + (x / k) +
+                 '이고, 다음 배수 ' + (x + k) + '는 ' + N + '보다 크거나 같아요. 그래서 답은 ' + x + '예요.'
+      };
+    },
+    next_in_sequence: function (rng) {
+      var v = pick(rng, ['arith', 'alt']), a = ri(rng, 1, 20), incs, shown;
+      if (v === 'arith') { incs = [ri(rng, 2, 9)]; shown = 5; }
+      else { var p1 = ri(rng, 1, 6), q1 = ri(rng, 2, 9); if (q1 === p1) q1 = p1 + 3; incs = [p1, q1]; shown = 6; }
+      var terms = [a], t = a;
+      for (var i = 0; i < shown - 1; i++) { t += incs[i % incs.length]; terms.push(t); }
+      var p = { a: a, incs: incs, shown: shown }, ans = t + incs[(shown - 1) % incs.length];
+      var wr = [ans + 1, ans - 1, t + incs[shown % incs.length], ans + incs[0], t + (incs[1] || incs[0] + 1)];
+      var c = makeChoices(rng, ans, wr, String, 0);
+      return {
+        params: p, choices: c.choices, answerIndex: c.answerIndex,
+        en: 'Look at the numbers: ' + terms.join(', ') + ', … What is the next number?',
+        ko: '수가 규칙에 따라 놓여 있어요: ' + terms.join(', ') + ', … 다음 수는?',
+        explain: (v === 'arith'
+          ? '이웃한 두 수의 차이가 항상 ' + incs[0] + '예요.'
+          : '늘어나는 양이 +' + incs[0] + ', +' + incs[1] + '가 번갈아 반복돼요.') +
+          ' 그래서 ' + t + ' 다음은 ' + t + '+' + incs[(shown - 1) % incs.length] + '=' + ans + '예요. 검산: 처음부터 규칙대로 다시 적어 보세요.'
+      };
+    },
+    order_logic: function (rng) {
+      var people = shuffle(rng, NAMES).slice(0, 4);           // 이 순서 = 큰 사람부터
+      var ask = pick(rng, ['tallest', 'shortest']);
+      var pairs = shuffle(rng, [[people[0], people[1]], [people[1], people[2]], [people[2], people[3]]]);
+      var p = { people: people.slice().sort(), pairs: pairs, ask: ask };
+      var ans = ask === 'tallest' ? people[0] : people[3];
+      var opts = shuffle(rng, people).concat(['We cannot tell.']);
+      var idx = opts.indexOf(ans);
+      var sentences = pairs.map(function (pr) { return pr[0] + ' is taller than ' + pr[1] + '.'; });
+      var koS = pairs.map(function (pr) { return pr[0] + '는(은) ' + pr[1] + '보다 키가 커요.'; });
+      return {
+        params: p, choices: opts, answerIndex: idx,
+        en: sentences.join(' ') + ' Who is the ' + ask + '?',
+        ko: koS.join(' ') + ' 키가 가장 ' + (ask === 'tallest' ? '큰' : '작은') + ' 사람은?',
+        explain: '문장을 줄 세우기로 바꾸면 ' + people.join(' > ') + ' 순서예요. 그래서 가장 ' +
+                 (ask === 'tallest' ? '큰' : '작은') + ' 사람은 ' + ans + '예요. 검산: 세 문장이 모두 이 순서와 맞는지 확인하세요.'
+      };
+    },
+    clock_money: function (rng) {
+      var v = pick(rng, ['clock', 'money']);
+      if (v === 'clock') {
+        var start = ri(rng, 8, 17) * 60 + 5 * ri(rng, 0, 11), dur = 5 * ri(rng, 7, 30);
+        var p = { v: v, start: start, dur: dur }, end = start + dur;
+        var wrongCarry = Math.floor(start / 60) * 60 + ((start % 60 + dur) % 60);
+        var c = makeChoices(rng, end, [end + 10, end - 10, end + 60, end - 60, wrongCarry, end + 5], fmtTime, 0);
+        return {
+          params: p, choices: c.choices, answerIndex: c.answerIndex,
+          en: 'A film starts at ' + fmtTime(start) + '. It lasts ' + dur + ' minutes. At what time does it end?',
+          ko: '영화가 ' + fmtTime(start) + '에 시작해서 ' + dur + '분 동안 해요. 몇 시에 끝날까요?',
+          explain: dur + '분 = ' + Math.floor(dur / 60) + '시간 ' + (dur % 60) + '분이에요. ' + fmtTime(start) + '에 더하면 ' +
+                   fmtTime(end) + '이에요. 60분이 넘으면 1시간으로 올려 주는 것을 잊지 마세요.'
+        };
+      }
+      var price = 5 * ri(rng, 6, 60), n = ri(rng, 2, 5), note = 10;
+      while (n * price >= note * 100) { n--; }
+      var p2 = { v: v, price: price, n: n, note: note }, change = note * 100 - n * price;
+      var c2 = makeChoices(rng, change, [change + price, change - price, note * 100 - price, change + 100, change - 100, change + 50],
+        fmtEuro, 5);
+      return {
+        params: p2, choices: c2.choices, answerIndex: c2.answerIndex,
+        en: 'One pencil costs ' + fmtEuro(price) + '. Lina buys ' + n + ' pencils and pays with a ' + note +
+            '-euro note. How much change does she get?',
+        ko: '연필 한 자루는 ' + fmtEuro(price) + '예요. 리나가 연필 ' + n + '자루를 사고 10유로 지폐를 냈어요. 거스름돈은?',
+        explain: '연필값은 ' + n + '×' + price + '센트=' + (n * price) + '센트예요. 10유로=1000센트에서 빼면 ' + change +
+                 '센트 = ' + fmtEuro(change) + '예요. 검산: 거스름돈+연필값=10유로가 되는지 확인하세요.'
+      };
+    },
+    count_ways: function (rng) {
+      var v = pick(rng, ['outfit', 'hands']);
+      if (v === 'outfit') {
+        var a = ri(rng, 2, 5), b = ri(rng, 2, 4), useC = rng() < 0.4, cc = useC ? 2 : 0;
+        var p = { v: v, a: a, b: b, c: cc }, ans = a * b * (cc || 1);
+        var c = makeChoices(rng, ans, [a + b + cc, a * b, a * b + (cc || 1), ans + a, ans - b, ans * 2], String, 1);
+        return {
+          params: p, choices: c.choices, answerIndex: c.answerIndex,
+          en: 'Max has ' + a + ' T-shirts and ' + b + ' pairs of trousers' + (useC ? ' and 2 caps' : '') +
+              '. He wears one T-shirt and one pair of trousers' + (useC ? ' and one cap' : '') + '. How many different outfits can he make?',
+          ko: '맥스는 티셔츠 ' + a + '벌, 바지 ' + b + '벌' + (useC ? ', 모자 2개' : '') + '가 있어요. 하나씩 골라 입을 때 서로 다른 옷차림은 몇 가지?',
+          explain: '티셔츠 하나마다 바지 ' + b + '가지를 고를 수 있으니 ' + a + '×' + b + '=' + (a * b) + '가지' +
+                   (useC ? ', 모자 2가지를 곱하면 ' + ans + '가지' : '') + '예요. 검산: 표를 그려 칸 수를 세어 보세요.'
+        };
+      }
+      var n = ri(rng, 3, 8), p2 = { v: v, n: n }, ans2 = n * (n - 1) / 2;
+      var c2 = makeChoices(rng, ans2, [n * (n - 1), n * n, ans2 + 1, ans2 - 1, n], String, 1);
+      return {
+        params: p2, choices: c2.choices, answerIndex: c2.answerIndex,
+        en: n + ' friends meet in the park. Each friend shakes hands once with every other friend. How many handshakes are there?',
+        ko: '친구 ' + n + '명이 공원에서 만나 서로 한 번씩 악수해요. 악수는 모두 몇 번?',
+        explain: '한 사람은 ' + (n - 1) + '명과 악수해요. ' + n + '×' + (n - 1) + '=' + (n * (n - 1)) +
+                 '은 같은 악수를 두 번 센 것이니 2로 나누면 ' + ans2 + '번이에요. 검산: 적은 수(3명)로 직접 그려 확인해 보세요.'
+      };
+    },
+    age_share: function (rng) {
+      var v = pick(rng, ['age', 'share']);
+      if (v === 'age') {
+        var young = ri(rng, 4, 12), d = ri(rng, 1, 7), S = 2 * young + d;
+        var p = { v: v, S: S, d: d }, names = shuffle(rng, NAMES).slice(0, 2);
+        var c = makeChoices(rng, young, [young + d, Math.floor(S / 2), S - d, young + 1, young - 1], fmtAge, 1);
+        return {
+          params: p, choices: c.choices, answerIndex: c.answerIndex,
+          en: names[0] + ' is ' + d + ' years older than ' + names[1] + '. Together they are ' + S + ' years old. How old is ' + names[1] + '?',
+          ko: names[0] + '는(은) ' + names[1] + '보다 ' + d + '살 많아요. 두 사람 나이를 합치면 ' + S + '살이에요. ' + names[1] + '는(은) 몇 살?',
+          explain: '합에서 나이 차이 ' + d + '를 빼면 ' + (S - d) + '이고, 이것은 어린 사람 나이의 두 배예요. ' + (S - d) + '÷2=' + young +
+                   '살. 검산: ' + young + '+' + (young + d) + '=' + S + '.'
+        };
+      }
+      var small = ri(rng, 2, 9), k = ri(rng, 2, 4), T = small * (k + 1);
+      var p2 = { v: v, T: T, k: k };
+      var c2 = makeChoices(rng, small, [small * k, Math.floor(T / k), Math.floor(T / 2), small + 1, small - 1], String, 1);
+      return {
+        params: p2, choices: c2.choices, answerIndex: c2.answerIndex,
+        en: 'Tom and Kim share ' + T + ' sweets. Tom gets ' + k + ' times as many sweets as Kim. How many sweets does Kim get?',
+        ko: '톰과 킴이 사탕 ' + T + '개를 나눠요. 톰은 킴의 ' + k + '배를 가져요. 킴은 몇 개?',
+        explain: '킴의 몫을 1묶음으로 보면 톰은 ' + k + '묶음, 모두 ' + (k + 1) + '묶음이에요. ' + T + '÷' + (k + 1) + '=' + small +
+                 '개. 검산: 톰 ' + (small * k) + '개 + 킴 ' + small + '개 = ' + T + '개.'
+      };
+    },
+    read_table: function (rng) {
+      var fruits = ['apple', 'banana', 'cherry', 'grape'], koF = ['사과', '바나나', '체리', '포도'];
+      var pool = shuffle(rng, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]).slice(0, 4);
+      var v = pick(rng, ['diff', 'total']), x = 0, y = 1;
+      var order = shuffle(rng, [0, 1, 2, 3]); x = order[0]; y = order[1];
+      if (pool[x] < pool[y]) { var t = x; x = y; y = t; }
+      var p = { v: v, values: pool, x: x, y: y }, c, en, ko, ex;
+      var table = { head: ['Fruit', 'Children'], rows: fruits.map(function (f, i) { return [f, String(pool[i])]; }) };
+      if (v === 'diff') {
+        var ans = pool[x] - pool[y];
+        c = makeChoices(rng, ans, [pool[x] + pool[y], pool[x], pool[y], ans + 1, ans - 1], String, 1);
+        en = 'The table shows the favourite fruit of the children in a class. How many more children chose ' + fruits[x] + ' than ' + fruits[y] + '?';
+        ko = '표는 한 반 아이들이 좋아하는 과일이에요. ' + koF[x] + '를 고른 아이는 ' + koF[y] + '를 고른 아이보다 몇 명 더 많을까요?';
+        ex = koF[x] + ' ' + pool[x] + '명 − ' + koF[y] + ' ' + pool[y] + '명 = ' + ans + '명. 검산: 표에서 두 칸의 숫자를 다시 찾아 확인하세요.';
+      } else {
+        var sum = pool[0] + pool[1] + pool[2] + pool[3];
+        c = makeChoices(rng, sum, [sum + 1, sum - 1, sum + 10, sum - 10, pool[0] + pool[1] + pool[2]], String, 1);
+        en = 'The table shows the favourite fruit of the children in a class. Each child chose one fruit. How many children are in the class?';
+        ko = '표는 한 반 아이들이 좋아하는 과일이에요. 한 명이 하나씩 골랐어요. 반 아이는 모두 몇 명?';
+        ex = pool.join(' + ') + ' = ' + sum + '명. 검산: 더하는 순서를 바꿔 다시 더해 보세요.';
+      }
+      return { params: p, table: table, choices: c.choices, answerIndex: c.answerIndex, en: en, ko: ko, explain: ex };
+    }
+  };
+
+  var TEMPLATE_KEYS = Object.keys(GENERATORS);
+
+  function generate(key, seed) {
+    var g = GENERATORS[key];
+    if (!g) throw new Error('unknown template ' + key);
+    var prob = g(rngFrom(seed));
+    prob.key = key; prob.seed = seed;
+    return prob;
+  }
+  function solve(key, params) { return SOLVERS[key](params); }
+
+  // 정답이 보기 중 정확히 하나이고 보기 5개가 서로 다른지
+  function checkProblem(prob) {
+    var ans = solve(prob.key, prob.params);
+    var ch = prob.choices || [];
+    var uniq = {};
+    ch.forEach(function (c) { uniq[c] = true; });
+    var matches = ch.filter(function (c) { return c === ans; }).length;
+    return ch.length === 5 && Object.keys(uniq).length === 5 && matches === 1 && ch[prob.answerIndex] === ans;
+  }
+
+  root.KAENGURU_LOGIC = {
+    POINTS: POINTS, START_POINTS: START_POINTS, MAX_POINTS: MAX_POINTS, EXAM_SECONDS: EXAM_SECONDS,
+    pointsFor: pointsFor, scoreExam: scoreExam, fmtScore: fmtScore, fmtClock: fmtClock,
+    rngFrom: rngFrom, TEMPLATE_KEYS: TEMPLATE_KEYS, generate: generate, solve: solve, checkProblem: checkProblem
+  };
+})(typeof window !== 'undefined' ? window : this);
+</script>
+
+<!-- ===== 화면 ===== -->
+<script>
+(function () {
+  'use strict';
+  var D = window.KAENGURU_DATA, L = window.KAENGURU_LOGIC;
+  var main = document.getElementById('main');
+  if (!D) { main.innerHTML = '<div class="card">data.js를 불러오지 못했어요.</div>'; return; }
+
+  var PROFILES = { hajun: { name: '하준', level: '56' }, hageon: { name: '하건', level: '34' } };
+  var TABS = [['exam', '시험'], ['records', '기록'], ['similar', '유사문제'], ['vocab', '단어']];
+  var LEVEL_NAME = { '34': '3·4학년', '56': '5·6학년' };
+  var PFX = 'kg1.';
+
+  // ---------- 저장소 ----------
+  function load(key, def) {
+    try { var v = localStorage.getItem(PFX + key); return v == null ? def : JSON.parse(v); } catch (e) { return def; }
+  }
+  function save(key, val) { try { localStorage.setItem(PFX + key, JSON.stringify(val)); } catch (e) { /* 저장 실패 무시 */ } }
+  function remove(key) { try { localStorage.removeItem(PFX + key); } catch (e) { } }
+  function pk(key) { return 'p.' + ui.profile + '.' + key; }
+
+  var ui = load('ui', null) || {};
+  if (!PROFILES[ui.profile]) ui.profile = 'hajun';
+  if (!ui.tab) ui.tab = 'exam';
+  ui.levels = ui.levels || { hajun: '56', hageon: '34' };
+  ui.view = ui.view || 'list';
+  ui.simType = ui.simType || 'geometry';
+  function saveUI() { save('ui', ui); }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function examKey(e) { return e.year + '_' + e.level; }
+  function findExam(key) { return D.exams.filter(function (e) { return examKey(e) === key; })[0]; }
+  function nowStr(ts) {
+    var d = new Date(ts), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function attempts() { return load(pk('attempts'), []); }
+  function typeName(t) { return (D.types[t] || {}).name || t; }
+
+  // ---------- 상단 ----------
+  function renderHeader() {
+    document.getElementById('profiles').innerHTML = Object.keys(PROFILES).map(function (id) {
+      return '<button type="button" data-action="profile" data-id="' + id + '" class="' + (ui.profile === id ? 'on' : '') +
+        '" aria-pressed="' + (ui.profile === id) + '">' + PROFILES[id].name + '</button>';
+    }).join('');
+    document.getElementById('tabs').innerHTML = TABS.map(function (t) {
+      return '<button type="button" role="tab" data-action="tab" data-id="' + t[0] + '" class="' + (ui.tab === t[0] ? 'on' : '') +
+        '" aria-selected="' + (ui.tab === t[0]) + '">' + t[1] + '</button>';
+    }).join('');
+  }
+
+  function render() {
+    stopTick();
+    renderHeader();
+    if (ui.tab === 'exam') renderExamTab();
+    else if (ui.tab === 'records') renderRecords();
+    else if (ui.tab === 'similar') renderSimilar();
+    else renderVocab();
+    saveUI();
+  }
+
+  // ---------- 시험 탭 ----------
+  function renderExamTab() {
+    if (ui.view === 'exam' && ui.exam && findExam(ui.exam)) return renderExam(findExam(ui.exam));
+    if (ui.view === 'result' && ui.resultId) {
+      var at = attempts().filter(function (a) { return a.id === ui.resultId; })[0];
+      if (at) return renderResult(at);
+    }
+    ui.view = 'list';
+    var lv = ui.levels[ui.profile] || PROFILES[ui.profile].level;
+    var all = attempts();
+    var cards = D.exams.filter(function (e) { return e.level === lv; }).map(function (e) {
+      var k = examKey(e), mine = all.filter(function (a) { return a.exam === k; });
+      var best = mine.reduce(function (m, a) { return Math.max(m, a.score); }, -1);
+      var last = mine.length ? mine[mine.length - 1].date : null;
+      var draft = load(pk('draft.' + k), null);
+      return '<div class="year-card"><div class="y">' + e.year + '</div>' +
+        '<div class="stat">최고점: <b>' + (best >= 0 ? L.fmtScore(best) + '점' : '—') + '</b></div>' +
+        '<div class="stat">시도: ' + mine.length + '회</div>' +
+        '<div class="stat">최근: ' + (last ? esc(last.slice(0, 10)) : '—') + '</div>' +
+        '<div class="row" style="margin-top:8px"><button type="button" class="primary" data-action="start" data-id="' + k + '">' +
+        (draft ? '이어 풀기' : '시험 시작') + '</button></div></div>';
+    }).join('');
+    main.innerHTML = '<section class="card"><h2>시험 고르기</h2>' +
+      '<div class="row" role="group" aria-label="학년군">' +
+      ['34', '56'].map(function (l) {
+        return '<button type="button" data-action="level" data-id="' + l + '" class="' + (lv === l ? 'on' : '') + '">' + LEVEL_NAME[l] + '</button>';
+      }).join('') + '</div>' +
+      '<p class="note">시험당 24문항, 75분. 기본 24점에서 시작하고 정답은 +3/+4/+5점, 틀리면 배점의 1/4을 빼요(무답은 0점).</p>' +
+      '<div class="grid-years">' + cards + '</div></section>';
+  }
+
+  // 타이머
+  var tickHandle = null;
+  function stopTick() { if (tickHandle) { clearInterval(tickHandle); tickHandle = null; } }
+  function draftRemaining(dr) {
+    if (dr.running && dr.startedAt) return Math.max(0, dr.remainingAtStart - (Date.now() - dr.startedAt) / 1000);
+    return dr.remaining;
+  }
+  function getDraft(k) {
+    return load(pk('draft.' + k), null) || { answers: {}, remaining: L.EXAM_SECONDS, running: false, startedAt: null, remainingAtStart: L.EXAM_SECONDS, alerted: false };
+  }
+
+  function renderExam(e) {
+    var k = examKey(e), dr = getDraft(k);
+    save(pk('draft.' + k), dr);
+    var answered = Object.keys(dr.answers).filter(function (id) { return dr.answers[id]; }).length;
+    var rows = e.questions.map(function (q) {
+      var mine = dr.answers[q.id] || '';
+      return '<div class="qrow"><div class="qid">' + q.id + '<small>' + q.points + '점</small></div><div class="opts" role="group" aria-label="' + q.id + ' 답">' +
+        'ABCDE'.split('').map(function (L2) {
+          return '<button type="button" data-action="answer" data-q="' + q.id + '" data-a="' + L2 + '" class="' + (mine === L2 ? 'on' : '') +
+            '" aria-pressed="' + (mine === L2) + '">(' + L2 + ')</button>';
+        }).join('') +
+        '<button type="button" class="clear" data-action="answer" data-q="' + q.id + '" data-a="">비우기</button></div></div>';
+    }).join('');
+    main.innerHTML =
+      '<section class="card"><div class="row" style="justify-content:space-between">' +
+      '<div class="row"><button type="button" data-action="back">← 목록</button><h2 style="margin:0">' + e.year + ' ' + LEVEL_NAME[e.level] + '</h2></div>' +
+      '<div class="row"><span class="timer" id="timer" aria-live="off">' + L.fmtClock(draftRemaining(dr)) + '</span>' +
+      '<button type="button" data-action="timer-toggle" id="timerBtn">' + (dr.running ? '일시정지' : '시작') + '</button>' +
+      '<button type="button" data-action="timer-reset">리셋</button></div></div>' +
+      '<div id="timeBanner" class="banner ' + (draftRemaining(dr) <= 0 ? '' : 'hidden') + '" role="status">⏰ 75분이 끝났어요! 자동 제출은 하지 않아요. 준비되면 제출을 눌러 주세요.</div>' +
+      '</section>' +
+      '<div class="exam-layout">' +
+      '<section class="card pdfbox"><div class="row" style="justify-content:space-between"><h3>시험지</h3>' +
+      '<a href="' + esc(e.pdf) + '" target="_blank" rel="noopener">PDF 새 창에서 열기</a></div>' +
+      '<iframe src="' + esc(e.pdf) + '" title="' + e.year + ' 시험지 PDF"></iframe>' +
+      '<p class="note">PDF가 안 보이면 site/' + esc(e.pdf) + ' 파일이 있는지 확인하세요.</p></section>' +
+      '<section class="card sheet"><div class="row" style="justify-content:space-between"><h3>답안지</h3>' +
+      '<span class="pill" id="answeredCount">' + answered + ' / 24</span></div>' +
+      '<p class="note">누르는 즉시 이 기기에 임시 저장돼요.</p>' + rows +
+      '<div class="row" style="margin-top:12px;justify-content:space-between">' +
+      '<button type="button" data-action="clear-all">답안 전체 비우기</button>' +
+      '<button type="button" class="primary" data-action="submit">제출하고 채점하기</button></div></section></div>';
+    startTick(k);
+  }
+
+  function startTick(k) {
+    stopTick();
+    tickHandle = setInterval(function () {
+      var dr = getDraft(k), rem = draftRemaining(dr), el = document.getElementById('timer');
+      if (!el) { stopTick(); return; }
+      el.textContent = L.fmtClock(rem);
+      el.classList.toggle('low', rem <= 300);
+      if (dr.running && rem <= 0) {
+        dr.running = false; dr.remaining = 0; dr.startedAt = null;
+        var first = !dr.alerted; dr.alerted = true;
+        save(pk('draft.' + k), dr);
+        document.getElementById('timeBanner').classList.remove('hidden');
+        document.getElementById('timerBtn').textContent = '시작';
+        if (first) { try { window.alert('75분이 끝났어요! (자동 제출은 하지 않아요)'); } catch (e) { } }
+      }
+    }, 1000);
+  }
+
+  function setAnswer(q, a) {
+    var k = ui.exam, dr = getDraft(k);
+    if (a) dr.answers[q] = a; else delete dr.answers[q];
+    save(pk('draft.' + k), dr);
+    var btns = main.querySelectorAll('button[data-action="answer"][data-q="' + q + '"]');
+    Array.prototype.forEach.call(btns, function (b) {
+      var on = b.getAttribute('data-a') === a && a !== '';
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var n = Object.keys(dr.answers).length;
+    document.getElementById('answeredCount').textContent = n + ' / 24';
+  }
+
+  function timerToggle() {
+    var k = ui.exam, dr = getDraft(k);
+    if (dr.running) { dr.remaining = draftRemaining(dr); dr.running = false; dr.startedAt = null; }
+    else {
+      if (draftRemaining(dr) <= 0) return;
+      dr.remainingAtStart = dr.remaining; dr.startedAt = Date.now(); dr.running = true;
+    }
+    save(pk('draft.' + k), dr);
+    document.getElementById('timerBtn').textContent = dr.running ? '일시정지' : '시작';
+  }
+  function timerReset() {
+    if (!confirm('타이머를 75:00으로 되돌릴까요? (답은 그대로예요)')) return;
+    var k = ui.exam, dr = getDraft(k);
+    dr.remaining = L.EXAM_SECONDS; dr.remainingAtStart = L.EXAM_SECONDS; dr.running = false; dr.startedAt = null; dr.alerted = false;
+    save(pk('draft.' + k), dr);
+    render();
+  }
+
+  function submitExam() {
+    var k = ui.exam, e = findExam(k), dr = getDraft(k);
+    var n = Object.keys(dr.answers).length;
+    var msg = n < 24 ? ('아직 ' + (24 - n) + '문항이 비어 있어요. 그래도 제출할까요?') : '제출하고 채점할까요?';
+    if (!confirm(msg)) return;
+    var r = L.scoreExam(e.questions, dr.answers);
+    var at = {
+      id: 'a' + Date.now(), exam: k, year: e.year, level: e.level, ts: Date.now(), date: nowStr(Date.now()),
+      score: r.score, correct: r.correct, wrong: r.wrong, blank: r.blank, answers: dr.answers,
+      usedSeconds: Math.round(L.EXAM_SECONDS - draftRemaining(dr))
+    };
+    var list = attempts(); list.push(at); save(pk('attempts'), list);
+    remove(pk('draft.' + k));
+    ui.view = 'result'; ui.resultId = at.id;
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  function renderResult(at) {
+    var e = findExam(at.exam), r = L.scoreExam(e.questions, at.answers);
+    var stLabel = { correct: '정답', wrong: '오답', blank: '무답' };
+    var rows = r.rows.map(function (x) {
+      return '<tr class="st-' + x.status + ' click" data-action="explain" data-exam="' + at.exam + '" data-q="' + x.id + '" data-mine="' + x.mine + '" tabindex="0">' +
+        '<td><b>' + x.id + '</b></td><td>' + (x.mine || '—') + '</td><td>' + x.answer + '</td><td>' + stLabel[x.status] + '</td>' +
+        '<td>' + (x.delta > 0 ? '+' : '') + L.fmtScore(x.delta) + '</td></tr>';
+    }).join('');
+    main.innerHTML = '<section class="card"><div class="row"><button type="button" data-action="back">← 목록</button>' +
+      '<h2 style="margin:0">' + e.year + ' ' + LEVEL_NAME[e.level] + ' 결과</h2></div>' +
+      '<p class="note">' + esc(at.date) + ' · ' + esc(PROFILES[ui.profile].name) + '</p>' +
+      '<div class="big">' + L.fmtScore(r.score) + '점 <span class="note">/ 120</span></div>' +
+      '<div class="row"><span class="pill" style="background:var(--ok-bg);color:var(--ok)">정답 ' + r.correct + '</span>' +
+      '<span class="pill" style="background:var(--bad-bg);color:var(--bad)">오답 ' + r.wrong + '</span>' +
+      '<span class="pill" style="background:var(--blank-bg);color:var(--brown)">무답 ' + r.blank + '</span></div></section>' +
+      '<section class="card"><h3>문항별 결과 <span class="note">(줄을 누르면 해설)</span></h3>' +
+      '<table><thead><tr><th>문항</th><th>내 답</th><th>정답</th><th>결과</th><th>점수</th></tr></thead><tbody>' + rows + '</tbody></table></section>';
+  }
+
+  // ---------- 해설 카드 ----------
+  function openExplain(k, qid, mine) {
+    var e = findExam(k); if (!e) return;
+    var q = e.questions.filter(function (x) { return x.id === qid; })[0]; if (!q) return;
+    var t = D.types[q.type] || D.types.logic;
+    var vocab = (q.vocab || []).filter(function (w) { return D.vocabDict[w]; });
+    var status = !mine ? '무답' : (mine === q.answer ? '정답!' : '오답');
+    var html = '<div class="overlay" data-action="close-modal-bg"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt">' +
+      '<div class="row" style="justify-content:space-between"><h2 id="mt" style="margin:0">' + e.year + ' ' + LEVEL_NAME[e.level] + ' · ' + q.id +
+      ' <span class="note">(' + q.points + '점)</span></h2><button type="button" data-action="close-modal">닫기 ✕</button></div>' +
+      '<p style="font-size:1.2rem">정답: <b style="color:var(--orange-d)">(' + q.answer + ')</b> · 내 답: <b>' + (mine ? '(' + esc(mine) + ')' : '—') + '</b> · ' + status + '</p>' +
+      '<h3>문항 (영어)</h3>' +
+      (q.text ? '<div class="qtext" lang="en">' + esc(q.text) + '</div>'
+              : '<div class="qtext">이 문항은 텍스트 추출이 깨져서 보여 줄 수 없어요. PDF에서 확인하세요.</div>') +
+      '<p class="note">🖼️ 그림은 PDF에서 확인하세요. 위 텍스트는 PDF에서 뽑은 보조 자료라 그림 속 숫자·모양은 빠져 있어요.</p>' +
+      '<div class="row"><a class="btnlink" href="' + esc(e.pdf) + '" target="_blank" rel="noopener">PDF 열기</a></div>' +
+      '<h3 style="margin-top:14px">유형: <span class="pill">' + esc(t.name) + '</span></h3>' +
+      '<div class="help"><b>풀이 전략</b><br>' + esc(t.strategy) + '</div>' +
+      '<p class="note">이 해설은 유형별 풀이 전략과 검산 방법 안내예요. 이 문항의 구체적인 풀이 과정은 확인하지 않았으니, 그림을 보며 직접 정답 (' + q.answer + ')이 나오는지 따져 보세요.</p>' +
+      (vocab.length ? '<h3>이 문항 단어 <span class="note">(눌러서 뜻 보기)</span></h3><div class="chips">' + vocab.map(function (w) {
+        return '<button type="button" class="chip" data-action="chip" lang="en">' + esc(w) + ' <span class="ko hidden">' + esc(D.vocabDict[w].ko) + '</span></button>';
+      }).join('') + '</div>' : '') +
+      '<div class="row" style="margin-top:14px"><button type="button" class="primary" data-action="similar-from" data-type="' + q.type + '">비슷한 문제 풀기</button></div>' +
+      '</div></div>';
+    document.getElementById('modalRoot').innerHTML = html;
+    var btn = document.querySelector('#modalRoot [data-action="close-modal"]'); if (btn) btn.focus();
+  }
+  function closeModal() { document.getElementById('modalRoot').innerHTML = ''; }
+
+  // ---------- 기록 탭 ----------
+  function renderRecords() {
+    var list = attempts();
+    var name = PROFILES[ui.profile].name;
+    if (!list.length) {
+      main.innerHTML = '<section class="card"><h2>' + esc(name) + '의 기록</h2><p>아직 제출한 시험이 없어요. 시험 탭에서 풀어 보세요!</p></section>';
+      return;
+    }
+    var best = list.reduce(function (m, a) { return a.score > m.score ? a : m; }, list[0]);
+    var rows = list.slice().reverse().map(function (a) {
+      return '<tr class="click" data-action="open-result" data-id="' + a.id + '" tabindex="0"><td>' + esc(a.date) + '</td><td>' + a.year + ' ' + LEVEL_NAME[a.level] + '</td><td><b>' +
+        L.fmtScore(a.score) + '</b></td><td>' + a.correct + '/24</td></tr>';
+    }).join('');
+    var bars = list.slice(-20).map(function (a) {
+      var pct = Math.max(0, Math.min(100, a.score / 120 * 100));
+      return '<div class="bar-row"><div class="note">' + esc(a.date.slice(5, 10)) + ' · ' + a.year + ' ' + a.level.charAt(0) + '/' + a.level.charAt(1) + '</div>' +
+        '<div class="bar-track" role="img" aria-label="' + L.fmtScore(a.score) + '점"><div class="bar-fill" style="width:' + pct.toFixed(1) + '%"></div>' +
+        '<span class="bar-val">' + L.fmtScore(a.score) + '</span></div></div>';
+    }).join('');
+    // 오답 모아보기: 시험+문항 기준 최근 시도 하나
+    var seen = {}, wrongs = [];
+    list.slice().reverse().forEach(function (a) {
+      var e = findExam(a.exam); if (!e) return;
+      e.questions.forEach(function (q) {
+        var key = a.exam + q.id; if (seen[key]) return;
+        var mine = a.answers[q.id];
+        seen[key] = true;
+        if (mine && mine !== q.answer) wrongs.push({ exam: a.exam, e: e, q: q, mine: mine });
+      });
+    });
+    var wl = wrongs.length ? '<table><thead><tr><th>시험</th><th>문항</th><th>내 답</th><th>정답</th><th>유형</th></tr></thead><tbody>' + wrongs.map(function (w) {
+      return '<tr class="click st-wrong" data-action="explain" data-exam="' + w.exam + '" data-q="' + w.q.id + '" data-mine="' + w.mine + '" tabindex="0"><td>' +
+        w.e.year + ' ' + LEVEL_NAME[w.e.level] + '</td><td><b>' + w.q.id + '</b></td><td>' + w.mine + '</td><td>' + w.q.answer + '</td><td>' + esc(typeName(w.q.type)) + '</td></tr>';
+    }).join('') + '</tbody></table>' : '<p>최근 시도 기준으로 틀린 문항이 없어요. 👏</p>';
+    main.innerHTML =
+      '<section class="card"><h2>' + esc(name) + '의 기록</h2>' +
+      '<p>최고점: <span class="big" style="font-size:1.8rem">' + L.fmtScore(best.score) + '점</span> <span class="note">(' + best.year + ' ' + LEVEL_NAME[best.level] + ', ' + esc(best.date.slice(0, 10)) + ')</span></p>' +
+      '<p class="note">총 ' + list.length + '회 시도</p></section>' +
+      '<section class="card"><h3>점수 그래프 <span class="note">(최근 20회, 120점 만점)</span></h3><div class="bars">' + bars + '</div></section>' +
+      '<section class="card"><h3>시도 목록 <span class="note">(누르면 결과 보기)</span></h3><table><thead><tr><th>날짜</th><th>시험</th><th>점수</th><th>정답</th></tr></thead><tbody>' + rows + '</tbody></table></section>' +
+      '<section class="card"><h3>오답 모아보기 <span class="note">(시험·문항별 가장 최근 시도, 누르면 해설)</span></h3>' + wl + '</section>' +
+      '<section class="card"><button type="button" data-action="delete-records">' + esc(name) + ' 기록 모두 삭제</button></section>';
+  }
+
+  // ---------- 유사문제 탭 ----------
+  var simState = { prob: null, picked: null, showKo: false };
+  function newSeed() { return (Math.floor(Math.random() * 2147483647) + 1) >>> 0; }
+  function ensureProblem() {
+    var key = D.types[ui.simType] ? D.types[ui.simType].similar : null;
+    if (!key) { ui.simType = 'geometry'; key = D.types.geometry.similar; }
+    if (!ui.simSeed) ui.simSeed = newSeed();
+    if (!simState.prob || simState.prob.key !== key || simState.prob.seed !== ui.simSeed) {
+      simState.prob = L.generate(key, ui.simSeed); simState.picked = null; simState.showKo = false;
+    }
+    return simState.prob;
+  }
+  function renderSimilar() {
+    var stats = load(pk('similar'), { correct: 0, total: 0 });
+    var p = ensureProblem();
+    var answered = simState.picked !== null;
+    var typeBtns = Object.keys(D.types).map(function (t) {
+      return '<button type="button" data-action="sim-type" data-id="' + t + '" class="' + (ui.simType === t ? 'on' : '') + '">' + esc(D.types[t].name) + '</button>';
+    }).join('');
+    var tbl = p.table ? '<table class="mini-table" lang="en"><thead><tr>' + p.table.head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') +
+      '</tr></thead><tbody>' + p.table.rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' : '';
+    var choices = p.choices.map(function (c, i) {
+      var cls = '';
+      if (answered) { if (i === p.answerIndex) cls = 'right'; else if (i === simState.picked) cls = 'wrongpick'; }
+      return '<button type="button" data-action="sim-pick" data-i="' + i + '" class="' + cls + '"' + (answered ? ' disabled' : '') + ' lang="en">(' + 'ABCDE'.charAt(i) + ') ' + esc(c) + '</button>';
+    }).join('');
+    var fb = '';
+    if (answered) {
+      var ok = simState.picked === p.answerIndex;
+      fb = '<p class="feedback ' + (ok ? 'ok' : 'bad') + '" role="status">' + (ok ? '정답이에요! 🎉' : '아쉬워요. 정답은 (' + 'ABCDE'.charAt(p.answerIndex) + ') ' + esc(p.choices[p.answerIndex]) + '예요.') + '</p>' +
+        '<div class="help"><b>해설</b><br>' + esc(p.explain) + '</div>' +
+        '<div class="row" style="margin-top:10px"><button type="button" class="primary" data-action="sim-next">다음 문제</button></div>';
+    }
+    main.innerHTML = '<section class="card"><h2>유사문제</h2>' +
+      '<p>맞힌 개수: <b>' + stats.correct + '</b> / 푼 문제 ' + stats.total + ' <span class="note">(' + esc(PROFILES[ui.profile].name) + ')</span></p>' +
+      '<div class="type-btns">' + typeBtns + '</div></section>' +
+      '<section class="card"><h3>' + esc(D.types[ui.simType].name) + ' 연습 <span class="note">(숫자가 매번 바뀌는 오리지널 문제)</span></h3>' +
+      '<div class="qtext" lang="en">' + esc(p.en) + '</div>' + tbl +
+      '<div class="row" style="margin:8px 0"><button type="button" data-action="sim-ko">' + (simState.showKo ? '한국어 도움말 숨기기' : '한국어 도움말 보기') + '</button></div>' +
+      (simState.showKo ? '<div class="help">' + esc(p.ko) + '</div>' : '') +
+      '<div class="choices" style="margin-top:10px">' + choices + '</div>' + fb + '</section>';
+  }
+
+  // ---------- 단어 탭 ----------
+  var vocabOpen = {};
+  function renderVocab() {
+    var known = load(pk('known'), {});
+    var words = Object.keys(D.vocabDict);
+    var f = ui.vocabLevel || 'all', q = (ui.vocabQuery || '').trim().toLowerCase();
+    var filtered = words.filter(function (w) {
+      var d = D.vocabDict[w];
+      if (f !== 'all' && d.levels.indexOf(f) < 0) return false;
+      if (q && w.indexOf(q) < 0 && d.ko.indexOf(q) < 0) return false;
+      return true;
+    });
+    var scope = words.filter(function (w) { return f === 'all' || D.vocabDict[w].levels.indexOf(f) >= 0; });
+    var kn = scope.filter(function (w) { return known[w]; }).length;
+    var pct = scope.length ? Math.round(kn / scope.length * 100) : 0;
+    main.innerHTML = '<section class="card"><h2>단어</h2>' +
+      '<p>아는 단어: <b>' + kn + '</b> / ' + scope.length + ' (' + pct + '%)</p>' +
+      '<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div style="width:' + pct + '%"></div></div>' +
+      '<div class="row" style="margin-top:10px">' +
+      [['all', '전체'], ['34', '3·4학년 시험'], ['56', '5·6학년 시험']].map(function (o) {
+        return '<button type="button" data-action="vocab-level" data-id="' + o[0] + '" class="' + (f === o[0] ? 'on' : '') + '">' + o[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div style="margin-top:10px"><label class="sr" for="vq">단어 검색</label><input type="search" id="vq" placeholder="영어 또는 한국어로 검색" value="' + esc(ui.vocabQuery || '') + '"></div>' +
+      '<p class="note">카드를 누르면 뜻과 예문이 나와요. 시험 문항에 실제로 나온 단어만 모았어요.</p></section>' +
+      '<div class="vgrid" id="vgrid">' + filtered.map(function (w) { return vocabCard(w, known); }).join('') + '</div>' +
+      (filtered.length ? '' : '<p>검색 결과가 없어요.</p>');
+    var inp = document.getElementById('vq');
+    inp.addEventListener('input', function () {
+      ui.vocabQuery = inp.value; saveUI();
+      var pos = inp.selectionStart; renderVocab();
+      var n = document.getElementById('vq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { }
+    });
+  }
+  function vocabCard(w, known) {
+    var d = D.vocabDict[w], open = vocabOpen[w];
+    return '<div class="vcard' + (known[w] ? ' known' : '') + '"><button type="button" class="w" data-action="vocab-open" data-id="' + esc(w) + '" aria-expanded="' + !!open + '" lang="en">' + esc(w) + '</button>' +
+      '<div class="detail' + (open ? '' : ' hidden') + '"><div><b>' + esc(d.ko) + '</b></div><div class="note" lang="en">' + esc(d.ex) + '</div>' +
+      '<div class="note">나온 시험: ' + d.levels.map(function (l) { return LEVEL_NAME[l]; }).join(', ') + ' · ' + d.count + '문항</div></div>' +
+      '<label><input type="checkbox" data-action="known" data-id="' + esc(w) + '"' + (known[w] ? ' checked' : '') + '> 아는 단어</label></div>';
+  }
+
+  // ---------- 백업 ----------
+  function exportBackup() {
+    var out = { app: 'kaenguru-english', version: 'v1', exportedAt: new Date().toISOString(), data: {} };
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k && k.indexOf(PFX) === 0) out.data[k] = localStorage.getItem(k);
+    }
+    var blob = new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'kaenguru-backup-' + nowStr(Date.now()).slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function importBackup(file) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      try {
+        var obj = JSON.parse(fr.result);
+        if (!obj || obj.app !== 'kaenguru-english' || typeof obj.data !== 'object') throw new Error('형식');
+        var keys = Object.keys(obj.data).filter(function (k) { return k.indexOf(PFX) === 0 && typeof obj.data[k] === 'string'; });
+        if (!confirm('백업(' + (obj.exportedAt || '').slice(0, 10) + ')을 가져오면 지금 이 기기의 기록을 덮어써요. 계속할까요?')) return;
+        var del = [];
+        for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(PFX) === 0) del.push(k); }
+        del.forEach(function (k) { localStorage.removeItem(k); });
+        keys.forEach(function (k) { JSON.parse(obj.data[k]); localStorage.setItem(k, obj.data[k]); });
+        ui = load('ui', ui); if (!PROFILES[ui.profile]) ui.profile = 'hajun';
+        ui.levels = ui.levels || { hajun: '56', hageon: '34' };
+        alert('가져오기 완료!'); render();
+      } catch (e) { alert('백업 파일을 읽을 수 없어요.'); }
+    };
+    fr.readAsText(file);
+  }
+
+  // ---------- 이벤트 ----------
+  function handle(el) {
+    var act = el.getAttribute('data-action'), id = el.getAttribute('data-id');
+    switch (act) {
+      case 'profile':
+        if (ui.profile !== id) { ui.profile = id; ui.view = 'list'; ui.exam = null; ui.resultId = null; simState.prob = null; }
+        render(); break;
+      case 'tab': ui.tab = id; if (id === 'exam' && ui.view === 'result') ui.view = 'list'; render(); window.scrollTo(0, 0); break;
+      case 'level': ui.levels[ui.profile] = id; render(); break;
+      case 'start': ui.exam = id; ui.view = 'exam'; render(); window.scrollTo(0, 0); break;
+      case 'back': ui.view = 'list'; ui.exam = null; ui.resultId = null; render(); break;
+      case 'answer': setAnswer(el.getAttribute('data-q'), el.getAttribute('data-a')); break;
+      case 'timer-toggle': timerToggle(); break;
+      case 'timer-reset': timerReset(); break;
+      case 'clear-all':
+        if (confirm('이 시험의 답을 모두 지울까요?')) { var dr = getDraft(ui.exam); dr.answers = {}; save(pk('draft.' + ui.exam), dr); render(); }
+        break;
+      case 'submit': submitExam(); break;
+      case 'explain': openExplain(el.getAttribute('data-exam'), el.getAttribute('data-q'), el.getAttribute('data-mine') || ''); break;
+      case 'close-modal': closeModal(); break;
+      case 'chip': el.querySelector('.ko').classList.toggle('hidden'); break;
+      case 'similar-from': closeModal(); ui.tab = 'similar'; ui.simType = el.getAttribute('data-type'); ui.simSeed = newSeed(); render(); window.scrollTo(0, 0); break;
+      case 'open-result': ui.tab = 'exam'; ui.view = 'result'; ui.resultId = id; render(); window.scrollTo(0, 0); break;
+      case 'delete-records':
+        if (confirm(PROFILES[ui.profile].name + '의 시험 기록을 모두 지울까요? 되돌릴 수 없어요.')) { remove(pk('attempts')); render(); }
+        break;
+      case 'sim-type': ui.simType = id; ui.simSeed = newSeed(); render(); break;
+      case 'sim-ko': simState.showKo = !simState.showKo; renderSimilar(); break;
+      case 'sim-pick':
+        if (simState.picked !== null) break;
+        simState.picked = +el.getAttribute('data-i');
+        var st = load(pk('similar'), { correct: 0, total: 0 });
+        st.total++; if (simState.picked === simState.prob.answerIndex) st.correct++;
+        save(pk('similar'), st); renderSimilar(); break;
+      case 'sim-next': ui.simSeed = newSeed(); render(); break;
+      case 'vocab-level': ui.vocabLevel = id; render(); break;
+      case 'vocab-open':
+        vocabOpen[id] = !vocabOpen[id];
+        el.setAttribute('aria-expanded', vocabOpen[id] ? 'true' : 'false');
+        el.parentNode.querySelector('.detail').classList.toggle('hidden', !vocabOpen[id]);
+        break;
+      case 'export': exportBackup(); break;
+      case 'import': document.getElementById('importFile').click(); break;
+    }
+  }
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest('[data-action]');
+    if (!el) return;
+    var act = el.getAttribute('data-action');
+    if (act === 'known') return; // change 이벤트에서 처리
+    if (act === 'close-modal-bg') { if (ev.target === el) closeModal(); return; }
+    handle(el);
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') closeModal();
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('tr[data-action]')) { ev.preventDefault(); handle(ev.target); }
+  });
+  document.addEventListener('change', function (ev) {
+    var el = ev.target;
+    if (el.getAttribute && el.getAttribute('data-action') === 'known') {
+      var known = load(pk('known'), {}), w = el.getAttribute('data-id');
+      if (el.checked) known[w] = true; else delete known[w];
+      save(pk('known'), known);
+      renderVocab();
+    }
+    if (el.id === 'importFile' && el.files && el.files[0]) { importBackup(el.files[0]); el.value = ''; }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
